@@ -120,7 +120,7 @@
     'varying vec3 vSP; varying vec3 vSN; varying float vSI;',
     '#ifdef LG_LOCAL', 'varying vec3 vSX; varying vec3 vSY; varying vec3 vSZ;', '#endif',
     '#ifdef LG_FLOOD', 'varying float vFH;', '#endif',
-    'uniform float uNightG; uniform float uLgS, uLgB, uLgA, uLgFD;', GLSL
+    'uniform float uNightG; uniform float uLgS, uLgB, uLgA, uLgFD; uniform int uLgN;', GLSL
   ].join('\n');
   var FRAG_COLOR = [
     'vec3 sBW = vec3(0.0); float sRM = 1.0; float sAO = 1.0;',
@@ -131,10 +131,16 @@
     '    else if (an.x > an.z) { uv = vec2(P.z, P.y); Tu = vec3(0.0,0.0,1.0); Tv = vec3(0.0,1.0,0.0); hx = P.z; }',
     '    else { uv = vec2(P.x, P.y); Tu = vec3(1.0,0.0,0.0); Tv = vec3(0.0,1.0,0.0); hx = P.x; }',
     '    if (sid > 14.5 && an.y > an.x && an.y > an.z) sid = 16.0;',   // carved stone seen from above is a paved floor, not frieze stripes
-    '    vec3 s0 = lgSurf(uv, sid, P.y, hx); float e = 0.008;',
-    '    float gx = (lgSurf(uv + vec2(e, 0.0), sid, P.y, hx + e).x - s0.x)/e;',
-    '    float gy = (lgSurf(uv + vec2(0.0, e), sid, P.y + (Tv.y > 0.5 ? e : 0.0), hx).x - s0.x)/e;',
+    // the surface and its two bump neighbours, evaluated in a loop (uLgN is always 3) instead of three inlined
+    // copies: the same arithmetic per sample, a third of the shader code for the GPU driver to compile. Where the
+    // relief has fully faded out (or the material has none) it is multiplied by 0, so its two samples are skipped
     '    float fd = 1.0 - smoothstep(LG_FD*0.35, LG_FD, length(vViewPosition));',
+    '    float e = 0.008; vec3 s0 = vec3(0.0); float sx1 = 0.0, sx2 = 0.0; int sn = LG_B*fd > 0.0 ? uLgN : 1;',
+    '    for (int k = 0; k < sn; k++) {',
+    '      vec2 o = k == 1 ? vec2(e, 0.0) : (k == 2 ? vec2(0.0, e) : vec2(0.0)); float wy = P.y + ((k == 2 && Tv.y > 0.5) ? e : 0.0);',
+    '      vec3 sk = lgSurf(uv + o, sid, wy, hx + (k == 1 ? e : 0.0)); if (k == 0) s0 = sk; else if (k == 1) sx1 = sk.x; else sx2 = sk.x; }',
+    '    float gx = (sx1 - s0.x)/e;',
+    '    float gy = (sx2 - s0.x)/e;',
     '    vec3 bw = -(gx*Tu + gy*Tv)*LG_B*fd; float bl = length(bw); if (bl > 0.8) bw *= 0.8/bl;',
     '#ifdef LG_LOCAL',
     '    sBW = bw.x*vSX + bw.y*vSY + bw.z*vSZ;',
@@ -159,6 +165,29 @@
     '  } }'
   ].join('\n');
 
+  /* performance (no visual change): three.js writes out the point-light loop once per light (21 copies in every lit
+     shader here), which makes each shader very slow to compile on Windows/Direct3D. When no point light casts a
+     shadow (true in this world) the lights are summed in a real loop instead: the same maths, in the same order. A
+     lamp that is unlit or out of reach of this pixel adds exactly 0, so its reflection maths is skipped. uLgZ is never
+     set (always 0): it only keeps the compiler from writing the loop out again. */
+  (function () {
+    var C = THREE.ShaderChunk, s = C.lights_fragment_begin;
+    var a = s.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#pragma unroll_loop_end', a);
+    if (a < 0 || b < 0) return;
+    var e = s.indexOf('#endif', b) + 6, orig = s.slice(a, e);
+    C.lights_fragment_begin = s.slice(0, a) + [
+      '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct ) && !( defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0 )',
+      '\tPointLight pointLight;',
+      '\tfor ( int i = 0; i < NUM_POINT_LIGHTS + uLgZ; i ++ ) {',
+      '\t\tpointLight = pointLights[ i ];',
+      '\t\tgetPointDirectLightIrradiance( pointLight, geometry, directLight );',
+      '\t\tif ( directLight.visible ) { RE_Direct( directLight, geometry, material, reflectedLight ); }',
+      '\t}',
+      '#else'
+    ].join('\n') + '\n' + orig + '\n#endif' + s.slice(e);
+    C.lights_pars_begin = 'uniform int uLgZ;\n' + C.lights_pars_begin;
+  })();
+
   /* patch a MeshStandardMaterial. o: {id | attr:true, local, scale, bump, albedo, fade, wind} */
   LG.surface = function (m, o) {
     o = o || {};
@@ -178,7 +207,7 @@
     var lgU = { uLgS: { value: sv }, uLgB: { value: bv }, uLgA: { value: av }, uLgFD: { value: fv } };
     m.onBeforeCompile = function (sh, r) {
       if (obc) obc.call(this, sh, r);
-      sh.uniforms.uLgS = lgU.uLgS; sh.uniforms.uLgB = lgU.uLgB; sh.uniforms.uLgA = lgU.uLgA; sh.uniforms.uLgFD = lgU.uLgFD;
+      sh.uniforms.uLgS = lgU.uLgS; sh.uniforms.uLgB = lgU.uLgB; sh.uniforms.uLgA = lgU.uLgA; sh.uniforms.uLgFD = lgU.uLgFD; sh.uniforms.uLgN = LG.surfN;
       if (o.wind) { sh.uniforms.uWindT = LG.windU; }
       sh.uniforms.uNightG = LG.nightU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
@@ -198,6 +227,7 @@
     m.needsUpdate = true;
     return m;
   };
+  LG.surfN = { value: 3 };      // samples per surface pixel (always 3: the pattern and its two bump neighbours)
   LG.windU = { value: 0 };
   LG.nightU = { value: 0 };     // 0 by day .. 1 at night: lit windows and flood-lit monuments (main.js drives it)
 
