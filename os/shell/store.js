@@ -5,6 +5,11 @@
      COMING SOON and adds them to your wishlist.
    - Creators can draft a listing. Publishing will cost a $1 minimum later; it is free during the beta
      and no payment is taken anywhere (drafts stay on this computer).
+   - Things for worlds ("Gear"): any world can sell things here. A small script loaded by OASIS.html adds them:
+       (OASIS.GOODS = OASIS.GOODS || []).push({ id: 'fighter:cinderwing', world: 'balemarch', group: 'War machines',
+         name, tag, desc, price, art: 'worlds/balemarch/art/x.jpg' (16:9), moves: ['...'], stats: { power: 8 } });
+     Bought once with OASIS Credits, under its id: the world itself asks OASIS.wallet.has(id).
+     "Play" on something you own leaves sessionStorage 'oasis.use' = {id, world, at} for the world to pick it up.
    EXPAND: add a concept world to IDEAS, or a painter to ART (ctx, w, h, rng, pal, variant).
    ===================================================================================== */
 (function (OASIS) {
@@ -152,7 +157,7 @@
 
   /* ---------------------------------------------------------------- UI */
   var root, main, detail, tab = 'discover', heroI = 0, heroT = 0;
-  var TABS = [['discover', 'Discover'], ['worlds', 'Worlds'], ['apps', 'Apps & tools'], ['themes', 'Themes'], ['creators', 'Creators'], ['library', 'My library']];
+  var TABS = [['discover', 'Discover'], ['worlds', 'Worlds'], ['gear', 'Gear'], ['apps', 'Apps & tools'], ['themes', 'Themes'], ['creators', 'Creators'], ['library', 'My library']];
   sh.app('store', {
     title: 'O-Store', kind: 'full',
     build: function (body, el) {
@@ -160,7 +165,7 @@
       body.innerHTML = '<div class="os-top"><div class="os-logo">' + OASIS.metalIcon('', sh.glyph.store, '', '', 0).replace('<button', '<span').replace('</button>', '</span>').replace('<span class="o-tip"></span>', '') + '<b>O-Store</b></div>' +
         '<label class="os-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" placeholder="Search worlds, apps and themes" data-q></label>' +
         '<div class="os-oc"><i></i><span data-oc></span></div><button class="o-x" data-close aria-label="Close O-Store">' + sh.glyph.x + '</button></div>' +
-        '<nav class="os-tabs">' + TABS.map(function (t) { return '<button data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</nav>' +
+        '<nav class="os-tabs">' + TABS.filter(function (t) { return t[0] !== 'gear' || goods().length; }).map(function (t) { return '<button data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</nav>' +
         '<main class="os-main"></main><div class="os-detail"></div>';
       main = body.querySelector('.os-main'); detail = body.querySelector('.os-detail');
       body.addEventListener('click', onClick);
@@ -171,6 +176,48 @@
     open: function (arg) { if (OASIS.stage) setTimeout(function () { if (sh.current() === 'store') OASIS.stage.paused = true; }, 400); ocChip(); if (arg && arg.item) showDetail(arg.item); else { tab = (arg && arg.tab) || tab; render(); } },
     close: function () { clearInterval(heroT); detail.classList.remove('open'); if (OASIS.stage) OASIS.stage.paused = false; }
   });
+
+  /* ---------------------------------------------------------------- gear: things worlds sell, bought once with OASIS Credits */
+  function goods() { return (OASIS.GOODS || []).filter(function (g) { return g && g.id && g.name && g.price > 0; }); }
+  function good(id) { return goods().find(function (g) { return g.id === id; }); }
+  function owns(g) { return OASIS.wallet.has(g.id); }
+  function worldName(g) { var w = OASIS.worlds.get(g.world); return w ? w.name : 'OASIS'; }
+  function oc(n) { return Math.round(n).toLocaleString('en-IN') + ' OC'; }
+  function gearImg(g) { return g.art ? '<img src="' + esc(sh.base + g.art) + '" alt="" loading="lazy">' : ''; }
+  function gearCard(g) {
+    return '<button class="os-card" data-good="' + esc(g.id) + '"><div class="art">' + (owns(g) ? '<span class="os-chip play">Owned</span>' : '') + gearImg(g) + '</div><div class="meta"><b>' + esc(g.name) + '</b><small>' + esc(g.tag || g.group || '') + '</small><div class="line os-price">' + (owns(g) ? 'Yours in ' + esc(worldName(g)) : oc(g.price)) + '</div></div></button>';
+  }
+  function gearRows(list, strip) {        // one row for each world and group
+    var by = {}, order = []; list.forEach(function (g) { var k = (g.group || 'Gear') + '|' + g.world; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(g); });
+    return order.map(function (k) { var L = by[k]; return '<section class="os-row"><div class="os-row-h"><h3>' + esc(L[0].group || 'Gear') + '</h3><small>For ' + esc(worldName(L[0])) + '</small>' + (strip ? '<button class="o-btn" data-tab="gear">See all</button>' : '') + '</div><div class="' + (strip ? 'os-strip' : 'os-grid') + '">' + L.map(gearCard).join('') + '</div></section>'; }).join('');
+  }
+  function gearHTML() { var g = goods(); return g.length ? '<p class="os-lead">Buy once with OASIS Credits and it is yours in that world for good. No real money.</p>' + gearRows(g) : '<div class="os-empty">Nothing here yet. Worlds put the things they sell on this shelf.</div>'; }
+  function gearCta(g) {
+    var bal = OASIS.wallet.balance(), short = g.price - bal, w = OASIS.worlds.get(g.world), play = w && w.status === 'playable';
+    if (owns(g)) return (play ? '<button class="os-install" data-use="' + esc(g.id) + '">Play ' + esc(worldName(g)) + '</button>' : '') + '<small>Owned</small>';
+    if (short > 0) return '<button class="os-install soon" disabled>' + oc(g.price) + '</button><small>' + oc(short) + ' to go. Play any world to earn more.</small>' + (play ? '<button class="o-btn" data-play="' + esc(g.world) + '">Play ' + esc(worldName(g)) + '</button>' : '');
+    return '<button class="os-install" data-buy="' + esc(g.id) + '">Buy for ' + oc(g.price) + '</button><small>You have ' + oc(bal) + '</small>';
+  }
+  function showGood(g) {
+    if (!g) return; var st8 = g.stats || {}, keys = Object.keys(st8);
+    detail.innerHTML = '<div class="os-banner">' + gearImg(g) + '<button class="o-btn os-back" data-back>‹ Back</button></div>' +
+      '<div class="os-dhead os-ghead"><div><h1>' + esc(g.name) + '</h1><div class="by">' + esc(g.tag || '') + '</div><div class="tags"><span>' + esc(g.group || 'Gear') + '</span><span>' + esc(worldName(g)) + '</span></div></div><div class="os-cta">' + gearCta(g) + '</div></div>' +
+      '<div class="os-dbody"><div><h3>About</h3><p>' + esc(g.desc || '') + '</p>' + (g.moves && g.moves.length ? '<h3>What it can do</h3><ul class="os-feat">' + g.moves.map(function (m) { return '<li>' + esc(typeof m === 'string' ? m : (m.name || '') + (m.desc ? ': ' + m.desc : '')) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+      '<div>' + (keys.length ? '<h3>At a glance</h3><div class="os-gstats">' + keys.map(function (k) { return '<div><span>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</span><i style="--w:' + Math.max(0, Math.min(10, +st8[k] || 0)) * 10 + '%"></i></div>'; }).join('') + '</div>' : '') +
+      '<p class="os-note">Paid once with OASIS Credits, which you earn by playing. They have no cash value.</p></div></div>' +
+      (goods().length > 1 ? '<div style="max-width:1180px;margin:0 auto;padding:0 30px 60px">' + '<section class="os-row"><div class="os-row-h"><h3>More like this</h3></div><div class="os-strip">' + goods().filter(function (x) { return x.id !== g.id && x.group === g.group; }).slice(0, 8).map(gearCard).join('') + '</div></section></div>' : '');
+    detail.dataset.id = g.id; detail.classList.add('open'); detail.scrollTop = 0;
+  }
+  function buy(b) {
+    var g = good(b.dataset.buy); if (!g || owns(g)) return;
+    if (!b.dataset.sure) {                // a second press, so a stray click never spends anything
+      b.dataset.sure = 1; b.textContent = 'Press again to pay ' + oc(g.price); sh.sfx.tick(); setTimeout(function () { if (b.isConnected && b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Buy for ' + oc(g.price); } }, 4000); return;
+    }
+    if (!OASIS.wallet.spend(g.price, (g.kind || 'Fighter') + ': ' + g.name, g.world, g.id)) { sh.toast('That did not go through. You have ' + oc(OASIS.wallet.balance()) + '.'); showGood(g); return; }
+    sh.sfx.chime(); sh.toast('<b>' + esc(g.name) + '</b> is yours'); var top = main.scrollTop; showGood(g); render(); main.scrollTop = top;
+  }
+  function launch(w) { sh.close(); if (OASIS.ui && OASIS.ui.launch) { if (OASIS.ui.reveal) OASIS.ui.reveal(w); OASIS.ui.launch(w); } else location.href = sh.base + w.entry; }
+
   function ocChip() { var e = root && root.querySelector('[data-oc]'); if (e && OASIS.wallet) e.textContent = Math.round(OASIS.wallet.balance()).toLocaleString('en-IN') + ' OC'; }
   function card(it) {
     var chip = it.playable ? '<span class="os-chip play">Available now</span>' : it.world ? '<span class="os-chip">In development</span>' : it.dev && it.dev[0] === '@' ? '<span class="os-chip">Creator</span>' : '<span class="os-chip">Coming soon</span>';
@@ -189,9 +236,10 @@
       var heroes = o.filter(function (x) { return x.playable; }).concat([IDEAS[0], IDEAS[8], IDEAS[4], IDEAS[2]]);
       h = '<div class="os-hero">' + heroes.map(function (it, i) { return '<div class="os-slide' + (i ? '' : ' on') + '" data-item="' + it.id + '" data-hero="' + i + '"><div class="txt"><div class="kick">' + (it.playable ? 'OASIS Original · Available now' : it.world ? 'OASIS Original · In development' : 'Coming to OASIS') + '</div><h2>' + esc(it.name) + '</h2><p>' + esc(it.tagline) + '</p><span class="o-btn ' + (it.playable ? 'pri' : '') + ' big">' + (it.playable ? 'Play' : 'View details') + '</span></div></div>'; }).join('') +
         '<div class="os-dots">' + heroes.map(function (x, i) { return '<button data-dot="' + i + '" class="' + (i ? '' : 'on') + '"><i></i></button>'; }).join('') + '</div></div>' +
-        row('OASIS Originals', 'Made by OPB', o, 'worlds') + row('Coming to OASIS', 'Worlds we are dreaming up', IDEAS, 'worlds') + row('Made by creators', 'Built with the OASIS world kit', CREATORS, 'creators') +
+        row('OASIS Originals', 'Made by OPB', o, 'worlds') + gearRows(goods(), true) + row('Coming to OASIS', 'Worlds we are dreaming up', IDEAS, 'worlds') + row('Made by creators', 'Built with the OASIS world kit', CREATORS, 'creators') +
         '<section class="os-row"><div class="os-row-h"><h3>Built-in apps</h3><small>Also in the toolbox (Alt + T)</small><button class="o-btn" data-tab="apps">See all</button></div><div class="os-grid">' + (OASIS.TOOLS || []).slice(0, 6).map(function (t) { return appTile(t, 'tool:' + t.id); }).join('') + '</div></section>';
     } else if (tab === 'worlds') h = grid('OASIS Originals', '', o) + grid('Coming to OASIS', 'Not built yet. Wishlist them to hear first.', IDEAS) + grid('Creator worlds', 'Preview listings', CREATORS);
+    else if (tab === 'gear') h = gearHTML();
     else if (tab === 'apps') h = '<section class="os-row"><div class="os-row-h"><h3>Apps & tools</h3><small>Installed with OASIS</small></div><div class="os-grid">' +
         [{ name: 'Calendar', glyph: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', sub: 'Events, reminders, moon phases' }].map(function (t) { return appTile(t, 'calendar'); }).join('') +
         appTile({ name: 'Personalise', glyph: sh.glyph.personalise, sub: 'Sky, Möbius, icons, colours' }, 'personalise') + appTile({ name: 'O-Account', glyph: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-4 4-5.5 7.5-5.5s6.3 1.5 7.5 5.5"/></svg>', sub: 'Profiles, PIN lock, switching' }, 'account') +
@@ -218,7 +266,8 @@
     clearInterval(heroT); q = q.toLowerCase();
     var res = all().filter(function (it) { return (it.name + ' ' + it.genre + ' ' + (it.tags || []).join(' ') + ' ' + it.tagline).toLowerCase().indexOf(q) >= 0; });
     var tools = (OASIS.TOOLS || []).filter(function (t) { return t.name.toLowerCase().indexOf(q) >= 0; });
-    main.innerHTML = (res.length ? grid('Results for "' + esc(q) + '"', res.length + ' found', res) : '') + (tools.length ? '<section class="os-row"><div class="os-row-h"><h3>Apps</h3></div><div class="os-grid">' + tools.map(function (t) { return appTile(t, 'tool:' + t.id); }).join('') + '</div></section>' : '') + (!res.length && !tools.length ? '<div class="os-empty">Nothing matches "' + esc(q) + '" yet. Maybe you should build it? <button class="o-btn" data-tab="creators">Publish a world</button></div>' : '');
+    var gear = goods().filter(function (g) { return (g.name + ' ' + (g.tag || '') + ' ' + (g.group || '') + ' ' + worldName(g)).toLowerCase().indexOf(q) >= 0; });
+    main.innerHTML = gearRows(gear) + (res.length ? grid('Results for "' + esc(q) + '"', res.length + ' found', res) : '') + (tools.length ? '<section class="os-row"><div class="os-row-h"><h3>Apps</h3></div><div class="os-grid">' + tools.map(function (t) { return appTile(t, 'tool:' + t.id); }).join('') + '</div></section>' : '') + (!res.length && !tools.length && !gear.length ? '<div class="os-empty">Nothing matches "' + esc(q) + '" yet. Maybe you should build it? <button class="o-btn" data-tab="creators">Publish a world</button></div>' : '');
     fillArt(main);
   }
   function creatorsHTML() {
@@ -235,7 +284,7 @@
   }
   function libraryHTML() {
     var o = originals().filter(function (x) { return x.playable; }), w = wish().map(find).filter(Boolean), d = st.get('store.drafts', []);
-    return grid('Installed worlds', 'Ready to play', o) + (w.length ? grid('Wishlist', 'You\'ll hear first when these launch', w) : '<section class="os-row"><div class="os-row-h"><h3>Wishlist</h3></div><div class="os-empty">Nothing wishlisted yet. Choose Install on a coming-soon world to add it.</div></section>') +
+    return grid('Installed worlds', 'Ready to play', o) + gearRows(goods().filter(owns)) + (w.length ? grid('Wishlist', 'You\'ll hear first when these launch', w) : '<section class="os-row"><div class="os-row-h"><h3>Wishlist</h3></div><div class="os-empty">Nothing wishlisted yet. Choose Install on a coming-soon world to add it.</div></section>') +
       '<section class="os-row"><div class="os-row-h"><h3>Your drafts</h3><small>On this computer</small></div>' + (d.length ? '<div class="os-grid">' + d.map(card).join('') + '</div>' : '<div class="os-empty">No drafts. <button class="o-btn" data-tab="creators">Publish a world</button></div>') + '</section>';
   }
   function publish(f) {
@@ -271,7 +320,10 @@
     if ((t = e.target.closest('[data-dot]'))) { e.stopPropagation(); clearInterval(heroT); hero(+t.dataset.dot); heroT = setInterval(function () { hero(heroI + 1); }, 7000); return; }
     if ((t = e.target.closest('[data-tab]'))) { tab = t.dataset.tab; detail.classList.remove('open'); root.querySelector('[data-q]').value = ''; render(); sh.sfx.tick(); return; }
     if (e.target.closest('[data-back]')) { detail.classList.remove('open'); return; }
-    if ((t = e.target.closest('[data-play]'))) { var w = OASIS.worlds.get(t.dataset.play); sh.close(); if (OASIS.ui && OASIS.ui.launch) { OASIS.ui.reveal && OASIS.ui.reveal(w); OASIS.ui.launch(w); } else location.href = sh.base + w.entry; return; }
+    if ((t = e.target.closest('[data-play]'))) { launch(OASIS.worlds.get(t.dataset.play)); return; }
+    if ((t = e.target.closest('[data-buy]'))) { buy(t); return; }
+    if ((t = e.target.closest('[data-use]'))) { var gu = good(t.dataset.use); try { sessionStorage.setItem('oasis.use', JSON.stringify({ id: gu.id, world: gu.world, at: Date.now() })); } catch (x) {} launch(OASIS.worlds.get(gu.world)); return; }
+    if ((t = e.target.closest('[data-good]'))) { showGood(good(t.dataset.good)); sh.sfx.tap(); return; }
     if ((t = e.target.closest('[data-install]'))) { install(t); return; }
     if ((t = e.target.closest('[data-wish]'))) { toggleWish(detail.dataset.id, t); return; }
     if ((t = e.target.closest('[data-app-open]'))) { appOpen(t.dataset.appOpen); return; }

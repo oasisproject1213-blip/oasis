@@ -10,6 +10,7 @@
    Quiet mode (OASIS.linkQuiet = true before this file loads): for a world whose picture and frame time must not
    change at all. Nothing is wrapped, nothing enters the 3D scene, nothing runs per frame. The world calls
    U.join(ctx, {busy(), hush(), leave()}) once its player is in play and gets notes, the Atlas, pay and travel.
+   While asleep() returns true there are no notes and no extra pay; call U.greet() when it wakes.
    ===================================================================================== */
 (function (OASIS) {
   'use strict';
@@ -29,7 +30,8 @@
 
   /* ---------------------------------------------------------------- notes */
   var box = null, queue = [], showing = 0, later = 0;
-  function notice(n) { queue.push(n); pump(); }
+  function asleep() { return !!(host.asleep && host.asleep()); }
+  function notice(n) { if (asleep()) return; queue.push(n); pump(); }
   /* where notes go: the first free space down the right edge, else the left, measured against whatever this world has
      on screen right now (minimaps, meters, quest text). Runs only when a note appears. U.notesAt = {top, right|left} overrides. */
   function paints(e, cs) {
@@ -81,7 +83,7 @@
   var earn = OASIS.wallet.earn;
   OASIS.wallet.earn = function (n, why, world, key) {
     var tx = earn(n, why, world, key);
-    if (tx && here && U.canon(world) === here) { var x = Math.floor(n * (Math.min(1.8, U.mods(here).bounty) - 1 + U.boons().fortune)); if (x > 0) earn(x, 'Live event and fortune bonus', 'oasis'); }
+    if (tx && here && U.canon(world) === here && !asleep()) { var x = Math.floor(n * (Math.min(1.8, U.mods(here).bounty) - 1 + U.boons().fortune)); if (x > 0) earn(x, 'Live event and fortune bonus', 'oasis'); }
     return tx;
   };
 
@@ -168,19 +170,22 @@
   U.snap = function () { if (ctx && quiet) requestAnimationFrame(function () { snap(ctx.stage.renderer.domElement); }); };
   U.join = function (c, o) { if (!quiet || ctx) return; host = o || {}; here = U.canon(K.world.id); if (U.WORLDS[here]) ready(c); };
   function ready(c) {
-    ctx = c; shotAt = 14; if (!quiet) body(prev); var first = T.arrive(here, !!from), w = U.world(here), ev = w.event;
+    ctx = c; shotAt = 14; if (!quiet) body(prev); var first = T.arrive(here, !!from), w = U.world(here);
     if (!quiet) { if (wantStanding) stand(); if (wantHall) buildHall(); }
     if (!quiet && from && from.from && U.WORLDS[from.from]) {     // the door you came through, closing behind you
       ctx.camera.getWorldDirection(dir).setY(0).normalize(); var p = prev.clone().addScaledVector(dir, -3.2), g = hits(p.clone().add(new THREE.Vector3(0, 3, 0)), up.clone().negate(), 20);
       gate = OASIS.Gateway(ctx.scene, { to: from.from, radius: 1.75 }).place(p.x, g ? g.point.y : prev.y - 1.7, p.z, Math.atan2(dir.x, dir.z)).open(); gate.arrival = true; gate.life = 7;
     }
-    setTimeout(function () {
-      if (quiet && from && U.WORLDS[from.from]) notice({ t: 'You have come from ' + U.WORLDS[from.from].name, x: 'The door closed behind you without a sound.', hue: U.WORLDS[from.from].hue, ms: 6000 });
+    var greeted = false;
+    U.greet = function () {
+      if (greeted || asleep()) return; greeted = true; var ev = U.world(here).event;
+      if (quiet && from && U.WORLDS[from.from] && Date.now() - from.at < 180000) notice({ t: 'You have come from ' + U.WORLDS[from.from].name, x: 'The door closed behind you without a sound.', hue: U.WORLDS[from.from].hue, ms: 6000 });
       if (ev) notice({ t: ev.title, x: ev.text, hue: U.WORLDS[here].hue, ms: 9000, k: host.rite ? host.rite(ev) : '', plain: 1 });
       else if (first) notice({ t: 'You are being remembered', x: 'What you do here now follows you into every other world.', k: 'Open the Atlas', ms: 8000 });
       else notice({ t: U.WORLDS[here].name + ' is ' + w.mood, x: (U.residents(here)[0] ? U.residents(here)[0].name + ' ' + U.residents(here)[0].line + '.' : ''), ms: 6000 });
       var h = T.hold(here); if (h && h.owned && h.pressed) notice({ t: h.name + ' is pressed', x: 'One good deed here will steady it.', hue: '#ff8a7a', ms: 8000 });
-    }, 7000);
+    };
+    setTimeout(U.greet, 7000);
   }
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'KeyO' || e.altKey || e.ctrlKey || e.metaKey || e.repeat || !ctx || !OASIS.shell || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || ctx.hud.choicesOpen() || (host.busy && host.busy())) return;

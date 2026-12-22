@@ -239,13 +239,15 @@
     });
     setInterval(function () { if (isOpen && tab !== 'market' && !root.querySelector('.a-read.on')) { if (map) map.state(); render(true); } }, 20000);
   }
+  var show = function () {};
   function register() {
     var sh = OASIS.shell; if (!sh || !sh.app) return false;
     sh.app('atlas', { title: 'Atlas', kind: 'full', build: build,
       open: function (arg) { isOpen = true; OASIS.emit('atlas', true); T.sync(); if (OASIS.stage) OASIS.stage.paused = true; if (arg && W[arg]) { sel = arg; tab = 'worlds'; } else if (arg) { tab = arg; sel = null; } else sel = null; setTimeout(function () { if (map) { map.focus(sel); map.start(); } }, 30); render(); },
       close: function () { isOpen = false; OASIS.emit('atlas', false); if (map) map.stop(); if (OASIS.stage) OASIS.stage.paused = false; } });
     var rail = doc.querySelector('#o-tray .o-rail'), tries = 0;
-    (function add() {
+    (show = function add() {
+      if (OASIS.atlasLater) return;                     // a world that asked for no new icon until the Atlas has been opened once
       rail = doc.querySelector('#o-tray .o-rail'); if (!rail) { if (tries++ < 40) setTimeout(add, 250); return; } if (rail.querySelector('[data-app="atlas"]')) return;
       var d = doc.createElement('div'); d.innerHTML = OASIS.metalIcon('o-big', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M3 14.8C1.8 12 6 8.2 11.4 6.4S21.600 5.600 21.400 8.600 17.600 15.400 12.200 17.400 3.900 17.300 3 14.800z"/><circle class="f" cx="19.600" cy="6.800" r="1.500"/></svg>', inWorld ? 'Atlas (O)' : 'Atlas (Alt+A)', 'atlas', 0.4);
       rail.insertBefore(d.firstChild, rail.querySelector('[data-app="store"]')); badge();
@@ -255,6 +257,6 @@
   }
   function badge() { if (!OASIS.shell || !OASIS.shell.badge) return; var n = (T.seam().ready ? 1 : 0) + (T.crossingReady() ? 1 : 0) + T.letters().filter(function (l) { return l.ready && l.st === 'open'; }).length; OASIS.shell.badge('atlas', n ? String(n) : ''); }
   OASIS.on('universe', badge); setInterval(badge, 15000);
-  OASIS.Atlas = { choose: choose, travel: travel, descend: descend, get map() { return map; } };
+  OASIS.Atlas = { choose: choose, travel: travel, descend: descend, show: function () { OASIS.atlasLater = false; show(); }, get map() { return map; } };
   if (!register()) { var n = 0, iv = setInterval(function () { if (register() || ++n > 100) clearInterval(iv); }, 100); }
 })(window.OASIS);
