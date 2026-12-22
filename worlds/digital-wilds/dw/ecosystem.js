@@ -44,6 +44,7 @@
     var tier = opts.tier || 'balanced';
     var Q = { high: { act: 420, deact: 500, swarm: 60, mview: 900 }, balanced: { act: 340, deact: 420, swarm: 40, mview: 760 }, low: { act: 240, deact: 300, swarm: 20, mview: 560 } }[tier] || { act: 340, deact: 420, swarm: 40, mview: 760 };
     var E = { animals: [], groups: [], monsters: [], titans: [], carcasses: [], tracks: [], pools: {}, onEvent: null, target: null, frame: 0, save: opts.save || {} };
+    E.ctrlHook = true;   // TAMING CONTRACT: a.tamed / a.keep / a.ctrl(a, dt, E, io) -> true skips the wild AI (see E.adopt)
     E.Q = Q; E.Q0 = { act: Q.act, deact: Q.deact, swarm: Q.swarm, mview: Q.mview };   // main.js's frame governor scales act/deact on slow GPUs
     var idN = 0;
     function ev(n, a, d) { if (E.onEvent) E.onEvent(n, a, d); }
@@ -111,7 +112,7 @@
     }
     function deactivate(g) {
       var c = new V3(), n = 0;
-      g.members.forEach(function (a) { if (a.alive) { c.add(a.pos); n++; } removeAnimal(a); });
+      g.members.forEach(function (a) { if (a.keep) { a.keptFrom = g; g.count = Math.max(0, g.count - 1); return; } if (a.alive) { c.add(a.pos); n++; } removeAnimal(a); });
       if (n) { c.multiplyScalar(1 / n); g.pos.copy(c); }
       g.members.length = 0; g.active = false;
     }
@@ -228,12 +229,42 @@
     function die(a, by) {
       a.alive = false; a.state = 'dead'; a.st = 0; a.deadT = 0; a.speed = 0; if (a.atk && a.atk.warn) DW.unwarn(a.atk.warn); a.atk = null; a.under = false;
       a.wounds.slice().forEach(function (w) { closeWound(a, w); });
-      if (a.group) { a.group.dead++; a.group.regrow = 240; panicGroup(a.group, a.pos); }
+      if (a.group && !a.keep) { a.group.dead++; a.group.regrow = 240; panicGroup(a.group, a.pos); }
       if (!a.mon) E.carcasses.push({ pos: a.pos.clone(), sp: a.sp, carves: a.maxCarves, t: 120, a: a });
       else { a.respawn = 420; E.carcasses.push({ pos: a.pos.clone(), sp: a.sp, carves: 3, t: 420, a: a, mon: a }); }
       ev('dead', a, { by: by });
     }
     E.die = die;
+    /* ---------------------------------------------------------------- taming contract helpers (used by dw/tame.js)
+       E.adopt(a, ctrl)       mark a living animal tamed: a.tamed = a.keep = true, a.ctrl = ctrl; detaches it from its wild group
+       E.release(a)           back to the wild (rejoins its group if that group is awake, else wanders off and is recycled)
+       E.spawnAnimal(id, pos) build one animal of species id outside any wild group (restoring saved companions)
+       ctrl(a, dt, E, io) runs before the wild AI each frame; return true to skip the wild AI (move() still applies a.want / a.faceY). */
+    function soloGroup(sp, pos) { return { sp: sp, biome: DW.biomeAt(pos.x, pos.z), home: pos.clone(), pos: pos.clone(), members: [], active: true, count: 1, dead: 0, regrow: 0, hunger: 0, panic: 0, threat: new V3(), wander: pos.clone(), wanderT: 0, solo: true }; }
+    E.adopt = function (a, ctrl) {
+      if (!a || !a.alive) return null;
+      a.tamed = true; a.keep = true; if (ctrl) a.ctrl = ctrl;
+      var g = a.group;
+      if (g && !g.solo) { var gi = g.members.indexOf(a); if (gi >= 0) g.members.splice(gi, 1); g.count = Math.max(0, g.count - 1); a.keptFrom = g; a.group = soloGroup(a.sp, a.pos); a.group.members.push(a); }
+      else if (!g) { a.group = soloGroup(a.sp, a.pos); a.group.members.push(a); }
+      if (a.state === 'chase' || a.state === 'flee' || a.state === 'chase2') { a.state = 'idle'; a.st = 0; }
+      a.prey = null; ev('tamed', a);
+      return a;
+    };
+    E.release = function (a) {
+      if (!a) return;
+      a.tamed = false; a.keep = false; a.ctrl = null;
+      var g = a.keptFrom;
+      if (g && g.active) { a.group = g; g.members.push(a); g.count++; }
+      else { if (g) g.count++; a.group = a.group || soloGroup(a.sp, a.pos); a.recycleT = 20; }
+      a.keptFrom = null;
+    };
+    E.spawnAnimal = function (id, pos) {
+      var sp = DW.SPECIES.filter(function (s) { return s.id === id; })[0]; if (!sp) return null;
+      var p = pos.clone(); p.y = DW.height(p.x, p.z);
+      var a = newAnimal(sp, p, null); a.group = soloGroup(sp, p); a.group.members.push(a); a.state = sp.role === 'flock' ? 'fly' : 'idle';
+      E.animals.push(a); return a;
+    };
     function panicGroup(g, from) { if (!g) return; g.panic = 8; g.threat.copy(from); }
 
     /* ---------------------------------------------------------------- projectiles (spit, quills) */
@@ -272,7 +303,7 @@
 
     /* ---------------------------------------------------------------- player damage */
     function hurtPlayer(a, dmg, power, from, el) {
-      var plr = E.player; if (!plr || plr.state === 'dead') return false;
+      var plr = E.player; if (!plr || plr.state === 'dead' || (a && a.tamed)) return false;
       var ok = plr.hurt(dmg, from || a.pos, power);
       if (ok && E.onPlayerHit) E.onPlayerHit(dmg, el || (a && a.sp.element) || 'none', a);
       return ok;
@@ -434,6 +465,7 @@
       m.st += dt; m.cool -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.wasHit = Math.max(0, (m.wasHit || 0) - dt); m.tracked = Math.max(0, m.tracked - dt); m.clashCool -= dt; if (m.roaredRecently) m.roaredRecently = Math.max(0, m.roaredRecently - dt);
       m.want = 0; m.faceY = null; m.turnRate = 2.2; m.look = K.damp(m.look, 0, 3, dt); m.jaw = K.damp(m.jaw, 0.05, 6, dt); m.turn = K.damp(m.turn, 0, 4, dt);
       m.hunger += dt / 400;
+      if (m.alive && m.ctrl && m.ctrl(m, dt, E, io)) return;   // tamed / scripted monsters
       var notice = (sp.active === 'night' ? (night ? 60 : 30) : (night ? 36 : 52)) * (plr.riding ? 1.2 : 1) * (plr.sprinting ? 1.25 : 1);
       if (m.alive && near) {
         if (!m.enraged && m.spotted && (m.state === 'hunt') && ((tem && (m.enrageT || 0) <= 0) || (m.hp < m.maxHp * 0.5 && !m.enragedOnce))) { m.enraged = true; m.enragedOnce = true; m.enrageT = 50; setState(m, 'roar'); m.enrageRoar = true; }
@@ -528,10 +560,12 @@
       var sp = a.sp, plr = E.player, g = a.group, role = sp.role;
       a.st += dt; a.flash = Math.max(0, a.flash - dt * 5);
       a.want = 0; a.faceY = null; a.turnRate = 3;
+      if (a.alive && a.ctrl && a.ctrl(a, dt, E, io)) return;   // tamed / scripted animals
       if (!a.alive) { a.deadT += dt; a.look = 0.6; a.roll = K.damp(a.roll, 1.45, 5, dt); if (sp.flies && a.pos.y > DW.ground(a.pos.x, a.pos.z) + 0.2) { a.alt = Math.max(0, a.alt - dt * 12); } return; }
       var dp = Math.hypot(plr.pos.x - a.pos.x, plr.pos.z - a.pos.z);
+      if (a.tamed) { dp = 1e9; if (a.state === 'chase') a.state = 'idle'; }   // tamed animals never turn on the hunter
       if (role === 'herd' || role === 'solo' || role === 'pack') {
-        var thr = role === 'pack' ? null : threatFor(a);
+        var thr = role === 'pack' || a.tamed ? null : threatFor(a);
         if (a.state === 'chase') {   // territorial/aggressive small animals: run at the hunter, nip, back off
           a.angry -= dt; a.faceY = Math.atan2(plr.pos.x - a.pos.x, plr.pos.z - a.pos.z); a.want = sp.run * 0.9; a.look = 0.2; a.jaw = 0.6;
           if (dp < a.radius + 1.3 && a.st > 0.6) { a.st = 0; hurtPlayer(a, sp.dmg || 8, (a.scale > 2 ? 2 : 1), a.pos, sp.element); }
@@ -584,7 +618,7 @@
         if (a.st > 14 || pd > 90) { a.state = 'idle'; a.prey = null; }
         return;
       }
-      if (g.hunger > 1 && Math.random() < dt * 0.3) { var prey = null, bd = 80; E.animals.forEach(function (o) { if (o.alive && o.sp.role === 'herd' && !o.mon && o.sp.size * 2 < a.scale * 3 + 2) { var d = o.pos.distanceTo(a.pos); if (d < bd) { bd = d; prey = o; } } }); if (prey) { g.members.forEach(function (o) { if (o.alive) { o.state = 'chase2'; o.prey = prey; o.st = 0; } }); return; } }
+      if (g.hunger > 1 && Math.random() < dt * 0.3) { var prey = null, bd = 80; E.animals.forEach(function (o) { if (o.alive && (o.sp.role === 'herd' || o.tamed) && !o.mon && o.sp.size * 2 < a.scale * 3 + 2) { var d = o.pos.distanceTo(a.pos); if (d < bd) { bd = d; prey = o; } } }); if (prey) { g.members.forEach(function (o) { if (o.alive) { o.state = 'chase2'; o.prey = prey; o.st = 0; } }); return; } }
       grazeBrain(a, dt); a.look = Math.min(a.look, 0.3);
     }
     function flockBrain(a, dt, dp) {
@@ -641,7 +675,7 @@
         if (a.mon && a.dormant) continue;
         var d = cam ? Math.abs(a.pos.x - cam.position.x) + Math.abs(a.pos.z - cam.position.z) : 0;
         var view = sp.role === 'titan' ? 4000 : a.mon ? Q.mview * 1.3 : sp.small ? 220 : 700;
-        if (d > view) continue;
+        if (d > view && !a.keep) continue;
         var flying = (a.air && a.wing > 0.5) || sp.role === 'drift';
         pool(sp).put({ pos: a.pos, yaw: a.yaw, pitch: (a.pitch || 0) + (a.gpitch || 0), roll: a.roll || 0, scale: a.scale, phase: a.phase, gait: sp.role === 'drift' ? 0 : a.gait, look: a.look, jaw: a.jaw, flash: a.flash, brk: a.brk, turn: a.turn, wing: flying ? 1 : a.wing, tint: a.tint, lift: (a.lift || 0) + (sp.role === 'drift' ? Math.sin(t * 0.8 + a.tint * 30) * 0.6 : 0) });
       }
@@ -652,7 +686,7 @@
     var swarmT = 0;
     function updateSwarms(dt, p) {
       swarmT -= dt; if (swarmT > 0) return; swarmT = 1.5;
-      var have = 0; E.animals.forEach(function (a) { if (a.sp.role === 'swarm') { if (a.pos.distanceTo(p) > 90 || (!a.alive && a.deadT > 3)) { a.gone = true; } else have++; } });
+      var have = 0; E.animals.forEach(function (a) { if (a.sp.role === 'swarm') { if (!a.keep && (a.pos.distanceTo(p) > 90 || (!a.alive && a.deadT > 3))) { a.gone = true; } else have++; } });
       for (var i = E.animals.length - 1; i >= 0; i--) if (E.animals[i].gone) E.animals.splice(i, 1);
       if (have >= Q.swarm || DW.weather.tempest) return;
       var bi = DW.biomeAt(p.x, p.z), night = DW.time.night > 0.5;
@@ -681,10 +715,11 @@
           if (g.active) { var c = tmp.set(0, 0, 0), n = 0; g.members.forEach(function (a) { if (a.alive) { c.add(a.pos); n++; } }); if (n) g.pos.lerp(c.multiplyScalar(1 / n), 0.3); g.hunger += 0.5 / 300; g.panic = Math.max(0, g.panic - 0.5); }
           else if (Math.random() < 0.02) { g.pos.x += rnd(-10, 10); g.pos.z += rnd(-10, 10); if (Math.hypot(g.pos.x - g.home.x, g.pos.z - g.home.z) > 160) g.pos.lerp(g.home, 0.2); }
         });
+        for (var ri = E.animals.length - 1; ri >= 0; ri--) { var ra = E.animals[ri]; if (ra.recycleT != null && !ra.keep) { ra.recycleT -= 0.5; if (ra.recycleT <= 0 && Math.hypot(ra.pos.x - p.x, ra.pos.z - p.z) > 120) E.animals.splice(ri, 1); } }   // released companions wander off
         // monsters: wake dormant apex variants once the hunter has proven themselves
         E.monsters.forEach(function (m) {
           if (m.dormant && (E.save.hunts || 0) >= 3) { m.dormant = false; ev('apex', m); }
-          if (!m.alive && !m.dormant) { m.respawn -= 0.5; if (m.respawn <= 0) { var i2 = E.monsters.indexOf(m), sp = m.sp; E.monsters.splice(i2, 1); removeAnimal(m); var n2 = E.spawnMonster(sp); E.animals.push(n2); n2.inList = true; } }
+          if (!m.alive && !m.dormant && !m.keep) { m.respawn -= 0.5; if (m.respawn <= 0) { var i2 = E.monsters.indexOf(m), sp = m.sp; E.monsters.splice(i2, 1); removeAnimal(m); var n2 = E.spawnMonster(sp); E.animals.push(n2); n2.inList = true; } }
         });
       }
       E.monsters.forEach(function (m) { if (!m.inList) { m.inList = true; E.animals.push(m); } });
@@ -699,7 +734,7 @@
         } else { updateAnimal(a, dt, io); move(a, dt); }
       }
       // carcasses fade
-      for (i = E.carcasses.length - 1; i >= 0; i--) { var k = E.carcasses[i]; k.t -= dt; if (k.t <= 0 || k.carves <= 0 && !k.mon) { if (k.a && !k.a.mon) removeAnimal(k.a); if (k.a && k.a.group) { var gi = k.a.group.members.indexOf(k.a); if (gi >= 0) k.a.group.members.splice(gi, 1); } E.carcasses.splice(i, 1); } }
+      for (i = E.carcasses.length - 1; i >= 0; i--) { var k = E.carcasses[i]; k.t -= dt; if (k.t <= 0 || k.carves <= 0 && !k.mon) { if (k.a && !k.a.mon && !k.a.keep) removeAnimal(k.a); if (k.a && k.a.group && !k.a.keep) { var gi = k.a.group.members.indexOf(k.a); if (gi >= 0) k.a.group.members.splice(gi, 1); } E.carcasses.splice(i, 1); } }
       // tracks fade
       var tc = false; for (i = E.tracks.length - 1; i >= 0; i--) { E.tracks[i].t -= dt; if (E.tracks[i].t <= 0) { E.tracks.splice(i, 1); tc = true; } } if (tc) redrawTracks();
       updateSwarms(dt, p);

@@ -34,12 +34,12 @@
         var big = sp.role === 'monster' || sp.role === 'titan';
         if (!quiet) {   // batch sightings that land together into one line, so a herd-rich valley doesn't bury the screen in toasts
           newQ.push(sp.name);
-          if (!newT) newT = setTimeout(function () { var q = newQ; newQ = []; newT = null; var txt = q.length === 1 ? U.esc(q[0]) : q.length === 2 ? U.esc(q[0]) + ' and ' + U.esc(q[1]) : U.esc(q[0]) + ', ' + U.esc(q[1]) + ' and ' + (q.length - 2) + ' more'; ctx.hud.toast('<b>New species</b> · ' + txt + ' · Field Guide <kbd>B</kbd>', 'good'); }, 1200);
+          if (!newT) newT = setTimeout(function () { var q = newQ; newQ = []; newT = null; var txt = q.length === 1 ? U.esc(q[0]) : q.length === 2 ? U.esc(q[0]) + ' and ' + U.esc(q[1]) : U.esc(q[0]) + ', ' + U.esc(q[1]) + ' and ' + (q.length - 2) + ' more'; (DW.toast || ctx.hud.toast.bind(ctx.hud))('<b>New species</b> · ' + txt + ' · Field Guide <kbd>B</kbd>', 'good'); }, 1200);
         }
         K.oc.earn(big ? 8 : 2, 'Field Guide: ' + sp.name, 'see-' + sp.id);
         var c = G.count(); if (c % 10 === 0) K.oc.earn(15, 'Discovered ' + c + ' species', 'disc-' + c);
         if (c === TOTAL) K.oc.earn(200, 'Completed the Field Guide', 'disc-all');
-      } else if (after > before && after >= 2) ctx.hud.toast('Field Guide: <b>' + U.esc(sp.name) + '</b> ' + (after === 2 ? 'studied' : 'mastered') + (sp.role === 'monster' && after === 2 ? ' · weakness revealed' : ''), 'good');
+      } else if (after > before && after >= 2) (DW.toast || ctx.hud.toast.bind(ctx.hud))('Field Guide: <b>' + U.esc(sp.name) + '</b> ' + (after === 2 ? 'studied' : 'mastered') + (sp.role === 'monster' && after === 2 ? ' · weakness revealed' : ''), 'good');
       if (openWhat === 'book') renderBook();
       return isNew;
     }
@@ -105,6 +105,7 @@
       if (!L) { box.innerHTML = '<h3>???</h3><p class="dim">Not yet sighted. Lives in <b>' + DW.BIOMES[sp.biomes[0]].name + '</b>' + (sp.active === 'night' ? ', mostly at night' : '') + '.</p>'; pvShow(null); return; }
       h += '<h3>' + U.esc(sp.name) + '</h3><div class="tags"><span>' + DW.ROLE_NAMES[sp.role] + '</span><span>' + sp.family + ' family</span>' + sp.biomes.map(function (b) { return '<span>' + DW.BIOMES[b].name + '</span>'; }).join('') + (sp.apex ? '<span class="apx">APEX</span>' : '') + '</div>';
       h += '<div class="bar"><i style="width:' + Math.min(100, (r.p / 6) * 100) + '%"></i></div><p class="dim">Research ' + ['', 'sighted', 'studied', 'mastered'][L] + (L < 3 ? ' · ' + (sp.role === 'monster' ? 'study its tracks, carve it or hunt it' : 'watch it, carve it') + ' to learn more' : '') + '</p>';
+      try { var PR = DW.progress && DW.progress.research && DW.progress.research(sp.id); if (PR) { var pips = ''; for (var pi = 1; pi <= 5; pi++) pips += '<span style="display:inline-block;width:9px;height:9px;margin-left:3px;border-radius:2px;background:' + (PR.level >= pi ? '#f0c27c' : 'rgba(255,255,255,.14)') + '"></span>'; h += '<p class="dim">Field research ' + PR.level + '/5' + pips + ' · ' + PR.points + (PR.next ? '/' + PR.next : '') + ' pts' + (PR.unlocked && PR.unlocked.length ? ' · ' + U.esc(PR.unlocked.join(' · ')) : '') + '</p>'; } } catch (e) { }
       if (L >= 2) {
         h += '<p>' + U.esc(sp.blurb || '') + '</p><dl><dt>Diet</dt><dd>' + U.esc(sp.diet || 'Unknown') + '</dd><dt>Temper</dt><dd>' + U.esc(sp.temper || (sp.role === 'monster' ? 'aggressive' : 'docile')) + '</dd><dt>Size</dt><dd>' + sizeLabel(sp) + '</dd>' + (sp.active === 'night' ? '<dt>Active</dt><dd>at night</dd>' : '');
         if (sp.role === 'monster') h += '<dt>Rank</dt><dd>' + new Array((sp.rank || 2) + 1).join('★') + '</dd><dt>Element</dt><dd style="color:' + E[sp.element || 'none'].color + '">' + E[sp.element || 'none'].name + '</dd><dt>Weak to</dt><dd style="color:' + E[sp.weak || 'none'].color + '">' + E[sp.weak || 'none'].name + '</dd><dt>Hunted</dt><dd>' + (save.hunted[sp.id] || 0) + '</dd>';

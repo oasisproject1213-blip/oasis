@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../../os/css/world-loader.css">
 <link rel="stylesheet" href="dw/dw.css">
 <link rel="stylesheet" href="../../os/shell/shell.css">
+<link rel="stylesheet" href="../../os/net/mp.css">
 </head><body>
 <div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">digital wilds</div><div class="bar"><i></i></div><div class="tip"></div></div>
 <canvas id="view" tabindex="0" aria-label="DIGITAL WILDS"></canvas>
@@ -28,6 +29,8 @@
 <script src="../../os/js/mobius.js"></script>
 <script src="../../os/kit/kit.js"></script>
 <script src="../../os/kit/look.js"></script>
+<!-- the living OASIS universe: gateways, the Atlas (O), live events, boons from other worlds -->
+<script src="../../os/universe/load.js"></script>
 <!-- the world -->
 <script src="dw/biomes.js"></script>
 <script src="dw/land.js"></script>
@@ -40,10 +43,22 @@
 <script src="dw/vharkhal.js"></script>
 <script src="dw/main.js"></script>
 <script src="dw/audio.js"></script>
+<script src="dw/fx.js"></script>
+<script src="dw/tame.js"></script>
+<script src="dw/forage.js"></script>
+<script src="dw/cine.js"></script>
+<script src="dw/quests.js"></script>
+<script src="dw/progress.js"></script>
+<script src="dw/tutorial.js"></script>
+<script src="dw/universe.js"></script>
 <!-- the OASIS tray (toolbox, calendar, personalise; O-Store jumps back home) -->
 <script src="../../os/shell/shell.js"></script>
 <script src="../../os/shell/tools.js"></script>
 <script src="../../os/shell/calendar.js"></script>
 <script src="../../os/shell/personalise.js"></script>
+<!-- OASIS multiplayer 0.3.0-dev (Alt+M; idle until you press JOIN, see docs/MULTIPLAYER.md). Must load after the shell. -->
+<script src="../../os/net/oasis-net.js"></script>
+<script src="../../os/net/mp.js"></script>
+<script src="dw/mp.js"></script>
 <script src="../../apps/huddle/bridge.js"></script>
 </body></html>

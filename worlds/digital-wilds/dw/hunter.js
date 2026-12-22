@@ -11,6 +11,17 @@
    cliffs the hunter can't, glides off ledges by itself, LMB while riding = leap attack.
 
    EXPAND: new weapon -> add an entry to MOVES and a build function like buildCleaver().
+
+   STABLE READ API (used by main.js, tame.js and the ecosystem; keep these names):
+     hunter.pos (Vector3, feet), hunter.vel, hunter.yaw, hunter.state ('move' 'attack' 'charge' 'dodge' 'hurt' 'down'
+     'potion' 'gather' 'carve' 'dead'), hunter.riding (true while on the Skiprunner), hunter.weapon ('cleaver' |
+     'caster'), hunter.drawn, hunter.focus, hunter.hp / maxHp, hunter.st (stamina 0..1), hunter.grounded.
+     DAMAGE PATH: every blade swing and Arc Caster bolt finds its target with hunter.hitTest(target, a, b, radius, skipSet)
+     (target = io.monster, main.js's combined Vharkhal + ecosystem hitSegment) and reports it through
+     hunter.onHit(hit, dmg, kind) (set by main.js: hit.mon = the ecosystem animal, else the Vharkhal; kind = 'blade' |
+     'focus' | 'charged0..3' | 'bolt' | 'leap'). Calling hunter.onHit(hit, dmg, kind) yourself deals damage the same way.
+     TAMED ANIMALS (a.tamed === true) are friendly: hunter.friendly(a) is true and hitTest() never returns them, so
+     neither weapon hurts them. hunter.hurt(dmg, fromPos, power) damages the hunter.
    ===================================================================================== */
 (function () {
   'use strict';
@@ -80,18 +91,26 @@
     function patch(m, o) {
       // bump and albedo strengths are scaled down here so callers can think in 0..2 / 0..1 ranges
       var t = tex(o.kind), S = f3(o.sc || 4), BU = f3((o.bump == null ? 1 : o.bump) * 0.22), VA = f3((o.vary == null ? 0.5 : o.vary) * 0.45), RV = f3(o.rough == null ? 0.4 : o.rough), TN = f3(t.image.width * 0.6);
+      /* optional coarse second layer (o.sc2, strength o.k2): the same pattern at a larger size, so big bodies keep
+         readable surface relief at gameplay distance after the fine layer has faded out (each layer is anti-aliased
+         by its own screen-space derivative, so neither shimmers nor bands at grazing angles) */
+      var S2 = o.sc2 ? f3(o.sc2) : null, K2 = f3(o.k2 == null ? 0.7 : o.k2);
+      var C2 = S2 ? '\nvec3 ckS2 = ckTri(vCkP*' + S2 + ', normalize(vCkN)); float ckF1 = 1.0 - smoothstep(0.3, 1.3, length(fwidth(vCkP*' + S + '))*' + TN + '); float ckF2 = (1.0 - smoothstep(0.3, 1.3, length(fwidth(vCkP*' + S2 + '))*' + TN + '))*' + K2 + ';' +
+        ' ckS.g = mix(ckS.g, ckS2.g, 0.5*' + K2 + '); ckS.b = mix(ckS.b, ckS2.b, 0.5); diffuseColor.rgb *= mix(1.0, ckS2.g*2.0, ' + VA + ');' : '';
+      var HH = S2 ? '(ckS.r*ckF1 + ckS2.r*ckF2)' : 'ckS.r', AAX = S2 ? '1.0' : '(1.0 - smoothstep(0.3, 1.3, length(fwidth(vCkP*' + S + '))*' + TN + '))';
       m.extensions = { derivatives: true };
       m.onBeforeCompile = function (sh) {
         sh.uniforms.ckTex = { value: t }; if (o.uniforms) Object.keys(o.uniforms).forEach(function (k) { sh.uniforms[k] = o.uniforms[k]; });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCkP; varying vec3 vCkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCkP = position; vCkN = normal;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ckTex; varying vec3 vCkP; varying vec3 vCkN;' + (o.decl || '') +
           '\nvec3 ckTri(vec3 p, vec3 n){ vec3 w = abs(n); w *= w; w *= w; w /= (w.x + w.y + w.z + 1e-5); return texture2D(ckTex, p.yz).rgb*w.x + texture2D(ckTex, p.zx).rgb*w.y + texture2D(ckTex, p.xy).rgb*w.z; }')
-          .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 ckS = ckTri(vCkP*' + S + ', normalize(vCkN)); diffuseColor.rgb *= mix(1.0, ckS.g*2.0, ' + VA + ');')
+          .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 ckS = ckTri(vCkP*' + S + ', normalize(vCkN)); diffuseColor.rgb *= mix(1.0, ckS.g*2.0, ' + VA + ');' + C2)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (ckS.b - 0.5)*' + RV + ', 0.04, 1.0);')
-          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 ckDx = dFdx(-vViewPosition), ckDy = dFdy(-vViewPosition); float ckAA = (1.0 - smoothstep(0.3, 1.3, length(fwidth(vCkP*' + S + '))*' + TN + ')) * smoothstep(0.08, 0.4, abs(dot(normal, normalize(vViewPosition)))); float ckHx = dFdx(ckS.r), ckHy = dFdy(ckS.r); vec3 ckA1 = cross(ckDy, normal), ckA2 = cross(normal, ckDx); float ckDet = dot(ckDx, ckA1); normal = normalize(abs(ckDet)*normal - sign(ckDet)*(ckHx*ckA1 + ckHy*ckA2)*' + BU + '*ckAA); }')
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || ''));
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 ckDx = dFdx(-vViewPosition), ckDy = dFdy(-vViewPosition); float ckAA = ' + AAX + ' * smoothstep(0.08, 0.4, abs(dot(normal, normalize(vViewPosition)))); float ckHx = dFdx(' + HH + '), ckHy = dFdy(' + HH + '); vec3 ckA1 = cross(ckDy, normal), ckA2 = cross(normal, ckDx); float ckDet = dot(ckDx, ckA1); normal = normalize(abs(ckDet)*normal - sign(ckDet)*(ckHx*ckA1 + ckHy*ckA2)*' + BU + '*ckAA); }')
+          // + soft sky-tinted fresnel sheen so characters keep a readable, rounded silhouette on their shadow side
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || '') + '\n{ float ckNV = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.5, 0.56, 0.66) * (ckNV * ckNV * ckNV) * ' + f3(o.rim == null ? 0.55 : o.rim) + '; }');
       };
-      m.customProgramCacheKey = function () { return 'ck' + o.kind + S + BU + VA + RV + (o.key || ''); };
+      m.customProgramCacheKey = function () { return 'ck' + o.kind + S + BU + VA + RV + (S2 ? 'L2' + S2 + K2 : '') + 'rim' + (o.rim == null ? '' : o.rim) + (o.key || ''); };
       return m;
     }
     function mat(c, o) { o = o || {}; var m = new THREE.MeshStandardMaterial({ color: c, roughness: o.r == null ? 0.6 : o.r, metalness: o.m || 0, emissive: o.e || 0, emissiveIntensity: o.ei == null ? 1 : o.ei, side: o.side || THREE.FrontSide, vertexColors: true, transparent: !!o.transparent, opacity: o.opacity == null ? 1 : o.opacity, envMapIntensity: o.env == null ? 1 : o.env });
@@ -106,7 +125,7 @@
     function sculpt(prims, res, aoK) {
       var tr = tier(), r = Math.round((res || 32) * (tr === 'high' ? 1.2 : tr === 'low' ? 0.75 : 1)), k = aoK == null ? 0.75 : aoK, g;
       if (!DW.Sculpt || !DW.Sculpt.fuse) {   // fallback: plain parts merged
-        var L = prims.map(function (p) { var o = new THREE.Object3D(), gg; if (p.t === 'e') { gg = new THREE.SphereGeometry(1, 14, 10); o.position.fromArray(p.c); o.scale.fromArray(p.r); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(p.m[0], p.m[3], p.m[6], 0, p.m[1], p.m[4], p.m[7], 0, p.m[2], p.m[5], p.m[8], 0, 0, 0, 0, 1)); } else { var a = new V3().fromArray(p.a), b = new V3().fromArray(p.b); gg = new THREE.CylinderGeometry(p.rb, p.ra, a.distanceTo(b), 12); o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); } o.updateMatrix(); return { g: gg, M: o.matrix }; });
+        var L = prims.filter(function (p) { return !p.sub; }).map(function (p) { var o = new THREE.Object3D(), gg; if (p.t === 'e') { gg = new THREE.SphereGeometry(1, 14, 10); o.position.fromArray(p.c); o.scale.fromArray(p.r); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(p.m[0], p.m[3], p.m[6], 0, p.m[1], p.m[4], p.m[7], 0, p.m[2], p.m[5], p.m[8], 0, 0, 0, 0, 1)); } else { var a = new V3().fromArray(p.a), b = new V3().fromArray(p.b); gg = new THREE.CylinderGeometry(p.rb, p.ra, a.distanceTo(b), 12); o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); } o.updateMatrix(); return { g: gg, M: o.matrix }; });
         return merge(L);
       }
       var f = DW.Sculpt.fuse(prims, { res: r }), n = f.pos.length / 3, col = new Float32Array(n * 3);
@@ -154,7 +173,124 @@
       by.forEach(function (list, m) { var me = new THREE.Mesh(merge(list), m); me.castShadow = self.o.shadow !== false; me.receiveShadow = !!self.o.receive; self.p.add(me); out.push(me); list.forEach(function (e) { e.g.dispose(); }); });
       this.L = []; return out;
     };
-    return { tier: tier, tex: tex, patch: patch, mat: mat, white: white, E: E, C: C, sculpt: sculpt, tube: tube, band: band, shell: shell, plate: plate, rbox: rbox, merge: merge, Batch: Batch, hash: H2 };
+    /* rigid skinning: every static mesh directly under the given rig groups is merged into one SkinnedMesh per material
+       (bones = the rig groups themselves, weight 1), parented to root. Cuts draw calls without touching animation code.
+       skip(o) keeps a mesh separate (animated cloth, glow parts whose material changes at runtime). */
+    function skinRig(root, bones, skip, cull) {
+      root.updateMatrixWorld(true);
+      var sk = new THREE.Skeleton(bones), inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map(), pairs = [];
+      bones.forEach(function (b, bi) {
+        b.children.slice().forEach(function (o) {
+          if (!o.isMesh || o.isSkinnedMesh || (skip && skip(o))) return;
+          if (!by.has(o.material)) by.set(o.material, []);
+          by.get(o.material).push({ g: o.geometry, M: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), bi: bi }); b.remove(o);
+        });
+      });
+      by.forEach(function (list, m) {
+        var g = merge(list), n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), off = 0;
+        list.forEach(function (e) { var c = e.g.attributes.position.count; for (var i = 0; i < c; i++) { si[(off + i) * 4] = e.bi; sw[(off + i) * 4] = 1; } off += c; e.g.dispose(); });
+        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+        var c2 = m.clone(); c2.skinning = true; c2.onBeforeCompile = m.onBeforeCompile; c2.customProgramCacheKey = m.customProgramCacheKey; c2.extensions = m.extensions; c2.color = m.color; c2.emissive = m.emissive;
+        if (cull) g.boundingSphere.radius *= cull;   // generous bind-pose bounds so posed limbs are never culled early
+        var sm = new THREE.SkinnedMesh(g, c2); sm.castShadow = true; sm.frustumCulled = !!cull; root.add(sm); sm.bind(sk, root.matrixWorld); pairs.push([m, c2]);
+      });
+      return pairs;   // [original, skinned twin]: callers that animate material values copy them across
+    }
+    /* ---- EYES -----------------------------------------------------------------------------------------------
+       eyeMat(o)  wet eye material: near-mirror cornea (low roughness + env), a sharp view-space catchlight (so the eye
+                  always reads as wet, whatever the sun does) and a thin bright fresnel rim. Colour comes from vertex
+                  colours (iris / pupil / sclera are painted by eye()). o.e / o.ei = iris glow (only bright vertex colours
+                  glow, the pupil stays black): reptile amber, night eye-shine. o.spec scales the catchlight.
+       eye(B, o)  adds one eye to Batch B, set into the face: eyeball with a cornea bulge, painted iris with fibres and a dark
+                  limbal ring, a conforming pupil decal (shape by species), upper + lower lids (skin sheet with a rolled
+                  rim) and an optional brow ridge. Everything is in the batch's space, so it merges / skins with the head.
+                  o: { at:[x,y,z] eyeball centre, dir:[x,y,z] where it looks, up:[x,y,z], r: radius,
+                       pupil: 'round' | 'h' (grazer bar) | 'v' (reptile slit) | 'beady' (insect / fish / bird: all dark),
+                       iris, sclera (hex), ia: iris angular radius (rad), bulge (cornea), open (0..1), w / hu / hl (aperture
+                       width, upper, lower lid heights in r), tilt (outer-corner lift), lidT (rim thickness in r),
+                       eyeM, lidM (skin material), browM (null = no brow), bs (brow size), bh (brow height),
+                       tone (lid skin vertex-colour multiplier: a dark eye mask that keeps the eye readable at range) }
+                  returns { closed: BufferGeometry of the shut lids in batch space } (blinks / sleep: Mesh(closed, lidM)) */
+    function eyeMat(o) {
+      o = o || {}; var SP = f3(o.spec == null ? 1 : o.spec);
+      var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: o.r == null ? 0.08 : o.r, metalness: 0, vertexColors: true, emissive: o.e || 0, emissiveIntensity: o.ei == null ? 1 : o.ei, envMapIntensity: o.env == null ? 1.8 : o.env });
+      m.onBeforeCompile = function (sh) {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' +
+          'totalEmissiveRadiance *= vColor.rgb * 1.6;\n' +
+          '{ vec3 eV = normalize(vViewPosition); vec3 eR = reflect(-eV, normal); float eNV = max(0.0, dot(normal, eV));' +
+          ' float eC = pow(max(0.0, dot(eR, vec3(-0.38, 0.52, 0.765))), 48.0) * 0.9 + pow(max(0.0, dot(eR, vec3(-0.38, 0.52, 0.765))), 420.0) * 5.0 + pow(max(0.0, dot(eR, vec3(0.5, 0.3, 0.81))), 160.0) * 0.8;' +
+          ' totalEmissiveRadiance += vec3(1.0, 0.97, 0.92) * (eC + pow(1.0 - eNV, 4.0) * 0.45) * ' + SP + '; }');
+      };
+      m.customProgramCacheKey = function () { return 'ckeye' + SP; };
+      return m;
+    }
+    function lin(h) { return new THREE.Color(h).convertSRGBToLinear(); }
+    function ss(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+    function sheet(pts, nu, nv, colF) {   // grid of (nu+1)*(nv+1) points [x,y,z], outward winding fixed automatically
+      var g = new THREE.BufferGeometry(), P = [], I = [], Cc = [];
+      pts.forEach(function (p, k) { P.push(p[0], p[1], p[2]); var c = colF ? colF(k % (nu + 1), (k / (nu + 1)) | 0) : 1; Cc.push(c, c, c); });
+      for (var j = 0; j < nv; j++) for (var i = 0; i < nu; i++) { var a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; I.push(a, b, c, b, d, c); }
+      var m = (nv >> 1) * (nu + 1) + (nu >> 1), A = new V3().fromArray(pts[m]), Bv = new V3().fromArray(pts[m + 1]).sub(A), Cv = new V3().fromArray(pts[m + nu + 1]).sub(A);
+      if (Bv.cross(Cv).dot(A) < 0) for (var q = 0; q < I.length; q += 3) { var t = I[q + 1]; I[q + 1] = I[q + 2]; I[q + 2] = t; }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+    }
+    function eye(B, o) {
+      var ia = o.ia || 0.72, cI = Math.cos(ia), sI = Math.sin(ia), bul = o.bulge == null ? 0.05 : o.bulge, open = o.open == null ? 1 : o.open;
+      var tn = o.tone == null ? 1 : o.tone, W = o.w || 0.94, Hu = (o.hu || 0.66) * open, Hl = (o.hl || 0.5) * open, tl = o.tilt || 0, lT = o.lidT || 0.11, pu = o.pupil || 'round';
+      var Z = new V3().fromArray(o.dir).normalize(), X = new V3().crossVectors(new V3().fromArray(o.up || [0, 1, 0]), Z).normalize(), Y = new V3().crossVectors(Z, X);
+      var Mx = new THREE.Matrix4().makeBasis(X, Y, Z).scale(new V3(o.r, o.r, o.r)).setPosition(new V3().fromArray(o.at));
+      function fr(cz) { var t = Math.max(0, Math.min(1, (cz - cI + 0.04) / (1 - cI + 0.04))); return 1 + bul * (1 - (1 - t) * (1 - t)); }
+      var IR = lin(o.iris || 0x8a5a1c), SC = lin(o.sclera == null ? 0xd8d0c2 : o.sclera), beady = pu === 'beady';
+      var pw = sI * (pu === 'v' ? 0.15 : pu === 'h' ? 0.72 : 0.4), ph = sI * (pu === 'v' ? 0.86 : pu === 'h' ? 0.24 : 0.4);
+      // eyeball (pole forward), painted
+      var eg = new THREE.SphereGeometry(1, 30, 22); eg.rotateX(PI / 2); eg.deleteAttribute('uv');
+      var P = eg.attributes.position, col = new Float32Array(P.count * 3);
+      for (var i = 0; i < P.count; i++) {
+        var x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = fr(z), ang = Math.acos(Math.max(-1, Math.min(1, z))), c;
+        P.setXYZ(i, x * f, y * f, z * f);
+        if (beady) { var bk = 0.05 + 0.05 * ss(0.4, 1.2, ang); c = [IR.r * bk * 3, IR.g * bk * 3, IR.b * bk * 3]; }
+        else if (z > cI) {
+          var t = ang / ia, th = Math.atan2(y, x), fib = 0.8 + 0.14 * Math.sin(th * 23 + Math.sin(th * 7) * 2) + 0.1 * Math.sin(th * 51 + t * 9);
+          var k = fib * (1 + 0.35 * Math.exp(-Math.pow((t - 0.42) / 0.12, 2))) * (1 - 0.7 * ss(0.74, 1, t));
+          if ((x / pw) * (x / pw) + (y / ph) * (y / ph) < 1) k = 0.02;
+          c = [IR.r * k, IR.g * k, IR.b * k];
+        } else { var ao = 1 - 0.55 * ss(ia, ia + 1.1, ang); c = [SC.r * ao, SC.g * ao, SC.b * ao]; }
+        col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+      }
+      eg.setAttribute('color', new THREE.BufferAttribute(col, 3)); eg.computeVertexNormals(); eg.applyMatrix4(Mx); B.add(eg, o.eyeM);
+      if (!beady) {   // pupil decal hugging the cornea
+        var pg = new THREE.CircleGeometry(1, 28); pg.deleteAttribute('uv'); var PP = pg.attributes.position;
+        for (i = 0; i < PP.count; i++) { var px = PP.getX(i) * pw, py = PP.getY(i) * ph, pz = Math.sqrt(Math.max(0, 1 - px * px - py * py)), pf = fr(pz) * 1.006; PP.setXYZ(i, px * pf, py * pf, pz * pf); }
+        pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(PP.count * 3).fill(0.012), 3)); pg.computeVertexNormals(); pg.applyMatrix4(Mx); B.add(pg, o.eyeM);
+      }
+      // lids: aperture curves, skin sheets running out and back into the head, rolled rims
+      var NU = 14, NV = 4, RL = 1 + bul + 0.035;
+      function onS(x, y, R) { var d2 = x * x + y * y; return d2 < R * R ? [x, y, Math.sqrt(R * R - d2)] : [x, y, -(Math.sqrt(d2) - R) * 0.9]; }
+      function apt(t, up, h) { var x = -W * Math.cos(PI * t), y = (up ? 1 : -1) * h * Math.pow(Math.sin(PI * t), 0.85) + tl * x * 0.5 + (up ? 0.04 : -0.02); return [x, y]; }
+      function lid(up, h) {
+        var pts = [], rim = [];
+        for (var j = 0; j <= NV; j++) for (var i2 = 0; i2 <= NU; i2++) {
+          var t = i2 / NU, a = apt(t, up, h), s = j / NV, ox = -1.5 * Math.cos(PI * t), oy = (up ? 1 : -1) * 1.45 * Math.sin(PI * t) + tl * ox * 0.5;
+          var x = a[0] + (ox - a[0]) * s, y = a[1] + (oy - a[1]) * s; pts.push(onS(x, y, RL + 0.06 * s));
+        }
+        var g = sheet(pts, NU, NV, function (i3, j3) { return (j3 === 0 ? 0.62 : j3 === 1 ? 0.85 : 1) * (j3 < NV ? tn : 1); }); g.applyMatrix4(Mx); B.add(g, o.lidM);
+        for (var q = 0; q <= 8; q++) { var a2 = apt(0.03 + q / 8 * 0.94, up, h); rim.push(new V3().fromArray(onS(a2[0], a2[1], RL + lT * 0.35)).applyMatrix4(Mx)); }
+        B.add(tube(rim, lT * o.r * (up ? 1.1 : 0.8), lT * o.r * (up ? 1.1 : 0.8), { seg: 12, rad: 6 }), o.lidM);
+      }
+      lid(true, Hu); lid(false, Hl);
+      if (o.browM) {
+        var bp = [], bs = o.bs || 1, bh = o.bh == null ? 1.05 : o.bh;
+        for (var q2 = 0; q2 <= 6; q2++) { var tb = q2 / 6, bx = -W * 1.25 * Math.cos(PI * tb), by = bh + 0.22 * Math.sin(PI * tb) + tl * bx * 0.4; bp.push(new V3().fromArray(onS(bx, by, RL + 0.22 * bs)).applyMatrix4(Mx)); }
+        B.add(tube(bp, 0.24 * bs * o.r, 0.16 * bs * o.r, { seg: 14, rad: 7, pow: 1.4 }), o.browM);
+      }
+      // shut lids for blinks: the upper lid drawn down to meet the lower one, just above the cornea
+      var cp = [];
+      for (var j4 = 0; j4 <= NV; j4++) for (var i4 = 0; i4 <= NU; i4++) { var t4 = i4 / NU, lo = apt(t4, false, Hl * 1.05), hi = apt(t4, true, Hu * 1.08), s4 = j4 / NV; cp.push(onS(lo[0], lo[1] + (hi[1] - lo[1]) * s4, RL + 0.02)); }
+      var closed = sheet(cp, NU, NV, function (i5, j5) { return (j5 === 1 ? 0.55 : 0.9) * tn; }); closed.applyMatrix4(Mx);
+      return { closed: closed };
+    }
+    function sub(p) { p.sub = true; return p; }   // sculpt carver (DW.Sculpt smooth subtraction; ignored by the fallback)
+    return { sub: sub, tier: tier, tex: tex, patch: patch, mat: mat, white: white, E: E, C: C, sculpt: sculpt, tube: tube, band: band, shell: shell, plate: plate, rbox: rbox, merge: merge, Batch: Batch, hash: H2, skinRig: skinRig, eyeMat: eyeMat, eye: eye };
   })();
   function limb(len, r0, r1, m, parent) { var g = new THREE.CylinderGeometry(r1, r0, len, 8); g.translate(0, -len / 2, 0); return mesh(g, m, 0, 0, 0, parent); }
 
@@ -179,16 +315,16 @@
   function buildHunter(scene, look) {
     var E = CK.E, C = CK.C, DS = THREE.DoubleSide;
     var M = {
-      plate: CK.mat(look.plate || 0x6b7178, { r: 0.34, m: 0.85, kind: 'metal', sc: 3.5, bump: 0.5, vary: 0.55, rough: 0.5, side: DS }),
+      plate: CK.mat(look.plate || 0x62666b, { r: 0.44, m: 0.8, kind: 'metal', sc: 3.5, bump: 0.7, vary: 0.65, rough: 0.6, env: 0.8, side: DS }),   // worn, hammered, not chrome
       trim: CK.mat(0x8a6638, { r: 0.36, m: 0.9, kind: 'metal', sc: 6, bump: 0.5, vary: 0.45, rough: 0.4, side: DS }),
       cloth: CK.mat(look.cloth || 0x4a4636, { r: 0.92, kind: 'cloth', sc: 2.6, bump: 0.8, vary: 0.55, rough: 0.15 }),
-      tabard: CK.mat(look.cape || 0x5c2620, { r: 0.9, kind: 'cloth', sc: 2.6, bump: 0.7, vary: 0.6, rough: 0.15, side: DS }),
-      leather: CK.mat(0x5e3d28, { r: 0.58, kind: 'leather', sc: 5, bump: 1.0, vary: 0.6, rough: 0.5, side: DS }),
+      tabard: CK.mat(look.cape || 0x512a22, { r: 0.9, kind: 'cloth', sc: 2.6, bump: 0.7, vary: 0.6, rough: 0.15, side: DS }),
+      leather: CK.mat(0x4e3322, { r: 0.58, kind: 'leather', sc: 5, bump: 1.0, vary: 0.6, rough: 0.5, side: DS }),
       dark: CK.mat(0x2c211a, { r: 0.55, kind: 'leather', sc: 6, bump: 1.0, vary: 0.55, rough: 0.5 }),
-      fur: CK.mat(0x70614f, { r: 0.95, kind: 'fur', sc: 4, bump: 2.4, vary: 0.95, rough: 0.1 }),
-      hair: CK.mat(0x2a1d15, { r: 0.62, kind: 'fur', sc: 8, bump: 1.4, vary: 0.8, rough: 0.2 }),
-      skin: CK.mat(0xb08266, { r: 0.55, kind: 'skin', sc: 9, bump: 0.22, vary: 0.25, rough: 0.3 }),
-      sclera: CK.mat(0xd6d0c6, { r: 0.1 }), iris: CK.mat(0x24160c, { r: 0.04 }),
+      fur: CK.mat(0x6e5a44, { r: 0.95, kind: 'fur', sc: 6, bump: 2.4, vary: 1.0, rough: 0.1 }),
+      hair: CK.mat(0x3b2a1e, { r: 0.66, kind: 'fur', sc: 10, bump: 1.6, vary: 0.85, rough: 0.2 }),
+      skin: CK.mat(0xa37a63, { r: 0.5, kind: 'skin', sc: 14, bump: 0.12, vary: 0.3, rough: 0.3 }),
+      eye: CK.eyeMat({ spec: 0.9 }), lip: CK.mat(0x8a5446, { r: 0.42, kind: 'skin', sc: 12, bump: 0.3, vary: 0.25, rough: 0.25 }),
       glow: mat(0x000000, { e: look.glow || 0x52f0ff, ei: 2.4 })
     };
     var root = new THREE.Group(); scene.add(root);
@@ -227,6 +363,14 @@
     var mant = [E(0, 0.6, -0.1, 0.16, 0.06, 0.08), E(0.15, 0.585, -0.035, 0.11, 0.06, 0.11), E(-0.15, 0.585, -0.035, 0.11, 0.06, 0.11)];
     for (var a = 0; a < 9; a++) { var an = a / 9 * PI * 2, rr = 0.1 + 0.02 * Math.abs(Math.cos(an)); mant.push(E(Math.sin(an) * rr, 0.6 + (CK.hash(a, 1, 2) - 0.5) * 0.02, Math.cos(an) * rr * 0.85 - 0.02, 0.055, 0.04 + CK.hash(a, 2, 2) * 0.012, 0.06)); }
     T.add(CK.sculpt(mant, 30, 0.6), M.fur);
+    // shaggy pelt: rings of tapered fur locks hanging off the mantle (lighter tips via the fur texture, ragged lengths)
+    var nTuft = CK.tier() === 'low' ? 26 : 54;
+    for (var ti = 0; ti < nTuft; ti++) {
+      var tr0 = ti / nTuft, ta = tr0 * PI * 2 * 2 + CK.hash(ti, 3, 9) * 0.3, ring = ti & 1, rx0 = (0.16 + 0.02 * ring) * (1 + 0.32 * Math.abs(Math.sin(ta))), rz0 = 0.15 + 0.02 * ring;
+      var bx = Math.sin(ta) * rx0, bz = Math.cos(ta) * rz0 - 0.02, by = 0.62 - ring * 0.035, ln = 0.06 + CK.hash(ti, 5, 9) * 0.06 + (bz < -0.05 ? 0.04 : 0);
+      var ox = Math.sin(ta), oz = Math.cos(ta), sway = (CK.hash(ti, 7, 9) - 0.5) * 0.03;
+      T.add(CK.tube([[bx, by, bz], [bx + ox * ln * 0.22 + sway, by - ln * 0.45, bz + oz * ln * 0.2], [bx + ox * ln * 0.28 + sway * 2, by - ln * 1.1, bz + oz * ln * 0.22]], 0.02, 0.003, { seg: 4, rad: 5, flat: 0.55, pow: 0.7 }), M.fur);
+    }
     [-1, 1].forEach(function (s) {
       T.add(CK.shell(0.112, 0.09, 0.12, 0, 0.4 * PI), M.plate, s * 0.25, 0.545, 0, 0, 0, -s * 0.5);
       T.add(CK.tube((function () { var p = []; for (var i = 0; i <= 16; i++) { var t = i / 16 * PI * 2; p.push([Math.sin(t) * 0.107, 0.028, Math.cos(t) * 0.114]); } return p; })(), 0.007, 0.007, { seg: 32, rad: 5 }), M.trim, s * 0.25, 0.545, 0, 0, 0, -s * 0.5);
@@ -237,8 +381,66 @@
     var head = new THREE.Group(); head.position.y = 0.62; chest.add(head);
     var Hd = new CK.Batch(head);
     Hd.add(CK.sculpt([C([0, -0.04, -0.005], [0, 0.08, 0], 0.054, 0.05), E(0, 0.165, -0.005, 0.088, 0.104, 0.1), E(0, 0.112, 0.03, 0.068, 0.074, 0.08), E(0, 0.066, 0.058, 0.036, 0.03, 0.032), E(0.044, 0.135, 0.066, 0.028, 0.02, 0.024), E(-0.044, 0.135, 0.066, 0.028, 0.02, 0.024),
-      E(0, 0.132, 0.098, 0.013, 0.03, 0.02, -0.25, 0, 0), E(0, 0.172, 0.083, 0.06, 0.016, 0.02), E(0.086, 0.145, 0, 0.012, 0.028, 0.02), E(-0.086, 0.145, 0, 0.012, 0.028, 0.02)], 44, 0.9), M.skin);
-    [-1, 1].forEach(function (s) { Hd.add(new THREE.SphereGeometry(0.013, 10, 8), M.sclera, s * 0.031, 0.152, 0.083); Hd.add(new THREE.SphereGeometry(0.0085, 10, 8), M.iris, s * 0.031, 0.152, 0.092); Hd.add(CK.tube([[s * 0.052, 0.168, 0.088], [s * 0.03, 0.172, 0.1], [s * 0.01, 0.169, 0.1]], 0.006, 0.004, { seg: 6, rad: 5 }), M.hair); });
+      E(0, 0.134, 0.097, 0.011, 0.03, 0.019, -0.28, 0, 0), E(0, 0.172, 0.083, 0.06, 0.016, 0.02), E(0.086, 0.145, 0, 0.012, 0.028, 0.02), E(-0.086, 0.145, 0, 0.012, 0.028, 0.02),
+      // sculpted nose (bridge above, rounded tip, nostril wings) and a philtrum + chin under the beard line
+      E(0, 0.117, 0.108, 0.0125, 0.011, 0.012), E(0.0115, 0.115, 0.099, 0.0085, 0.008, 0.009), E(-0.0115, 0.115, 0.099, 0.0085, 0.008, 0.009), E(0, 0.105, 0.1, 0.009, 0.008, 0.008),
+      E(0.033, 0.17, 0.08, 0.021, 0.008, 0.013), E(-0.033, 0.17, 0.08, 0.021, 0.008, 0.013),
+      // shallow carved eye sockets (the eyeball sits in them under the brow) and cheekbones under the outer corners
+      CK.sub(E(0.031, 0.151, 0.1, 0.018, 0.01, 0.008)), CK.sub(E(-0.031, 0.151, 0.1, 0.018, 0.01, 0.008)), E(0.05, 0.133, 0.062, 0.022, 0.012, 0.024, 0, 0, -0.35), E(-0.05, 0.133, 0.062, 0.022, 0.012, 0.024, 0, 0, 0.35)], 48, 0.9), M.skin);
+    // skin tones baked into the face: darker sockets, warm flushed nose and cheeks, stubble shadow on lip and jaw
+    (function (g) {
+      var p = g.attributes.position, c = g.attributes.color; if (!c) return;
+      function bl(x, y, z, cx, cy, cz, r) { var d = ((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)) / (r * r); return Math.exp(-d * 1.5); }
+      for (var i = 0; i < p.count; i++) {
+        var x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
+        var so = bl(x, y, z, 0.031, 0.146, 0.092, 0.022), fl = Math.max(bl(x, y, z, 0, 0.116, 0.108, 0.016), bl(x, y, z, 0.047, 0.125, 0.075, 0.024) * 0.8), st = z > 0.03 ? Math.max(0, Math.min(1, (0.112 - y) / 0.024)) * 0.6 : 0;
+        // weathering: soft bags under the eyes and a nasolabial crease from the nose wing to the mouth corner
+        var ag = bl(x, y, z, 0.034, 0.137, 0.09, 0.011) * 0.55 + bl(x, y, z, 0.022, 0.105, 0.097, 0.008) * 0.6; so = Math.min(1.2, so + ag);
+        var kr = (1 - 0.2 * so) * (1 - 0.14 * st), kg = (1 - 0.26 * so) * (1 - 0.12 * fl) * (1 - 0.18 * st), kb = (1 - 0.22 * so) * (1 - 0.16 * fl) * (1 - 0.16 * st);
+        c.setXYZ(i, c.getX(i) * kr, c.getY(i) * kg, c.getZ(i) * kb);
+      }
+      c.needsUpdate = true;
+    })(Hd.L[Hd.L.length - 1].g);
+    var hEyeShut = [];
+    [-1, 1].forEach(function (s) {
+      // human eye: round dark-brown iris, white sclera in the corners, skin lids with rolled rims, seated under the brow
+      var ey = CK.eye(Hd, { at: [s * 0.031, 0.152, 0.085], dir: [s * 0.1, -0.03, 1], r: 0.0124, pupil: 'round', iris: 0x5a3a1e, sclera: 0xdcd2c4, ia: 0.6, bulge: 0.06,
+        w: 0.98, hu: 0.5, hl: 0.4, tilt: s * 0.05, lidT: 0.16, eyeM: M.eye, lidM: M.skin, browM: null });
+      hEyeShut.push(ey.closed);
+      Hd.add(new THREE.SphereGeometry(0.0022, 6, 4), M.dark, s * 0.0062, 0.1115, 0.1035);   // nostril
+      Hd.add(CK.tube([[s * 0.056, 0.17, 0.089], [s * 0.033, 0.1775, 0.103], [s * 0.011, 0.1735, 0.106]], 0.006, 0.0042, { seg: 8, rad: 5, flat: 0.6 }), M.hair);    // brow
+    });
+    // short trimmed beard and moustache over jaw and chin (reads as a weathered person, not a mannequin)
+    Hd.add(CK.sculpt([E(0, 0.083, 0.052, 0.058, 0.04, 0.052), E(0, 0.058, 0.066, 0.034, 0.034, 0.032), E(0.052, 0.108, 0.04, 0.022, 0.045, 0.045), E(-0.052, 0.108, 0.04, 0.022, 0.045, 0.045)], 30, 0.5), M.hair);
+    Hd.add(CK.tube([[0.032, 0.093, 0.088], [0.014, 0.106, 0.103], [0, 0.107, 0.106], [-0.014, 0.106, 0.103], [-0.032, 0.093, 0.088]], 0.007, 0.007, { seg: 10, rad: 5 }), M.hair);
+    // ragged beard edge: short tapered tufts along the jaw and chin so the beard silhouette breaks up like hair instead of
+    // reading as a smooth moulded shell; a few moustache tufts droop over the lip corners
+    (function () {
+      var nb = CK.tier() === 'low' ? 10 : 22;
+      for (var b = 0; b < nb; b++) {
+        var u = b / (nb - 1), an = (u - 0.5) * 2.5 + (CK.hash(b, 3, 11) - 0.5) * 0.12, sa = Math.sin(an), ca = Math.cos(an);
+        var bx = sa * 0.06, bz = 0.04 + ca * 0.03, by = 0.066 - ca * 0.024 + Math.abs(sa) * 0.012, ln = 0.016 + CK.hash(b, 5, 11) * 0.014 + ca * 0.008, sw = (CK.hash(b, 7, 11) - 0.5) * 0.006;
+        Hd.add(CK.tube([[bx * 0.97, by + 0.012, bz * 0.98], [bx * 1.03 + sw, by - ln * 0.45, bz + ca * 0.004], [bx * 0.98 + sw * 1.6, by - ln, bz - 0.003]], 0.0065, 0.0012, { seg: 4, rad: 4, flat: 0.45, pow: 0.8 }), M.hair);
+      }
+      [-1, 1].forEach(function (s) { for (var m2 = 0; m2 < 3; m2++) Hd.add(CK.tube([[s * (0.01 + m2 * 0.007), 0.106, 0.105 - m2 * 0.003], [s * (0.02 + m2 * 0.006), 0.099, 0.103 - m2 * 0.004], [s * (0.024 + m2 * 0.005), 0.09 - m2 * 0.002, 0.097 - m2 * 0.005]], 0.0034, 0.0009, { seg: 4, rad: 4, flat: 0.5 }), M.hair); });
+    })();
+    Hd.add(CK.tube([[0.017, 0.097, 0.1], [0, 0.0955, 0.104], [-0.017, 0.097, 0.1]], 0.0035, 0.0035, { seg: 8, rad: 5 }), M.dark);   // mouth line
+    // lips: a fuller lower lip and a cupid's-bow upper lip, lit as soft moist skin
+    Hd.add(CK.tube([[0.019, 0.0985, 0.0985], [0.008, 0.1005, 0.1055], [0, 0.0998, 0.1065], [-0.008, 0.1005, 0.1055], [-0.019, 0.0985, 0.0985]], 0.0028, 0.0028, { seg: 12, rad: 6, flat: 0.75 }), M.lip);
+    Hd.add(CK.tube([[0.016, 0.0945, 0.098], [0.007, 0.0915, 0.1045], [-0.007, 0.0915, 0.1045], [-0.016, 0.0945, 0.098]], 0.0042, 0.0042, { seg: 12, rad: 6, flat: 0.8 }), M.lip);
+    // hair as strand cards: flat tapering locks falling from under the helm over the nape, behind the ears and in the tail
+    (function () {
+      var nH = CK.tier() === 'low' ? 14 : 30;
+      for (var hi2 = 0; hi2 < nH; hi2++) {
+        var u = hi2 / (nH - 1), an = PI * (0.42 + 1.16 * u) + (CK.hash(hi2, 4, 7) - 0.5) * 0.12, ca = Math.cos(an), sa = Math.sin(an);   // arc around the back of the head
+        var bx = sa * 0.098, bz = ca * 0.1 - 0.005, by = 0.178 + (CK.hash(hi2, 5, 7) - 0.5) * 0.01, ln = 0.05 + CK.hash(hi2, 6, 7) * 0.035 + Math.max(0, -ca) * 0.025, sw = (CK.hash(hi2, 8, 7) - 0.5) * 0.012;
+        Hd.add(CK.tube([[bx, by, bz], [bx * 1.08 + sw, by - ln * 0.5, bz * 1.06], [bx * 1.02 + sw * 1.6, by - ln, bz * 1.02 - 0.004]], 0.0085, 0.0018, { seg: 5, rad: 4, flat: 0.32, pow: 0.8 }), M.hair);
+      }
+      for (var pt = 0; pt < (CK.tier() === 'low' ? 4 : 8); pt++) {   // tail: loose strands over the ponytail core
+        var pa = pt / 8 * PI * 2, ox = Math.sin(pa) * 0.012, oy = Math.cos(pa) * 0.01;
+        Hd.add(CK.tube([[ox, 0.16 + oy, -0.098], [ox * 1.4, 0.1 + oy, -0.125], [ox * 1.8 + (CK.hash(pt, 2, 3) - 0.5) * 0.02, 0.03 + oy * 0.5, -0.142]], 0.009, 0.002, { seg: 6, rad: 4, flat: 0.35 }), M.hair);
+      }
+    })();
     Hd.add(CK.sculpt([E(0, 0.19, -0.015, 0.095, 0.092, 0.105), E(0, 0.13, -0.07, 0.08, 0.07, 0.06), C([0, 0.16, -0.095], [0, 0.04, -0.14], 0.03, 0.013), E(0.075, 0.14, -0.02, 0.025, 0.05, 0.05), E(-0.075, 0.14, -0.02, 0.025, 0.05, 0.05)], 34, 0.6), M.hair);
     Hd.add(CK.shell(0.104, 0.112, 0.116, 0, 0.42 * PI), M.plate, 0, 0.175, -0.01);
     Hd.add(CK.band(0.101, 0.113, 0.024, 0.09), M.trim, 0, 0.205, -0.01);
@@ -248,8 +450,13 @@
     Hd.done();
     var hr = mesh(new THREE.OctahedronGeometry(0.011, 0), M.glow, 0, 0.24, 0.088, head); hr.scale.set(1, 1.5, 0.4);
     /* back cloak hanging from the mantle (vertices ripple in animate) */
-    var capeG = new THREE.PlaneGeometry(0.38, 0.66, 6, 10); capeG.translate(0, -0.33, 0);
-    (function () { var p = capeG.attributes.position; for (var i = 0; i < p.count; i++) { var x = p.getX(i), y = p.getY(i); p.setZ(i, Math.pow(x / 0.19, 2) * 0.07); if (y < -0.55) p.setY(i, y + (CK.hash(i, 7, 1) - 0.4) * 0.07); } capeG.deleteAttribute('uv'); capeG.computeVertexNormals(); CK.white(capeG); })();
+    // heavy, worn cloak: hangs in vertical folds that deepen and fan out toward a ragged, frayed hem; the hem is
+    // darkened (dirt, wear) through the baked vertex colour
+    var capeG = new THREE.PlaneGeometry(0.4, 0.68, 14, 12); capeG.translate(0, -0.34, 0);
+    (function () { var p = capeG.attributes.position; CK.white(capeG); var cc = capeG.attributes.color; for (var i = 0; i < p.count; i++) { var x = p.getX(i), y = p.getY(i), dp = -y / 0.68, xf = x * (1 + dp * 0.18);
+      var fold = Math.sin(x * 46 + 0.7) * 0.6 + Math.sin(x * 23 + 2.1) * 0.4; p.setX(i, xf); p.setZ(i, Math.pow(x / 0.2, 2) * 0.07 + fold * (0.004 + 0.016 * dp));
+      if (y < -0.56) p.setY(i, y + (CK.hash(i, 7, 1) - 0.45) * 0.09 * (Math.abs(Math.sin(x * 31)) + 0.3)); var sh = (0.78 + 0.22 * (fold * 0.5 + 0.5)) * (1 - 0.35 * Math.max(0, dp - 0.65) / 0.35); cc.setXYZ(i, sh, sh * 0.97, sh * 0.94); }
+      capeG.deleteAttribute('uv'); capeG.computeVertexNormals(); })();
     var cape = new THREE.Mesh(capeG, M.tabard); cape.position.set(0, 0.57, -0.155); cape.castShadow = true; chest.add(cape); cape.userData.base = capeG.attributes.position.array.slice();
     function arm(s) {
       var sh = new THREE.Group(); sh.position.set(s * 0.27, 0.5, 0); sh.rotation.order = 'YXZ'; chest.add(sh);
@@ -264,6 +471,10 @@
       F.add(CK.sculpt([C([0, 0.01, 0], [0, -0.25, 0], 0.047, 0.036), E(0, -0.07, 0.008, 0.052, 0.085, 0.046), E(0, 0.0, -0.012, 0.05, 0.05, 0.05)], 24), M.leather);
       F.add(new THREE.CylinderGeometry(0.052, 0.045, 0.16, 12, 1, true, th0 + 0.2, 2.3), M.plate, 0, -0.15, 0);
       F.add(CK.band(0.047, 0.047, 0.018, 0.14), M.dark, 0, -0.09, 0); F.add(CK.band(0.042, 0.042, 0.018, 0.14), M.dark, 0, -0.21, 0);
+      // laced leather vambrace under the steel splint: cross lacing, buckles, a stitched cuff flare at the wrist
+      F.add(CK.band(0.046, 0.044, 0.15, 0.06), M.dark, 0, -0.15, 0);
+      for (var lc = 0; lc < 4; lc++) F.add(CK.tube([[-s * 0.03, -0.1 - lc * 0.03, 0.04], [0, -0.115 - lc * 0.03, 0.05], [s * 0.03, -0.13 - lc * 0.03, 0.04]], 0.0035, 0.0035, { seg: 4, rad: 4 }), M.leather);
+      F.add(CK.band(0.044, 0.05, 0.03, 0.12), M.leather, 0, -0.232, 0); F.add(CK.rbox(0.014, 0.016, 0.01, 0.004), M.trim, s * 0.045, -0.09, 0.012, 0, s * PI / 2, 0);
       F.add(CK.shell(0.052, 0.052, 0.045, 0, 0.45 * PI), M.plate, 0, 0, -0.022, -PI / 2, 0, 0);
       F.add(CK.sculpt([C([0, -0.235, 0], [0, -0.27, 0], 0.043, 0.04), E(0, -0.295, 0.005, 0.038, 0.05, 0.027), E(0, -0.335, 0.022, 0.036, 0.026, 0.028), C([s * 0.03, -0.27, 0.02], [s * 0.022, -0.31, 0.046], 0.012, 0.011)], 24), M.dark);
       F.add(CK.plate(0.05, 0.03, 0.008, 0.05, 0), M.plate, 0, -0.325, 0.048, -0.4, 0, 0);
@@ -299,6 +510,11 @@
     R.cleaver = buildCleaver(M); R.caster = buildCaster(M);
     R.backA = new THREE.Group(); R.backA.position.set(0.16, 0.55, -0.22); R.backA.rotation.set(0.15, 0, 2.55); chest.add(R.backA);
     R.backB = new THREE.Group(); R.backB.position.set(-0.24, -0.02, -0.12); R.backB.rotation.set(0.2, 0.3, 2.9); body.add(R.backB);
+    /* the whole armoured body becomes one skinned mesh per material, rigidly weighted to the existing rig groups (so
+       armour stays rigid and the animation code is untouched): ~45 fewer draw calls, and as many fewer shadow draws.
+       The animated cloak/tabards, glow gems and weapons stay separate. */
+    CK.skinRig(root, [body, chest, head, R.armL.sh, R.armL.el, R.armR.sh, R.armR.el, R.legL.hp, R.legL.kn, R.legR.hp, R.legR.kn], function (o) { return o === cape || o.material === M.glow; });
+    R.lidShut = new THREE.Mesh(CK.merge(hEyeShut.map(function (g) { return { g: g, M: new THREE.Matrix4() }; })), M.skin); R.lidShut.visible = false; head.add(R.lidShut); R.blinkT = 2.5; R.blinkOn = 0;
     return R;
   }
   /* STORMFANG CLEAVER: layered steel blade with a serrated spine, a rune-lit fuller, a glowing edge line,
@@ -307,12 +523,14 @@
   function buildCleaver(M) {
     var g = new THREE.Group();
     // forged steel: hammer-smoothed, scratched, darker in the spine; bronze guard; leather grip wrap
-    var steel = CK.mat(0xaeb5bc, { r: 0.26, m: 1.0, kind: 'metal', sc: 5, bump: 0.45, vary: 0.4, rough: 0.55, env: 1.3 });
+    var steel = CK.mat(0xa9afb5, { r: 0.3, m: 1.0, kind: 'metal', sc: 5, bump: 0.45, vary: 0.2, rough: 0.3, env: 1.0 });
     var dark = CK.mat(0x2a2d33, { r: 0.42, m: 0.9, kind: 'metal', sc: 7, bump: 0.8, vary: 0.6, rough: 0.5 });
     var bronze = CK.mat(0x96703e, { r: 0.34, m: 1.0, kind: 'metal', sc: 8, bump: 0.6, vary: 0.5, rough: 0.45, env: 1.2 });
     var wrap = CK.mat(0x3a2418, { r: 0.8, kind: 'leather', sc: 18, bump: 1.2, vary: 0.6, rough: 0.4 });
     var bs = new THREE.Group(); bs.rotation.y = -PI / 2; bs.position.set(0.025, 0.16, 0); g.add(bs);   // blade space: x = across (edge +), y = along
-    function ext(shape, depth, bevel, m, segs) { var eg = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: segs || 3, curveSegments: 18 }); eg.translate(0, 0, -depth / 2); eg.computeVertexNormals(); return mesh(eg, m, 0, 0, 0, bs); }
+    // every static part is merged per material (BS in blade space, GB in grip space): ~8 draw calls instead of ~35
+    var BS = new CK.Batch(bs), GB = new CK.Batch(g);
+    function ext(shape, depth, bevel, m, segs) { var eg = new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: segs || 3, curveSegments: 18 }); eg.translate(0, 0, -depth / 2); eg.deleteAttribute('uv'); eg.computeVertexNormals(); BS.add(eg, m); }
     // main blade: curved edge, serrated back
     var sh = new THREE.Shape(); sh.moveTo(-0.14, 0); sh.lineTo(0.17, 0);
     sh.bezierCurveTo(0.24, 0.45, 0.27, 1.1, 0.22, 1.5); sh.quadraticCurveTo(0.17, 1.82, 0.04, 1.98);
@@ -332,22 +550,23 @@
     }
     // glowing edge line following the curve
     var ec = new THREE.CatmullRomCurve3([[0.172, 0.02], [0.215, 0.4], [0.245, 0.85], [0.252, 1.2], [0.222, 1.5], [0.17, 1.78], [0.045, 1.97]].map(function (p) { return new V3(p[0] + 0.019, p[1], 0); }));
-    mesh(new THREE.TubeGeometry(ec, 64, 0.011, 6, false), M.glow, 0, 0, 0, bs);
+    BS.add(new THREE.TubeGeometry(ec, 64, 0.011, 6, false), M.glow);
     var sc = new THREE.CatmullRomCurve3([[-0.15, 0.25], [-0.15, 0.9], [-0.155, 1.5], [-0.09, 1.78]].map(function (p) { return new V3(p[0], p[1], 0); }));
-    mesh(new THREE.TubeGeometry(sc, 24, 0.02, 6, false), dark, 0, 0, 0, bs);
+    BS.add(new THREE.TubeGeometry(sc, 24, 0.02, 6, false), dark);
     // winged guard with a storm crystal
     var gw = new THREE.Shape(); gw.moveTo(0, -0.04); gw.quadraticCurveTo(0.16, -0.06, 0.3, 0.06); gw.quadraticCurveTo(0.2, 0.03, 0.12, 0.07); gw.quadraticCurveTo(0.22, 0.12, 0.26, 0.2); gw.quadraticCurveTo(0.12, 0.12, 0, 0.06); gw.closePath();
-    [1, -1].forEach(function (s2) { var wg = new THREE.ExtrudeGeometry(gw, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 14 }); wg.translate(0, 0, -0.035); wg.scale(s2, 1, 1); wg.computeVertexNormals(); mesh(wg, bronze, 0, -0.02, 0, bs); });
-    mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.12, 14).rotateX(PI / 2), bronze, 0, 0.0, 0, bs);
-    var cr = mesh(new THREE.OctahedronGeometry(0.05, 1), M.glow, 0, 0.0, 0, bs); cr.scale.set(1, 1.35, 1.9);
-    [-1, 1].forEach(function (s2) { mesh(new THREE.TorusGeometry(0.058, 0.01, 8, 24), bronze, 0, 0, s2 * 0.062, bs); });
+    [1, -1].forEach(function (s2) { var wg = new THREE.ExtrudeGeometry(gw, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 14 }); wg.translate(0, 0, -0.035); wg.scale(s2, 1, 1); wg.deleteAttribute('uv'); wg.computeVertexNormals(); BS.add(wg, bronze, 0, -0.02, 0); });
+    BS.add(new THREE.CylinderGeometry(0.07, 0.085, 0.12, 14).rotateX(PI / 2), bronze);
+    BS.add(new THREE.OctahedronGeometry(0.05, 1), M.glow, 0, 0, 0, 0, 0, 0, [1, 1.35, 1.9]);
+    [-1, 1].forEach(function (s2) { BS.add(new THREE.TorusGeometry(0.058, 0.01, 8, 24), bronze, 0, 0, s2 * 0.062); });
+    BS.done();
     // grip, wraps, pommel
-    mesh(new THREE.CylinderGeometry(0.03, 0.033, 0.5, 12).translate(0, -0.12, 0), wrap, 0, 0, 0, g);
-    for (var w = 0; w < 7; w++) { var tr = mesh(new THREE.TorusGeometry(0.034, 0.007, 6, 16), dark, 0, 0.08 - w * 0.065, 0, g); tr.rotation.x = PI / 2 + 0.25; }
-    mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.06, 12), bronze, 0, -0.38, 0, g);
-    mesh(new THREE.ConeGeometry(0.035, 0.13, 10), bronze, 0, -0.47, 0, g).rotation.x = PI;
-    mesh(new THREE.SphereGeometry(0.026, 12, 10), M.glow, 0, -0.395, 0.04, g);
-    mesh(new THREE.SphereGeometry(0.026, 12, 10), M.glow, 0, -0.395, -0.04, g);
+    GB.add(new THREE.CylinderGeometry(0.03, 0.033, 0.5, 12).translate(0, -0.12, 0), wrap);
+    for (var w = 0; w < 7; w++) GB.add(new THREE.TorusGeometry(0.034, 0.007, 6, 16), dark, 0, 0.08 - w * 0.065, 0, PI / 2 + 0.25, 0, 0);
+    GB.add(new THREE.CylinderGeometry(0.045, 0.03, 0.06, 12), bronze, 0, -0.38, 0);
+    GB.add(new THREE.ConeGeometry(0.035, 0.13, 10), bronze, 0, -0.47, 0, PI, 0, 0);
+    GB.add(new THREE.SphereGeometry(0.026, 12, 10), M.glow, 0, -0.395, 0.04);
+    GB.add(new THREE.SphereGeometry(0.026, 12, 10), M.glow, 0, -0.395, -0.04); GB.done();
     g.scale.setScalar(0.86); g.userData.len = 1.75;
     return g;
   }
@@ -439,6 +658,17 @@
     H.heal = function (v) { H.hp = Math.min(H.maxHp, H.hp + v); };
     H.revive = function (x, z) { H.pos.set(x, DW.ground(x, z), z); H.vel.set(0, 0, 0); H.hp = H.maxHp; H.st = 1; H.state = 'move'; H.st0 = 0; H.move = null; R.body.rotation.set(0, 0, 0); R.body.position.y = 0.95; };
 
+    /* friendly-fire filter: tamed animals (a.tamed, see tame.js) are never hit. If the nearest hit along the segment is
+       a tamed animal, its colliders are skipped and the segment is tested again, so a wild target behind it still counts. */
+    H.friendly = function (a) { return !!(a && a.tamed); };
+    H.hitTest = function (target, a, b, r, skip) {
+      var h = target.hitSegment(a, b, r, skip);
+      if (!h || !(h.mon && h.mon.tamed)) return h;
+      var sk = {}; if (skip) for (var k in skip) sk[k] = skip[k];
+      for (var n = 0; n < 4 && h && h.mon && h.mon.tamed; n++) { sk[h.c.id] = true; if (h.wound) sk['w' + h.wound.id] = true; h = target.hitSegment(a, b, r, sk); }
+      return h && h.mon && h.mon.tamed ? null : h;
+    };
+
     function startMove(name, lv) {
       var mv = MOVES[name]; H.move = { name: name, mv: mv, t: 0, lv: lv || 0, swung: false }; H.hitSet = {}; H.state = 'attack'; H.drawn = true; H.sheatheT = 0; H.queued = false;
     }
@@ -462,7 +692,7 @@
         b.prev.copy(b.pos); b.vel.y -= 4 * dt; b.pos.addScaledVector(b.vel, dt); b.life -= dt;
         b.m.position.copy(b.pos); b.m.lookAt(tmp.copy(b.pos).add(b.vel));
         if (Math.random() < 0.7) DW.fx.spawn(b.pos.x, b.pos.y, b.pos.z, 0, 0, 0, 0x4fd8ff, 0.18, 0.1, 0, 0);
-        var hit = monster && monster.hitSegment(b.prev, b.pos, 0.25);
+        var hit = monster && H.hitTest(monster, b.prev, b.pos, 0.25);
         if (hit) { b.on = false; b.m.visible = false; if (H.onHit) H.onHit(hit, 9 * H.casterMul(), 'bolt'); return; }
         if (b.pos.y < DW.height(b.pos.x, b.pos.z) || b.life <= 0) { b.on = false; b.m.visible = false; DW.fx.burst(b.pos, 8, 4, 0x7df9ff, 0.3, 0.1, 6); }
       });
@@ -510,7 +740,7 @@
         if (m.t > md.active[0] && m.t < md.active[1] && io.monster) {
           var pts = H.blade();
           for (var p = 0; p < pts.length - 1; p++) {
-            var hit = io.monster.hitSegment(pts[p], pts[p + 1], 0.35, H.hitSet);
+            var hit = H.hitTest(io.monster, pts[p], pts[p + 1], 0.35, H.hitSet);
             if (hit) { H.hitSet[hit.c.id] = true; var dmg = md.dmg * (m.name === 'slam' ? [1, 1.5, 2.1, 3.0][m.lv] : 1) * H.damageMul(); if (H.onHit) H.onHit(hit, dmg, m.name === 'thrust' ? 'focus' : m.name === 'slam' ? 'charged' + m.lv : 'blade'); break; }
           }
         }
@@ -582,12 +812,13 @@
     var cur = { wrx: 0.3, wry: 0, wroll: 0 };
     function animate(dt, io) {
       var sp = Math.hypot(H.vel.x, H.vel.z), R2 = R;
+      R2.blinkT -= dt; if (R2.blinkT <= 0) { R2.blinkOn = 0.12; R2.blinkT = 2.2 + Math.random() * 4; } R2.blinkOn -= dt; R2.lidShut.visible = R2.blinkOn > 0 || H.state === 'dead';
       R2.root.position.copy(H.pos); R2.root.rotation.y = H.yaw;
       H.phase += dt * (sp > 0.2 ? 2.4 + sp * 1.05 : 0);
       var amp = Math.min(1, sp / 5) * (H.sprinting ? 1.25 : 0.85), s = Math.sin(H.phase), c = Math.cos(H.phase);
       var ride = H.riding, st = H.state;
       // body
-      var bodyY = 0.95 + Math.abs(c) * 0.05 * amp - (st === 'charge' ? 0.08 : 0), bodyRx = (H.sprinting ? 0.22 : 0.06 * amp), bodyRz = 0;
+      var bodyY = 0.95 + Math.abs(c) * 0.05 * amp - (st === 'charge' ? 0.08 : 0), bodyRx = (H.sprinting ? 0.26 : 0.13 * amp), bodyRz = 0;
       if (st === 'dodge') { var k = Math.min(1, H.st0 / 0.5); bodyRx = ease(k) * PI * 2; bodyY = 0.95 - Math.sin(k * PI) * 0.45; }
       if (st === 'down') { var kd = Math.min(1, H.st0 / 0.25), up = H.st0 > 0.85 ? Math.min(1, (H.st0 - 0.85) / 0.4) : 0; bodyRx = -1.45 * kd * (1 - up); bodyY = 0.95 - 0.7 * kd * (1 - up); }
       if (st === 'dead') { bodyRx = -1.5 * Math.min(1, H.st0 / 0.4); bodyY = 0.95 - 0.72 * Math.min(1, H.st0 / 0.4); }
@@ -599,7 +830,8 @@
       R2.body.rotation.x = st === 'dodge' ? bodyRx : K.damp(R2.body.rotation.x, bodyRx, 12, dt);
       R2.body.rotation.z = bodyRz;
       // legs
-      var lL = -s * 0.85 * amp, lR = s * 0.85 * amp, kL = Math.max(0, -c) * 1.1 * amp + 0.05, kR = Math.max(0, c) * 1.1 * amp + 0.05;
+      var idl0 = sp < 0.3 && st === 'move' && !ride ? 1 : 0;
+      var lL = -s * 0.85 * amp - idl0 * 0.04, lR = s * 0.85 * amp + idl0 * 0.1, kL = Math.max(0, -c) * 1.1 * amp + 0.05, kR = Math.max(0, c) * 1.1 * amp + 0.05 + idl0 * 0.12;
       if (st === 'charge') { lL = -0.35; lR = 0.45; kL = 0.5; kR = 0.25; }
       if (st === 'attack' && H.move && H.move.t > H.move.mv.swing) { lL = -0.55; lR = 0.4; kL = 0.6; kR = 0.2; }
       if (st === 'dodge') { lL = lR = -1.4; kL = kR = 2.0; }
@@ -632,11 +864,13 @@
         aR = [cur.wrx + PI - 0.12, cur.wry - 0.12, 0]; aL = [cur.wrx + PI - 0.02, cur.wry + 0.2, 0];
         R2.armR.el.rotation.x = -0.35; R2.armL.el.rotation.x = -0.55;
       } else {
-        aR = [-s * 0.65 * amp, 0, -0.1]; aL = [s * 0.65 * amp, 0, 0.1];
+        // relaxed hang (slightly out and back from the armour, breathing), counter-swing with bent elbows when running
+        var brA = Math.sin(H.t * 1.7) * 0.015;
+        aR = [-s * 0.75 * amp + 0.05 * (1 - amp) + brA, 0.12, -0.2 + 0.08 * amp]; aL = [s * 0.75 * amp + 0.02 * (1 - amp) + brA, -0.12, 0.19 - 0.08 * amp];
         if (ride) { aR = [-0.9, 0, -0.15]; aL = [-0.9, 0, 0.15]; }
         if (st === 'potion') { aR = [-2.3, 0.3, 0]; }
         if (st === 'down' || st === 'dead') { aR = [-2.6, 0, -0.5]; aL = [-2.6, 0, 0.5]; }
-        R2.armR.el.rotation.x = K.damp(R2.armR.el.rotation.x, ride ? -0.8 : st === 'potion' ? -1.8 : -0.25, 12, dt); R2.armL.el.rotation.x = K.damp(R2.armL.el.rotation.x, ride ? -0.8 : -0.25, 12, dt);
+        R2.armR.el.rotation.x = K.damp(R2.armR.el.rotation.x, ride ? -0.8 : st === 'potion' ? -1.8 : -0.32 - 0.85 * amp + Math.max(0, s) * 0.3 * amp, 12, dt); R2.armL.el.rotation.x = K.damp(R2.armL.el.rotation.x, ride ? -0.8 : -0.28 - 0.85 * amp + Math.max(0, -s) * 0.3 * amp, 12, dt);
       }
       var la = inHands ? 40 : 12;
       R2.armR.sh.rotation.set(K.damp(R2.armR.sh.rotation.x, aR[0], la, dt), K.damp(R2.armR.sh.rotation.y, aR[1], la, dt), K.damp(R2.armR.sh.rotation.z, aR[2], la, dt));
@@ -649,7 +883,10 @@
       // weight: idle breathing, hips counter-rotate the shoulders, a dip on heavy swings, head steadies against the bob
       var idle = sp < 0.3 && st === 'move' && !ride ? 1 : 0, br = Math.sin(H.t * 1.7);
       R2.body.rotation.y = K.damp(R2.body.rotation.y, ride ? 0 : -twist * 0.6 + (st === 'attack' && H.move ? -cur.wry * 0.18 : 0), 10, dt);
-      R2.body.rotation.z = K.damp(R2.body.rotation.z, ride || st === 'dodge' ? 0 : -c * 0.045 * amp, 10, dt);
+      // contrapposto at rest (weight on the left leg, hip dropped), pelvis roll + lateral sway over the planted foot when moving
+      R2.body.rotation.z = K.damp(R2.body.rotation.z, ride || st === 'dodge' ? 0 : -c * 0.06 * amp + idle * 0.035, 10, dt);
+      R2.body.position.x = K.damp(R2.body.position.x, ride || st === 'dodge' ? 0 : s * 0.025 * amp + idle * 0.025, 10, dt);
+      R2.chest.rotation.z = K.damp(R2.chest.rotation.z, ride ? 0 : -R2.body.rotation.z * 0.8, 10, dt);
       R2.chest.position.y = 0.08 + idle * br * 0.004; R2.chest.scale.set(1 + idle * br * 0.008, 1, 1 + idle * br * 0.012);
       R2.head.rotation.x = K.damp(R2.head.rotation.x, -R2.body.rotation.x * 0.45 - R2.chest.rotation.x * 0.5 + idle * Math.sin(H.t * 0.6) * 0.05, 8, dt);
       R2.head.rotation.y = K.damp(R2.head.rotation.y, idle * Math.sin(H.t * 0.37) * 0.3 - R2.chest.rotation.y * 0.5, 4, dt);
@@ -668,33 +905,143 @@
 
   /* ---------------------------------------------------------------- Skiprunner (mount) */
   DW.Bird = function (scene, hunter) {
-    var Mt = { feather: mat(0xe9dcc2, { r: 0.9 }), back: mat(0x2b8a8e, { r: 0.75 }), beak: mat(0xf0a040, { r: 0.4 }), leg: mat(0xe0b050, { r: 0.5 }), dark: mat(0x1a1a1e, { r: 0.4 }),
-      crest: mat(0xff5a7a, { e: 0xff7a3a, ei: 0.8, r: 0.6 }), saddle: mat(0x4a2e20, { r: 0.6 }), blanket: mat(0x1f4a52, { r: 0.9 }), eye: mat(0x000000, { e: 0xfff0a0, ei: 2 }) };
+    /* LOOK: a heavy flightless runner, umber plumage with darker barred back and buff belly, shaggy hair-like feathers
+       hanging from the flanks, bare blue-grey face skin, a keratin casque and hooked beak, wet amber eyes, scaled legs
+       with three clawed toes. Saddle: tooled leather seat, woven blanket, girth strap with bronze buckle, stirrups. */
+    var E = CK.E, C = CK.C, DS = THREE.DoubleSide, hi = CK.tier() === 'high', lo = CK.tier() === 'low';
+    var Mt = {
+      plume: CK.mat(0x5c4836, { r: 0.85, kind: 'feather', sc: 3.2, bump: 1.6, vary: 0.9, rough: 0.15 }),
+      plumeD: CK.mat(0x2e2620, { r: 0.8, kind: 'feather', sc: 3.6, bump: 1.6, vary: 0.95, rough: 0.15, side: DS }),
+      belly: CK.mat(0xa58a66, { r: 0.9, kind: 'feather', sc: 3.6, bump: 1.2, vary: 0.7, rough: 0.1 }),
+      face: CK.mat(0x56646c, { r: 0.5, kind: 'skin', sc: 14, bump: 0.6, vary: 0.4, rough: 0.3 }),
+      legS: CK.mat(0x6e6452, { r: 0.55, kind: 'scale', sc: 9, bump: 1.4, vary: 0.6, rough: 0.35 }),
+      horn: CK.mat(0xb9a47c, { r: 0.38, kind: 'horn', sc: 9, bump: 0.6, vary: 0.6, rough: 0.35 }),
+      claw: CK.mat(0x2a241e, { r: 0.3, kind: 'horn', sc: 12, bump: 0.4 }),
+      eye: CK.eyeMat({ e: 0x3a1800, ei: 0.5, spec: 1.0 }),
+      saddle: CK.mat(0x5e3d28, { r: 0.55, kind: 'leather', sc: 6, bump: 1.0, vary: 0.6, rough: 0.5 }),
+      strap: CK.mat(0x2c211a, { r: 0.55, kind: 'leather', sc: 8, bump: 1.0, vary: 0.5, rough: 0.5, side: DS }),
+      trim: CK.mat(0x8a6638, { r: 0.35, m: 0.9, kind: 'metal', sc: 8, bump: 0.5, vary: 0.45, rough: 0.4 }),
+      blanket: CK.mat(0x6a2a1c, { r: 0.92, kind: 'cloth', sc: 3, bump: 0.8, vary: 0.6, rough: 0.15, side: DS })
+    };
+    var rnd = function (a, b) { return CK.hash(a, b, 911); };
+    function tintY(g, y0, y1, lo, hi) { var p = g.attributes.position, c = g.attributes.color; for (var i = 0; i < p.count; i++) { var f = Math.max(0, Math.min(1, (p.getY(i) - y0) / (y1 - y0))); f = f * f * (3 - 2 * f); var bar = 1 - 0.18 * f * Math.max(0, Math.sin(p.getZ(i) * 26 + Math.sin(p.getX(i) * 9) * 1.5)); for (var k = 0; k < 3; k++) c.array[i * 3 + k] *= (lo[k] + (hi[k] - lo[k]) * f) * bar; } c.needsUpdate = true; return g; }
+    /* contour feather vane: a small curved, tapered blade lying on the surface (base at b, running along unit d, surface
+       normal n), raised rachis, darker root and lighter tip in the vertex colour, so overlapping rows read as shingled
+       plumage instead of a smooth skin. Returns geometry in the caller's space (for a Batch). */
+    function vane(b, d, n, len, wid, lift, k) {
+      var sd = new V3().crossVectors(d, n).normalize(), P = [], Cc = [], I = [], NL = 4, tn = 0.8 + 0.34 * rnd(k, 77);   // per-feather tone: mottled, not banded
+      for (var i = 0; i <= NL; i++) {
+        var u = i / NL, w = wid * Math.sin(PI * (0.18 + 0.82 * u)) * (1 - 0.35 * u), up = lift * u * u + 0.004 * Math.sin(PI * u), sh = (0.78 + 0.24 * u + (rnd(k, i) - 0.5) * 0.1) * tn;
+        var c = new V3().copy(b).addScaledVector(d, len * u).addScaledVector(n, up);
+        [-1, 0, 1].forEach(function (j) { var q = c.clone().addScaledVector(sd, j * w).addScaledVector(n, j ? -0.006 : 0.003); P.push(q.x, q.y, q.z); var s2 = j ? sh * 0.88 : sh; Cc.push(s2, s2 * 0.97, s2 * 0.93); });
+      }
+      for (i = 0; i < NL; i++) for (var j = 0; j < 2; j++) { var a = i * 3 + j, bb = a + 1, cc = a + 3, dd = cc + 1; I.push(a, cc, bb, bb, cc, dd); }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I); g.computeVertexNormals();
+      var nn = g.attributes.normal; if (nn.getX(4) * n.x + nn.getY(4) * n.y + nn.getZ(4) * n.z < 0) { for (i = 0; i < I.length; i += 3) { var t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } g.setIndex(I); g.computeVertexNormals(); }
+      return g;
+    }
     var root = new THREE.Group(); scene.add(root);
     var body = new THREE.Group(); body.position.y = 1.5; root.add(body);
-    mesh(new THREE.SphereGeometry(0.62, 16, 12).scale(0.85, 0.8, 1.35), Mt.feather, 0, 0, 0, body);
-    mesh(new THREE.SphereGeometry(0.6, 16, 10, 0, PI * 2, 0, PI * 0.45).scale(0.86, 0.75, 1.36), Mt.back, 0, 0.06, -0.02, body);
-    mesh(new THREE.BoxGeometry(0.5, 0.12, 0.62), Mt.saddle, 0, 0.5, 0.02, body);
-    mesh(new THREE.BoxGeometry(0.66, 0.04, 0.5), Mt.blanket, 0, 0.45, 0.02, body);
+    var BB = new CK.Batch(body);
+    // one fused body; the dark barred back and the buff belly are baked into its vertex colours (no seams between parts)
+    BB.add(tintY(CK.sculpt([E(0, 0, 0, 0.5, 0.47, 0.8), E(0, -0.04, 0.42, 0.42, 0.42, 0.45), E(0, 0.06, -0.52, 0.42, 0.4, 0.48), C([0, 0.1, 0.5], [0, 0.3, 0.78], 0.25, 0.2), E(0, 0.1, -0.9, 0.24, 0.22, 0.3)], 32, 0.7), -0.4, 0.35, [1.55, 1.45, 1.3], [0.5, 0.46, 0.44]), Mt.plume);
+    // shaggy, hair-like flank and rump plumage (flattened tapering strands, merged into the body batch)
+    var NSH = hi ? 30 : lo ? 12 : 20;
+    for (var q = 0; q < NSH; q++) {
+      var sd = q % 2 ? 1 : -1, zq = 0.62 - (Math.floor(q / 2) / (NSH / 2)) * 1.5, ex = Math.sqrt(Math.max(0.05, 1 - Math.pow(zq / 0.95, 2))), by = 0.02 + rnd(q, 1) * 0.14;
+      var bx = sd * 0.47 * ex, ln = 0.32 + rnd(q, 2) * 0.22 + (zq < -0.3 ? 0.15 : 0);
+      BB.add(CK.tube([[bx * 0.92, by, zq], [bx * 1.1, by - ln * 0.45, zq - 0.06], [bx * 1.06, by - ln, zq - 0.16 - rnd(q, 3) * 0.08]], 0.06, 0.008, { seg: 6, rad: 5, flat: 0.3, pow: 0.8 }), q % 3 ? Mt.plumeD : Mt.plume);
+    }
+    // saddle: blanket draped over the back, tooled seat with pommel and cantle, girth strap + buckle, stirrups
+    BB.add(CK.plate(0.95, 0.62, 0.014, 0.44, 0), Mt.blanket, 0, 0.47, 0.04, -PI / 2, 0, 0);
+    BB.add(CK.plate(0.97, 0.03, 0.016, 0.445, 0), Mt.trim, 0, 0.47, 0.35, -PI / 2, 0, 0);
+    BB.add(CK.sculpt([E(0, 0.5, 0.02, 0.22, 0.07, 0.3), E(0, 0.57, -0.24, 0.2, 0.09, 0.06), E(0, 0.58, 0.27, 0.08, 0.1, 0.06), E(0.17, 0.46, 0.02, 0.07, 0.12, 0.26), E(-0.17, 0.46, 0.02, 0.07, 0.12, 0.26)], 26, 0.6), Mt.saddle);
+    BB.add(CK.band(0.53, 0.5, 0.07, 0.04, 28), Mt.strap, 0, -0.02, 0.18, PI / 2, 0, 0);
+    BB.add(CK.band(0.34, 0.3, 0.05, 0.06, 20), Mt.strap, 0, 0.12, 0.62, PI / 2 + 0.5, 0, 0);
+    [-1, 1].forEach(function (s) {
+      BB.add(CK.rbox(0.06, 0.07, 0.02, 0.008), Mt.trim, s * 0.5, 0.0, 0.18, 0, s * PI / 2, 0);
+      BB.add(CK.tube([[s * 0.2, 0.48, 0.05], [s * 0.36, 0.3, 0.07], [s * 0.42, 0.02, 0.08], [s * 0.42, -0.18, 0.08]], 0.016, 0.016, { seg: 10, rad: 4, flat: 0.35 }), Mt.strap);
+      BB.add(CK.tube([[s * 0.42, -0.18, 0.04], [s * 0.45, -0.3, 0.02], [s * 0.45, -0.32, 0.14], [s * 0.42, -0.18, 0.12]], 0.012, 0.012, { seg: 10, rad: 5, closed: true }), Mt.trim);
+    });
+    BB.done();
     var neck = [], prev = body, npos = [[0, 0.25, 0.7], [0, 0.32, 0.12], [0, 0.32, 0.1]];
-    npos.forEach(function (p, i) { var g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); prev.add(g); mesh(new THREE.SphereGeometry(0.2 - i * 0.03, 10, 8).scale(1, 1.4, 1), i ? Mt.feather : Mt.back, 0, 0.12, 0.02, g); neck.push(g); prev = g; });
+    npos.forEach(function (p, i) {
+      var g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); prev.add(g);
+      var nx = npos[i + 1] || [0, 0.36, 0.06], r = 0.19 - i * 0.03, NB = new CK.Batch(g);
+      // smooth tapering core (radius runs straight into the next segment) + a joint ball hidden under the feathers, no mid bulge
+      NB.add(CK.sculpt([C([0, -0.04, -0.02], [nx[0], nx[1], nx[2]], r * 0.86, r * 0.76), E(0, 0, -0.025, r * 0.86, r * 0.72, r * 0.84)], 18, 0.4), Mt.plume);
+      // shingled contour feathers: many small vanes pointing down the neck, rows staggered per feather (no ring lines),
+      // each overlapping the row below and the joint, toned per feather so the neck reads as mottled plumage
+      var A0 = new V3(0, -0.04, -0.02), ax = new V3(nx[0], nx[1], nx[2]).sub(A0), aL = ax.length(), u1 = new V3(1, 0, 0), u2, NF = lo ? 8 : hi ? 15 : 12, NR = lo ? 3 : hi ? 5 : 4;
+      ax.normalize(); u2 = new V3().crossVectors(ax, u1).normalize();
+      for (var rw = 0; rw < NR; rw++) for (var f = 0; f < NF; f++) {
+        var fk = i * 50 + rw * 17 + f, t = Math.min(1.02, (rw + 0.55 + (rnd(fk, 6) - 0.5) * 0.7) / NR), an = (f + (rw & 1) * 0.5) / NF * PI * 2 + (rnd(fk, 4) - 0.5) * 0.4;
+        var rn = new V3().addScaledVector(u1, Math.sin(an)).addScaledVector(u2, Math.cos(an)), back = Math.max(0, -rn.z), rr = r * (1 - 0.14 * t) * (1 + 0.2 * back);
+        var fb = A0.clone().addScaledVector(ax, aL * t).addScaledVector(rn, rr * 0.94);
+        NB.add(vane(fb, ax.clone().negate(), rn, aL * (1.5 / NR) * (0.85 + rnd(i, f + rw * 9) * 0.3), r * (0.27 + 0.06 * rnd(f, rw)), r * 0.12, i * 99 + rw * 31 + f), (rnd(fk, 8) < 0.04) ? Mt.plumeD : Mt.plume);
+      }
+      if (i === 0) for (var k = 0; k < (lo ? 4 : 8); k++) { var aa = (k / 8 - 0.5) * 2.6 + PI; NB.add(CK.tube([[Math.sin(aa) * r * 0.85, 0.12, Math.cos(aa) * r * 0.85], [Math.sin(aa) * r * 1.2, -0.05, Math.cos(aa) * r * 1.2 - 0.03], [Math.sin(aa) * r * 1.15, -0.22, Math.cos(aa) * r * 1.1 - 0.06]], 0.05, 0.008, { seg: 5, rad: 5, flat: 0.3 }), Mt.plumeD); }
+      NB.done(); neck.push(g); prev = g;
+    });
     var headG = new THREE.Group(); headG.position.set(0, 0.36, 0.06); prev.add(headG);
-    mesh(new THREE.SphereGeometry(0.2, 12, 10).scale(0.9, 0.95, 1.2), Mt.feather, 0, 0, 0, headG);
-    mesh(new THREE.ConeGeometry(0.09, 0.42, 8).rotateX(PI / 2), Mt.beak, 0, -0.04, 0.38, headG);
-    [-1, 1].forEach(function (s) { mesh(new THREE.SphereGeometry(0.035, 6, 6), Mt.eye, s * 0.14, 0.05, 0.12, headG); });
-    for (var c = 0; c < 4; c++) { var f = mesh(new THREE.ConeGeometry(0.035, 0.55 - c * 0.08, 5), Mt.crest, 0, 0.18, -0.05 - c * 0.04, headG); f.rotation.x = -0.9 - c * 0.18; f.position.y += 0.2; }
+    var HB = new CK.Batch(headG);
+    HB.add(CK.sculpt([E(0, 0, 0.0, 0.11, 0.12, 0.14), E(0, -0.03, 0.1, 0.085, 0.085, 0.1), E(0, -0.08, 0.04, 0.07, 0.05, 0.1), E(0.07, 0.04, 0.06, 0.04, 0.03, 0.05), E(-0.07, 0.04, 0.06, 0.04, 0.03, 0.05)], 28, 0.7), Mt.face);
+    HB.add(CK.sculpt([E(0, 0.02, -0.07, 0.125, 0.13, 0.12), E(0, -0.08, -0.06, 0.1, 0.1, 0.1)], 20, 0.5), Mt.plume);
+    HB.add(CK.tube([[0, -0.0, 0.12], [0, -0.01, 0.26], [0, -0.04, 0.37], [0, -0.1, 0.42]], 0.062, 0.006, { seg: 12, rad: 9, pow: 0.7 }), Mt.horn);
+    HB.add(CK.tube([[0, -0.07, 0.1], [0, -0.08, 0.24], [0, -0.075, 0.34]], 0.045, 0.008, { seg: 8, rad: 8 }), Mt.horn);
+    HB.add(CK.sculpt([E(0, 0.13, 0.03, 0.03, 0.11, 0.12, -0.5, 0, 0), E(0, 0.07, 0.1, 0.035, 0.05, 0.07)], 20, 0.5), Mt.horn);
+    var eyeShut = [];
+    [-1, 1].forEach(function (s) {
+      // bird eye: big amber iris almost filling the opening, round pupil, wet cornea, a bare fleshy lid ring and a low brow
+      var ey = CK.eye(HB, { at: [s * 0.082, 0.037, 0.066], dir: [s * 0.93, 0.06, 0.36], r: 0.027, pupil: 'round', iris: 0xc8801e, sclera: 0x3a2412, ia: 1.02, bulge: 0.07,
+        w: 0.9, hu: 0.66, hl: 0.6, tilt: s * 0.05, lidT: 0.17, eyeM: Mt.eye, lidM: Mt.face, browM: null });
+      eyeShut.push(ey.closed);
+      // dark bare periocular skin: a flat lens around the eye, so at 15-25 m (where the eyeball is ~1 px) the eye still reads
+      HB.add(new THREE.SphereGeometry(1, 14, 8), Mt.claw, s * 0.078, 0.037, 0.064, 0, -s * 0.37, 0, [0.011, 0.043, 0.056]);
+      HB.add(CK.tube([[s * 0.052, 0.07, 0.015], [s * 0.078, 0.066, 0.058], [s * 0.079, 0.058, 0.094]], 0.012, 0.006, { seg: 8, rad: 6, flat: 0.7 }), Mt.face);   // low brow, sunk into the skull (no floating flap)
+      HB.add(CK.tube([[s * 0.09, -0.06, 0.12], [s * 0.1, -0.02, 0.0], [s * 0.1, 0.04, -0.05]], 0.009, 0.009, { seg: 8, rad: 4 }), Mt.strap);
+    });
+    for (var c = 0; c < (lo ? 3 : 6); c++) { var cx = (c - 2.5) * 0.025; HB.add(CK.tube([[cx, 0.08, -0.08], [cx * 1.6, 0.13 - c * 0.005, -0.22], [cx * 2.2, 0.08 - c * 0.02, -0.4 - (c % 2) * 0.06]], 0.022, 0.004, { seg: 6, rad: 4, flat: 0.4 }), Mt.plumeD); }
+    HB.done();
     var tail = new THREE.Group(); tail.position.set(0, 0.15, -0.8); body.add(tail);
-    for (c = 0; c < 5; c++) { var tf = mesh(new THREE.ConeGeometry(0.1, 1.1, 5).scale(1, 1, 0.3), c % 2 ? Mt.back : Mt.crest, (c - 2) * 0.09, 0, 0, tail); tf.rotation.set(-2.0, 0, (c - 2) * 0.3); tf.position.z -= 0.35; tf.position.y += 0.2; }
-    var wings = [-1, 1].map(function (s) { var w = new THREE.Group(); w.position.set(s * 0.5, 0.15, 0.05); body.add(w); var wm = mesh(new THREE.SphereGeometry(0.5, 10, 8).scale(0.25, 0.4, 1.1), Mt.back, s * 0.08, -0.12, -0.15, w); wm.rotation.x = 0.2; mesh(new THREE.SphereGeometry(0.42, 10, 8).scale(0.12, 0.3, 0.95), Mt.crest, s * 0.1, -0.22, -0.3, w); return w; });
+    var TL = new CK.Batch(tail);
+    for (c = 0; c < (lo ? 5 : 9); c++) { var ta = (c / ((lo ? 5 : 9) - 1) - 0.5) * 1.1, L2 = 0.75 + (1 - Math.abs(ta)) * 0.35; TL.add(CK.tube([[Math.sin(ta) * 0.08, 0, 0], [Math.sin(ta) * 0.3, -0.06, -L2 * 0.45], [Math.sin(ta) * 0.48, -0.22, -L2]], 0.07, 0.012, { seg: 8, rad: 5, flat: 0.22 }), c % 2 ? Mt.plume : Mt.plumeD); }
+    TL.done();
+    var wings = [-1, 1].map(function (s) {
+      var w = new THREE.Group(); w.position.set(s * 0.5, 0.15, 0.05); body.add(w);
+      var WB = new CK.Batch(w);
+      WB.add(CK.sculpt([E(s * 0.03, -0.08, -0.05, 0.07, 0.17, 0.3), E(s * 0.03, -0.14, -0.3, 0.06, 0.12, 0.22)], 18, 0.5), Mt.plumeD);
+      for (var k = 0; k < (lo ? 3 : 6); k++) WB.add(CK.tube([[s * 0.06, -0.12 - k * 0.02, -0.05 - k * 0.06], [s * 0.08, -0.25 - k * 0.02, -0.4 - k * 0.04], [s * 0.07, -0.38 - k * 0.01, -0.68 - k * 0.03]], 0.045, 0.006, { seg: 6, rad: 4, flat: 0.25 }), k % 2 ? Mt.plume : Mt.plumeD);
+      WB.done(); return w;
+    });
     var legs = [-1, 1].map(function (s) {
       var th = new THREE.Group(); th.position.set(s * 0.28, -0.2, 0.08); body.add(th);
-      mesh(new THREE.SphereGeometry(0.22, 10, 8).scale(1, 1.6, 1.1), Mt.feather, 0, -0.18, 0, th);
+      var LB = new CK.Batch(th);
+      LB.add(CK.sculpt([C([0, 0.05, 0], [0, -0.5, 0.0], 0.2, 0.11), E(0, -0.16, 0.03, 0.2, 0.3, 0.22), E(s * 0.03, -0.2, -0.05, 0.17, 0.26, 0.2)], 24, 0.6), Mt.plume);
+      for (var k = 0; k < (lo ? 3 : 6); k++) LB.add(CK.tube([[s * 0.17, -0.25 - (k % 3) * 0.06, 0.1 - k * 0.05], [s * 0.21, -0.42 - (k % 3) * 0.04, 0.06 - k * 0.05], [s * 0.19, -0.58 - rnd(k, 9 + s) * 0.08, 0.02 - k * 0.05]], 0.04, 0.006, { seg: 5, rad: 4, flat: 0.3 }), Mt.plumeD);
+      LB.done();
       var kn = new THREE.Group(); kn.position.y = -0.55; th.add(kn);
-      limb(0.72, 0.05, 0.065, Mt.leg, kn);
+      var KB = new CK.Batch(kn);
+      KB.add(CK.sculpt([C([0, 0.03, 0], [0, -0.72, 0], 0.075, 0.05), E(0, -0.1, -0.02, 0.085, 0.13, 0.085), E(0, -0.72, 0, 0.06, 0.055, 0.06)], 20, 0.5), Mt.legS);
+      KB.add(CK.tube([[0, -0.3, -0.05], [0, -0.33, -0.1], [0, -0.3, -0.14]], 0.022, 0.003, { seg: 5, rad: 5 }), Mt.claw);
+      KB.done();
       var ft = new THREE.Group(); ft.position.y = -0.72; kn.add(ft);
-      [-0.35, 0, 0.35].forEach(function (a) { var t2 = mesh(new THREE.ConeGeometry(0.04, 0.28, 5).rotateX(PI / 2), Mt.leg, 0, 0, 0.12, ft); t2.rotation.y = a; mesh(new THREE.ConeGeometry(0.02, 0.08, 4).rotateX(PI / 2), Mt.dark, Math.sin(a) * 0.26, 0, Math.cos(a) * 0.26 + 0.02, ft); });
+      var FB = new CK.Batch(ft);
+      [-0.42, 0, 0.42].forEach(function (a) {
+        var dx = Math.sin(a), dz = Math.cos(a), L3 = a ? 0.24 : 0.3;
+        FB.add(CK.tube([[0, -0.01, 0.0], [dx * L3 * 0.45, -0.05, dz * L3 * 0.45], [dx * L3, -0.06, dz * L3]], 0.045, 0.03, { seg: 8, rad: 7 }), Mt.legS);
+        FB.add(CK.tube([[dx * (L3 - 0.01), -0.05, dz * (L3 - 0.01)], [dx * (L3 + 0.05), -0.05, dz * (L3 + 0.05)], [dx * (L3 + 0.09), -0.09, dz * (L3 + 0.09)]], 0.026, 0.003, { seg: 6, rad: 6, pow: 0.8 }), Mt.claw);
+      });
+      FB.add(CK.tube([[0, -0.02, 0], [0, -0.05, -0.1], [0, -0.09, -0.14]], 0.025, 0.003, { seg: 5, rad: 5 }), Mt.claw);
+      FB.done();
       return { th: th, kn: kn, ft: ft };
     });
+    // one skinned mesh per material for the whole bird (rig groups are the bones; animation code unchanged)
+    var bb = [body, headG, tail].concat(neck, wings); legs.forEach(function (l) { bb.push(l.th, l.kn, l.ft); });
+    CK.skinRig(root, bb);
+    // shut lids (blinks): one small mesh on the head bone, shown for a few frames every few seconds
+    var lidShut = new THREE.Mesh(CK.merge(eyeShut.map(function (g) { return { g: g, M: new THREE.Matrix4() }; })), Mt.face); lidShut.visible = false; headG.add(lidShut);
+    var blinkT = 2, blinkOn = 0;
 
     var B = { root: root, pos: new V3(DW.CAMP.x + 6, 0, DW.CAMP.z - 4), yaw: 2.2, vel: new V3(), vy: 0, grounded: true, state: 'idle', phase: 0, glide: 0, leap: 0, seat: new V3(), mountT: 0, idleT: 0, peck: 0, fleeT: 0, home: new V3() };
     B.pos.y = DW.ground(B.pos.x, B.pos.z);
@@ -716,6 +1063,7 @@
     B.onLeapHit = null;
     B.update = function (dt, io) {
       var inp = io.input, sp;
+      blinkT -= dt; if (blinkT <= 0) { blinkOn = 0.13; blinkT = 2 + Math.random() * 4.5; } blinkOn -= dt; lidShut.visible = blinkOn > 0;
       if (B.state === 'ride') {
         var mv = inp.move(), cy = io.camYaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
         var wx = fx * mv.y + rx * mv.x, wz = fz * mv.y + rz * mv.x, wl = Math.hypot(wx, wz);

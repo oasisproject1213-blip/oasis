@@ -15,6 +15,8 @@
    DW.Sculpt.fuse(prims, opts) -> { pos, nrm, ao, own1, own2, w2, idx }
      prims: [{ t:'e', c:[x,y,z], m:[9 rotation], r:[rx,ry,rz] } | { t:'c', a:[..], b:[..], ra, rb }]
      opts:  { res }  cells along the longest side
+     A prim with sub:true is CARVED out instead (smooth subtraction, applied after every union): eye sockets,
+     nostrils, the hollow behind a jaw. Carvers never own skin vertices.
    ===================================================================================== */
 (function () {
   'use strict';
@@ -63,34 +65,36 @@
     fuse: function (prims, opts) {
       opts = opts || {};
       prims.forEach(prep);
+      var adds = prims.filter(function (p) { return !p.sub; }), subs = prims.filter(function (p) { return p.sub; });
       // blend radius per part: proportional to its thickness, so small toes stay crisp and big joints flow
       var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      prims.forEach(function (p) { for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p.lo[a]); hi[a] = Math.max(hi[a], p.hi[a]); } });
+      adds.forEach(function (p) { for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p.lo[a]); hi[a] = Math.max(hi[a], p.hi[a]); } });
       var size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), h = size / (opts.res || 48);
-      prims.forEach(function (p) { p.k = Math.max(h * 1.6, Math.min(p.rmin * 0.75, p.rmax * 0.45)); p.m3 = p.k * 1.2; });
+      prims.forEach(function (p) { p.k = p.sub ? Math.max(h * 0.9, p.rmin * 0.45) : Math.max(h * 1.6, Math.min(p.rmin * 0.75, p.rmax * 0.45)); p.m3 = p.k * 1.2; });
       var pad = h * 2 + Math.max.apply(null, prims.map(function (p) { return p.m3; }));
       for (var a = 0; a < 3; a++) { lo[a] -= pad; hi[a] += pad; }
       var nx = Math.ceil((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1;
       var N = nx * ny * nz, F = new Float32Array(N); F.fill(1e3);
-      /* splat every part into the grid, only over its own bounding box */
-      prims.forEach(function (p) {
+      /* splat every part into the grid, only over its own bounding box (unions first, then the carvers) */
+      adds.concat(subs).forEach(function (p) {
         var i0 = Math.max(0, Math.floor((p.lo[0] - p.m3 - lo[0]) / h)), i1 = Math.min(nx - 1, Math.ceil((p.hi[0] + p.m3 - lo[0]) / h));
         var j0 = Math.max(0, Math.floor((p.lo[1] - p.m3 - lo[1]) / h)), j1 = Math.min(ny - 1, Math.ceil((p.hi[1] + p.m3 - lo[1]) / h));
         var k0 = Math.max(0, Math.floor((p.lo[2] - p.m3 - lo[2]) / h)), k1 = Math.min(nz - 1, Math.ceil((p.hi[2] + p.m3 - lo[2]) / h));
         for (var k = k0; k <= k1; k++) for (var j = j0; j <= j1; j++) {
           var base = nx * (j + ny * k), y = lo[1] + j * h, z = lo[2] + k * h;
-          for (var i = i0; i <= i1; i++) { var idx = base + i, d = dist(p, lo[0] + i * h, y, z), f = F[idx]; F[idx] = f > 100 ? d : smin(f, d, p.k); }
+          for (var i = i0; i <= i1; i++) { var idx = base + i, d = dist(p, lo[0] + i * h, y, z), f = F[idx]; F[idx] = p.sub ? (f > 100 ? f : -smin(-f, d, p.k)) : f > 100 ? d : smin(f, d, p.k); }
         }
       });
       /* exact field (same blend order as the grid) for projection, normals and occlusion */
       function field(x, y, z) {
         var f = 1e3;
-        for (var q = 0; q < prims.length; q++) {
-          var p = prims[q];
+        for (var q = 0; q < adds.length; q++) {
+          var p = adds[q];
           if (x < p.lo[0] - p.m3 || x > p.hi[0] + p.m3 || y < p.lo[1] - p.m3 || y > p.hi[1] + p.m3 || z < p.lo[2] - p.m3 || z > p.hi[2] + p.m3) continue;
           var d = dist(p, x, y, z); f = f > 100 ? d : smin(f, d, p.k);
         }
-        if (f > 100) { f = 1e3; for (q = 0; q < prims.length; q++) f = Math.min(f, dist(prims[q], x, y, z)); }
+        if (f > 100) { f = 1e3; for (q = 0; q < adds.length; q++) f = Math.min(f, dist(adds[q], x, y, z)); }
+        for (q = 0; q < subs.length; q++) { p = subs[q]; if (x < p.lo[0] - p.m3 || x > p.hi[0] + p.m3 || y < p.lo[1] - p.m3 || y > p.hi[1] + p.m3 || z < p.lo[2] - p.m3 || z > p.hi[2] + p.m3) continue; f = -smin(-f, dist(p, x, y, z), p.k); }
         return f;
       }
       /* fast trilinear read of the blended grid (used for projection, normals and occlusion) */
@@ -138,7 +142,7 @@
       }
       /* ---- project onto the true surface, normals, occlusion, skin weights */
       var nv = pos.length / 3, nrm = new Float32Array(nv * 3), ao = new Float32Array(nv), own1 = new Int16Array(nv), own2 = new Int16Array(nv), w2 = new Float32Array(nv), g = [0, 0, 0];
-      var typ = 0; prims.forEach(function (p) { typ += p.rmin; }); typ /= prims.length;
+      var typ = 0; adds.forEach(function (p) { typ += p.rmin; }); typ /= adds.length;
       var aoS = Math.max(h * 1.2, typ * 0.28);
       for (var n = 0; n < nv; n++) {
         var x = pos[n * 3], y = pos[n * 3 + 1], z = pos[n * 3 + 2];
@@ -149,8 +153,8 @@
         for (var s = 1; s <= 3; s++) { var hs = aoS * s * 1.3, ww = 1 / s; occ += ww * Math.max(0, (hs - samp(x + g[0] * hs, y + g[1] * hs, z + g[2] * hs)) / hs); wsum += ww; }
         ao[n] = Math.max(0, Math.min(1, 1 - 1.35 * occ / wsum));
         var b1 = -1, b2 = -1, d1 = 1e9, d2 = 1e9;
-        for (var q = 0; q < prims.length; q++) { var pq = prims[q]; if (x < pq.lo[0] - pq.m3 - h || x > pq.hi[0] + pq.m3 + h || y < pq.lo[1] - pq.m3 - h || y > pq.hi[1] + pq.m3 + h || z < pq.lo[2] - pq.m3 - h || z > pq.hi[2] + pq.m3 + h) continue; var dd = dist(pq, x, y, z); if (dd < d1) { d2 = d1; b2 = b1; d1 = dd; b1 = q; } else if (dd < d2) { d2 = dd; b2 = q; } }
-        if (b1 < 0) { for (q = 0; q < prims.length; q++) { dd = dist(prims[q], x, y, z); if (dd < d1) { d1 = dd; b1 = q; } } }
+        for (var q = 0; q < prims.length; q++) { var pq = prims[q]; if (pq.sub || x < pq.lo[0] - pq.m3 - h || x > pq.hi[0] + pq.m3 + h || y < pq.lo[1] - pq.m3 - h || y > pq.hi[1] + pq.m3 + h || z < pq.lo[2] - pq.m3 - h || z > pq.hi[2] + pq.m3 + h) continue; var dd = dist(pq, x, y, z); if (dd < d1) { d2 = d1; b2 = b1; d1 = dd; b1 = q; } else if (dd < d2) { d2 = dd; b2 = q; } }
+        if (b1 < 0) { for (q = 0; q < prims.length; q++) { if (prims[q].sub) continue; dd = dist(prims[q], x, y, z); if (dd < d1) { d1 = dd; b1 = q; } } }
         own1[n] = b1; own2[n] = b2 < 0 ? b1 : b2;
         var kb = b2 < 0 ? 1 : Math.max(prims[b1].k, prims[b2].k) * 1.3, tt = Math.min(1, (d2 - d1) / kb);
         w2[n] = b2 < 0 ? 0 : 0.5 * (1 - tt * tt * (3 - 2 * tt));

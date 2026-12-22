@@ -36,36 +36,46 @@
      ground: [grass, grass2, dry/floor, rock, rock2, rock3, low/sand]
      grass: density, blade height, base/tip colours, flower colour
      storm: what a TEMPEST looks like here: dust | rain | snow | ash | glare
-     look: tints applied on top of the global weather */
+     look: tints applied on top of the global weather
+     tex: CC0 photo textures (assets/dw-cc0) land.js splats here: g ground (gs m per tile), c cliff (cs m), rock boulders */
   var R = 980;
   function ring(deg) { var a = deg * Math.PI / 180; return [Math.sin(a) * R, -Math.cos(a) * R]; }
   DW.BIOMES = [
     { id: 'steppe', name: 'Amberwind Steppe', c: [0, 0], bias: 330, blurb: 'Rolling golden grassland cut by a river canyon and red mesas. Lantern acacias, herds everywhere and the Vharkhal\'s nest.',
-      ground: [0x7e6c30, 0x947c3c, 0xa8884c, 0x8e5236, 0xc07a4a, 0x5a3a34, 0xc8a670], grass: { d: 1, h: 1.45, base: 0x5a4a1c, tip: 0xbf9c4a, tip2: 0xd8b866, flower: 0xffd060 },
+      ground: [0x947c48, 0xa28852, 0xb49464, 0x9a6040, 0xc48a5a, 0x6a4232, 0xc8a670], grass: { d: 1, h: 1.6, base: 0x7a5e2a, tip: 0xd2ac5e, tip2: 0xe6ca7c, flower: 0xe8d090, pale: 0.4 },
+      tex: { g: 'aerial_grass_rock', g2: 'dry_ground_rocks', gs: 5, c: 'cliff_side', cs: 14, rock: 'rock_boulder_dry' },
       storm: 'dust', look: { fog: [1.12, 1.0, 0.82], fogMul: 1.3, sun: [1.1, 0.97, 0.8], hor: [1.15, 0.98, 0.78] }, map: '#8a8a3a' },
     { id: 'glasswood', name: 'Glasswood', c: ring(0), bias: 0, blurb: 'A cathedral forest of giant trees whose leaves grow into glassy, glowing crystal. Misty, quiet, full of eyes.',
       ground: [0x2f4a22, 0x3d5e2a, 0x4a3a28, 0x5a6068, 0x77808a, 0x3a3f46, 0x5a4a32], grass: { d: 1, h: 1.35, base: 0x0b1a0c, tip: 0x3a6a30, tip2: 0x4f8a50, flower: 0x8af0ff },
+      tex: { g: 'forest_leaves_02', g2: 'brown_mud_leaves_01', gs: 4, c: 'rock_face_03', cs: 10, rock: 'mossy_rock' },
       storm: 'rain', look: { fog: [0.7, 0.92, 0.9], fogMul: 1.6, sun: [0.9, 1.0, 0.95], hor: [0.75, 0.95, 0.95] }, map: '#2f6a4a' },
     { id: 'rimefang', name: 'Rimefang Heights', c: ring(45), bias: 0, blurb: 'Wind-scoured peaks and ice spires above the clouds. Thin air, deep snow and the loudest silence in the Wilds.',
-      ground: [0x5d6a4a, 0x6f7a5a, 0xe8eef5, 0x6a6f7a, 0x8a909a, 0x4a4f5a, 0xdfe6ef], grass: { d: 0.3, h: 0.7, base: 0x1a2418, tip: 0x8a9a80, tip2: 0xcfd8d0, flower: 0xc8e0ff },
+      ground: [0x5d6a4a, 0x6f7a5a, 0xe8eef5, 0x6a6f7a, 0x8a909a, 0x4a4f5a, 0xdfe6ef], grass: { d: 0.3, h: 0.7, base: 0x1a2418, tip: 0x8a9a80, tip2: 0xcfd8d0, flower: 0xc8e0ff, pale: 0.35 },
+      tex: { g: 'snow_02', gs: 6, c: 'rock_face_03', cs: 12, rock: 'rock_boulder_dry' },
       storm: 'snow', look: { fog: [0.92, 0.96, 1.1], fogMul: 1.2, sun: [0.95, 1.0, 1.08], hor: [0.95, 1.0, 1.12] }, map: '#c8d4e4' },
     { id: 'rustbloom', name: 'Rustbloom Canyons', c: ring(90), bias: 0, blurb: 'Terraced red canyons where copper-leaved trees bloom out of the rock. Echoes carry for kilometres.',
-      ground: [0x8a6a2a, 0x9a7a34, 0xb08a50, 0xb0552e, 0xd98a4a, 0x6a2e22, 0xc89a6a], grass: { d: 0.55, h: 0.9, base: 0x2a1a08, tip: 0xb08a3a, tip2: 0xc8a050, flower: 0xff6a3a },
+      ground: [0x8e5c30, 0x9c6a3a, 0xb07e52, 0xb0552e, 0xd98a4a, 0x6a2e22, 0xc89a6a], grass: { d: 0.72, h: 0.95, base: 0x6a4a22, tip: 0xc8945c, tip2: 0xd8b87c, flower: 0xff6a3a, pale: 0.55 },
+      tex: { g: 'red_laterite_soil_stones', g2: 'dry_ground_rocks', gs: 4, c: 'cliff_side', cs: 12, rock: 'rock_boulder_dry' },
       storm: 'dust', look: { fog: [1.1, 0.85, 0.7], fogMul: 1.1, sun: [1.05, 0.92, 0.82], hor: [1.12, 0.85, 0.7] }, map: '#b0552e' },
     { id: 'emberfault', name: 'Emberfault', c: ring(135), bias: 0, blurb: 'Black basalt split by rivers of lava. Ash falls like snow and the ground hums with heat. Do not stand in the glow.',
-      ground: [0x3a3430, 0x4a3e36, 0x2a2624, 0x1c1a1c, 0x3a2a26, 0x141214, 0x4a3a30], grass: { d: 0.06, h: 0.6, base: 0x0a0806, tip: 0x5a4a30, tip2: 0x6a5434, flower: 0xff7a30 },
+      ground: [0x3a3430, 0x4a3e36, 0x2a2624, 0x1c1a1c, 0x3a2a26, 0x141214, 0x4a3a30], grass: { d: 0.13, h: 0.7, base: 0x2a2418, tip: 0x8a7a50, tip2: 0x9c8a5a, flower: 0xff7a30, pale: 0.5 },
+      tex: { g: 'aerial_rocks_04', gs: 5, c: 'rock_face_03', cs: 9, rock: 'rock_face_03' },
       storm: 'ash', look: { fog: [0.75, 0.6, 0.55], fogMul: 1.7, sun: [1.08, 0.78, 0.6], hor: [0.9, 0.55, 0.42] }, map: '#3a2a26' },
     { id: 'saltglare', name: 'Saltglare Flats', c: ring(180), bias: 0, blurb: 'A dead inland sea turned to a blinding white crust. Crystal pillars, mirages, and things that burrow.',
-      ground: [0xd8d0c4, 0xe6c6c0, 0xe9e4dc, 0xbfb4a8, 0xd8c8b8, 0x9a8a80, 0xf2eee8], grass: { d: 0.04, h: 0.6, base: 0x2a2418, tip: 0xc0b090, tip2: 0xd8c8a0, flower: 0xffb0c0 },
+      ground: [0xd8d0c4, 0xe6c6c0, 0xe9e4dc, 0xbfb4a8, 0xd8c8b8, 0x9a8a80, 0xf2eee8], grass: { d: 0.09, h: 0.65, base: 0x5a5038, tip: 0xc8b890, tip2: 0xdccca4, flower: 0xffb0c0, pale: 0.7 },
+      tex: { g: 'sand_01', g2: 'dry_ground_rocks', gs: 5, c: 'cliff_side', cs: 12, rock: 'rock_boulder_dry' },
       storm: 'glare', look: { fog: [1.15, 1.1, 1.08], fogMul: 0.9, sun: [1.1, 1.05, 1.0], hor: [1.2, 1.15, 1.1] }, map: '#e9e4dc' },
     { id: 'ossuary', name: 'Ossuary Barrens', c: ring(225), bias: 0, blurb: 'Pale dunes over the bones of giants long gone. Whole ribcages rise from the sand like ruined halls.',
-      ground: [0x9a9060, 0xaa9a6a, 0xcdbb94, 0x9a8a72, 0xb8a888, 0x6a5e4e, 0xd8c8a0], grass: { d: 0.22, h: 0.8, base: 0x2a2412, tip: 0xa89a60, tip2: 0xc0b070, flower: 0xe8e0c0 },
+      ground: [0x9a9060, 0xaa9a6a, 0xcdbb94, 0x9a8a72, 0xb8a888, 0x6a5e4e, 0xd8c8a0], grass: { d: 0.45, h: 0.85, base: 0x6a6040, tip: 0xcabf94, tip2: 0xdcd2a8, flower: 0xe8e0c0, pale: 0.78 },
+      tex: { g: 'dry_ground_rocks', g2: 'sand_01', gs: 5, c: 'cliff_side', cs: 12, rock: 'rock_boulder_dry' },
       storm: 'dust', look: { fog: [1.05, 1.0, 0.88], fogMul: 1.05, sun: [1.05, 1.0, 0.9], hor: [1.08, 1.0, 0.86] }, map: '#cdbb94' },
     { id: 'driftstone', name: 'Driftstone Spires', c: ring(270), bias: 0, blurb: 'Needle spires with boulders that hang in the air, held by an old pull nobody understands. Violet grass, high winds.',
-      ground: [0x4e6a52, 0x6a7a5a, 0x7a7068, 0x6a6070, 0x8a8094, 0x4a4256, 0x9a9080], grass: { d: 0.85, h: 1.0, base: 0x141a14, tip: 0x6a7a6a, tip2: 0x9a8ab0, flower: 0xd08aff },
+      ground: [0x4e6a52, 0x6a7a5a, 0x7a7068, 0x6a6070, 0x8a8094, 0x4a4256, 0x9a9080], grass: { d: 0.85, h: 1.0, base: 0x3a3e40, tip: 0x8a9488, tip2: 0xa898bc, flower: 0xd08aff, pale: 0.55 },
+      tex: { g: 'aerial_grass_rock', g2: 'dry_ground_rocks', gs: 5, c: 'rock_face_03', cs: 11, rock: 'mossy_rock' },
       storm: 'rain', look: { fog: [0.92, 0.9, 1.05], fogMul: 1.15, sun: [0.98, 0.96, 1.05], hor: [0.95, 0.92, 1.08] }, map: '#6a6080' },
     { id: 'mirelight', name: 'Mirelight Fen', c: ring(315), bias: 40, blurb: 'Warm black water, mangrove knees and fungus that glows after dark. Fireflies by the million. Everything here bites.',
       ground: [0x3e4e24, 0x4a5a2a, 0x3a3424, 0x4a4a3a, 0x5a5a48, 0x2a2a20, 0x3a3020], grass: { d: 1, h: 1.6, base: 0x0c140a, tip: 0x5a7030, tip2: 0x7a8a3a, flower: 0x9aff6a },
+      tex: { g: 'brown_mud_leaves_01', g2: 'forest_leaves_02', gs: 4, c: 'rock_face_03', cs: 10, rock: 'mossy_rock' },
       storm: 'rain', look: { fog: [0.78, 0.9, 0.72], fogMul: 1.5, sun: [0.95, 1.0, 0.85], hor: [0.8, 0.92, 0.75] }, map: '#3a5a34' }
   ];
   var NB = DW.BIOMES.length;
@@ -157,6 +167,8 @@
   var H = DW.H = new Float32Array(P * P), G = DW.G = new Float32Array(P * P), MESA = DW.MESA = new Float32Array(P * P);
   var BI = DW.BI = new Uint8Array(P * P), MAT = DW.MAT = new Float32Array(P * P * 4), COL = DW.COL = new Float32Array(P * P * 3), NRM = DW.NRM = new Float32Array(P * P * 3);
   var LAVA = DW.LAVA = new Float32Array(P * P);
+  // ground-cover style weights for the land shader (0-255): x rustbloom scrub, y emberfault ash, z saltglare crust, w ossuary bone/scree
+  var COV = DW.COV = new Uint8Array(P * P * 4), COVI = [3, 4, 5, 6];
   function sample(arr, x, z) {
     var fx = (x + HALF) / STEP, fz = (z + HALF) / STEP;
     if (fx < 0) fx = 0; if (fz < 0) fz = 0; if (fx > N - 0.001) fx = N - 0.001; if (fz > N - 0.001) fz = N - 0.001;
@@ -258,6 +270,7 @@
       avg /= cnt; var ao = 1 - Math.min(0.38, Math.max(0, (avg - hh) * 0.06)) + Math.min(0.08, Math.max(0, (hh - avg) * 0.02));
       COL[k * 3] = r * ao; COL[k * 3 + 1] = g * ao; COL[k * 3 + 2] = bl * ao;
       MAT[k * 4] = snow;
+      for (var cv = 0; cv < 4; cv++) COV[k * 4 + cv] = Math.round(Math.min(1, Math.max(0, tmpW[COVI[cv]] || 0)) * 255);
       gr *= 0.55 + 0.45 * ss(0.3, 0.55, fbm(x2 * 0.03, z2 * 0.03, 2));
       gr *= ss(-2.2, -0.8, hh) + MAT[k * 4 + 3] * ss(-4.2, -3.2, hh);    // fen reeds grow in the shallows too
       gr *= 1 - snow * 0.9;

@@ -48,15 +48,24 @@
        behind them, ivory teeth and claws, wet amber eyes. Shock-blue light lives only in the glands and runes. */
     var CK = DW.CharKit, E = CK.E, C = CK.C, DS = THREE.DoubleSide;
     var SUN = { uSunDir: { value: new V3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0, 0, 0) } };
+    /* hide pattern, applied after lighting normals are known: countershading (charcoal back fading to storm-grey
+       flanks), dark dorsal saddle bands, broad blotchy mottling and pale scale-edge flecks in object space (so the
+       pattern rides with each body part instead of swimming through it) */
+    var HIDE_GLSL = '\n{ vec3 vkW = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz); float vkUp = vkW.y;' +
+      ' vec3 vkP = vCkP; float vkM = sin(vkP.x * 1.9 + sin(vkP.z * 1.3) * 1.7) * sin(vkP.z * 2.3 + vkP.y * 1.4 + sin(vkP.x * 3.1)) * 0.5 + 0.5;' +
+      ' float vkM2 = sin(vkP.x * 5.3 + vkP.z * 4.1 + sin(vkP.y * 6.0)) * sin(vkP.z * 6.7 - vkP.y * 3.9) * 0.5 + 0.5;' +
+      ' float vkB = smoothstep(0.62, 0.9, sin(vkP.z * 2.4 + abs(vkP.x) * 0.9 + vkM * 0.8) * 0.5 + 0.5) * smoothstep(0.15, 0.75, vkUp);' +
+      ' diffuseColor.rgb *= mix(1.0, 0.66, smoothstep(-0.05, 0.85, vkUp)) * mix(1.18, 1.0, smoothstep(-0.7, -0.05, vkUp)) * (0.8 + 0.32 * vkM) * (0.93 + 0.14 * vkM2) * (1.0 - 0.38 * vkB);' +
+      ' diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.97, 1.08), smoothstep(0.3, 0.8, vkM2)); }';
     var M = {
-      hide: CK.mat(0x4a4d51, { r: 0.6, kind: 'scale', sc: 2.4, bump: 1.6, vary: 0.85, rough: 0.45 }),
-      belly: CK.mat(0x8c8474, { r: 0.68, kind: 'skin', sc: 1.1, bump: 1.6, vary: 0.7, rough: 0.3 }),
-      plate: CK.mat(0x2b2d31, { r: 0.4, kind: 'horn', sc: 1.4, bump: 1.4, vary: 0.8, rough: 0.5 }),
+      hide: CK.mat(0x787d82, { r: 0.6, kind: 'scale', sc: 1.5, sc2: CK.tier() === 'low' ? null : 0.42, k2: 0.85, bump: 2.6, vary: 0.85, rough: 0.45, key: 'vkhide', frag: HIDE_GLSL }),
+      belly: CK.mat(0x8f8a80, { r: 0.68, kind: 'skin', sc: 1.1, bump: 1.6, vary: 0.7, rough: 0.3 }),
+      plate: CK.mat(0x45484d, { r: 0.34, m: 0.3, kind: 'horn', sc: 1.4, bump: 1.4, vary: 0.8, rough: 0.5, env: 1.4 }),
       bone: CK.mat(0xd8d0bb, { r: 0.42, kind: 'horn', sc: 2.6, bump: 1.0, vary: 0.7, rough: 0.4 }),
-      seam: mat(0x05080c, { e: 0x4ab8ff, ei: 2.0 }), eye: mat(0x1e1405, { r: 0.04, e: 0xc0781a, ei: 1 }), pupil: mat(0x020202, { r: 0.05 }),
+      seam: mat(0x05080c, { e: 0x4ab8ff, ei: 2.0 }), eye: CK.eyeMat({ e: 0xc0781a, ei: 1, spec: 1.1 }),
       dark: CK.mat(0x1b1b1d, { r: 0.32, kind: 'horn', sc: 5, bump: 0.8 }), mouth: CK.mat(0x4a2222, { r: 0.35, kind: 'skin', sc: 3, bump: 0.6 }),
       mem: CK.mat(0x2f2a29, { r: 0.7, side: DS, kind: 'membrane', sc: 0.55, bump: 1.4, vary: 0.9, rough: 0.2, uniforms: SUN, key: 'mem', decl: '\nuniform vec3 uSunDir; uniform vec3 uSunCol;',
-        frag: 'float ckBl = pow(max(0.0, dot(normalize(-vViewPosition), uSunDir)), 2.5); totalEmissiveRadiance += uSunCol * ckBl * mix(0.12, 1.0, smoothstep(0.3, 0.52, ckS.g)) * vec3(0.5, 0.2, 0.1);' })
+        frag: 'float ckBl = pow(max(0.0, dot(normalize(-vViewPosition), uSunDir)), 2.5); totalEmissiveRadiance += uSunCol * ckBl * mix(0.12, 1.0, smoothstep(0.3, 0.52, ckS.g)) * vec3(0.2, 0.095, 0.065);' })
     };
     var root = new THREE.Group(); scene.add(root);
     var bodyP = new THREE.Group(); bodyP.position.y = 3.0; bodyP.rotation.order = 'YXZ'; root.add(bodyP);
@@ -91,15 +100,16 @@
     var torsoG = CK.sculpt([E(0, 0.3, 1.4, 1.72, 1.45, 2.2), E(0, 0.05, -0.7, 1.42, 1.18, 1.65), E(1.28, 0.55, 2.0, 0.78, 0.82, 0.92), E(-1.28, 0.55, 2.0, 0.78, 0.82, 0.92), E(1.12, -0.15, -0.6, 0.72, 0.95, 1.05), E(-1.12, -0.15, -0.6, 0.72, 0.95, 1.05),
       C([0, 0.75, 2.9], [0, 1.0, 3.8], 1.0, 0.82), C([0, 0.15, -1.6], [0, 0.18, -2.75], 0.98, 0.76), E(0.75, -0.35, 2.55, 0.7, 0.6, 0.6), E(-0.75, -0.35, 2.55, 0.7, 0.6, 0.6)], 44, 0.7);
     function topY(zq) { var p = torsoG.attributes.position, best = 0; for (var q = 0; q < p.count; q++) if (Math.abs(p.getX(q)) < 0.2 && Math.abs(p.getZ(q) - zq) < 0.25 && p.getY(q) > best) best = p.getY(q); return best; }
+    function sideX(yq, zq) { var p = torsoG.attributes.position, best = 0; for (var q = 0; q < p.count; q++) if (Math.abs(p.getY(q) - yq) < 0.15 && Math.abs(p.getZ(q) - zq) < 0.2 && p.getX(q) > best) best = p.getX(q); return best || 1.4; }
     TB.add(torsoG, M.hide);
     TB.add(CK.sculpt([E(0, -0.5, 1.0, 1.25, 0.95, 1.95), E(0, -0.35, -0.6, 1.0, 0.85, 1.25)], 30, 0.5), M.belly);
     for (var i = 0; i < 10; i++) {   // overlapping dorsal plates down the spine, each with a gland slit in front
       var z = 3.3 - i * 0.6, y = topY(z) - 0.16, sc = 1 - Math.abs(z - 1.2) * 0.07;
-      TB.add(scute(0.5 * sc, 0.3, 0.55 * sc, 0.45), M.plate, 0, y + 0.06, z, -0.08, 0, 0);
+      TB.add(scute(0.5 * sc, 0.2, 0.55 * sc, 0.3), M.plate, 0, y + 0.06, z, -0.08, 0, 0);
       TB.add(CK.tube([[0, y + 0.18, z + 0.1], [0, y + 0.45 * sc, z - 0.35], [0, y + 0.55 * sc, z - 0.75]], 0.13 * sc, 0.02, { seg: 6, rad: 6, flat: 0.45, w: 1 }), i % 2 ? M.plate : M.bone);
       gland(TB, 0, y + 0.07, z + 0.42, 0.16, 0.2);
     }
-    [-1, 1].forEach(function (s) { for (var k = 0; k < 4; k++) { TB.add(scute(0.5, 0.26, 0.85, 0.3), M.plate, s * (1.66 - k * 0.12), 0.55 - k * 0.12, 2.15 - k * 0.95, 0, 0, -s * (1.25 + k * 0.05)); } gland(TB, s * 1.55, 0.2, 1.2, 0.5, 0.06, 0, s * 0.2); gland(TB, s * 1.6, 0.4, 0.6, 0.4, 0.05, 0, s * 0.2); });
+    [-1, 1].forEach(function (s) { for (var k = 0; k < 7; k++) for (var q = 0; q < 2; q++) { var sy = 0.75 - k * 0.07 - q * 0.42, sz = 2.35 - k * 0.6 + q * 0.3; TB.add(scute(0.27 - q * 0.04, 0.12, 0.42 - q * 0.06, 0.35), q || (k & 1) ? M.hide : M.plate, s * (sideX(sy, sz) - 0.04), sy, sz, 0, 0, -s * (1.05 + q * 0.4 + k * 0.03)); } gland(TB, s * 1.55, 0.2, 1.2, 0.5, 0.06, 0, s * 0.2); gland(TB, s * 1.6, 0.4, 0.6, 0.4, 0.05, 0, s * 0.2); });
     TB.done();
     col(bodyP, 0, 0.3, 1.6, 1.85, 'body'); col(bodyP, 0, 0, -0.8, 1.55, 'body');
 
@@ -108,38 +118,78 @@
     np.forEach(function (p, k) {
       var g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); g.rotation.order = 'YXZ'; prev.add(g);
       var r = 0.85 - k * 0.07, NB = new CK.Batch(g);
-      NB.add(CK.sculpt([C([0, 0, -0.35], [0, 0, 1.05], r, r * 0.92)], 20, 0.3), M.hide, 0, 0, 0, 0, 0, 0, [1, 0.95, 1]);
-      NB.add(CK.sculpt([E(0, -0.38 * r, 0.3, 0.62 * r, 0.45 * r, 0.75)], 18, 0.4), M.belly);
-      NB.add(scute(0.42 * r, 0.22, 0.55, 0.5), M.plate, 0, 0.84 * r, 0.25, -0.1, 0, 0);
+      // long overlapping, tapering sleeves (no pinched "sausage" joints when the neck bends) + throat muscle cords
+      NB.add(CK.sculpt([C([0, 0, -0.62], [0, 0, 1.12], r * 1.02, r * 0.9), E(0, 0.18 * r, 0.25, r * 0.78, r * 0.7, 0.9), E(0.45 * r, -0.12 * r, 0.3, r * 0.42, r * 0.5, 0.85), E(-0.45 * r, -0.12 * r, 0.3, r * 0.42, r * 0.5, 0.85)], 22, 0.3), M.hide, 0, 0, 0, 0, 0, 0, [1, 0.95, 1]);
+      NB.add(CK.sculpt([C([0, -0.4 * r, -0.45], [0, -0.4 * r, 1.0], 0.5 * r, 0.45 * r)], 18, 0.4), M.belly, 0, 0, 0, 0, 0, 0, [1.15, 0.85, 1]);
+      NB.add(scute(0.4 * r, 0.13, 0.55, 0.3), M.plate, 0, 0.84 * r, 0.25, -0.1, 0, 0);
       NB.add(CK.tube([[0, r * 0.95, 0.3], [0, r * 1.25, -0.05], [0, r * 1.35, -0.35]], 0.12, 0.02, { seg: 6, rad: 6, flat: 0.45 }), M.bone);
       gland(NB, 0, r * 0.86, 0.68, 0.14, 0.16);
-      [-1, 1].forEach(function (s) { NB.add(scute(0.26, 0.14, 0.42, 0.3), M.plate, s * r * 0.84, r * 0.35, 0.35, 0, 0, -s * 1.1); });
+      // two staggered rows of small overlapping flank scutes per side instead of one big sticker-like plate
+      [-1, 1].forEach(function (s) { for (var q = 0; q < 3; q++) { NB.add(scute(0.12, 0.07, 0.19, 0.35), M.hide, s * r * 0.9, r * 0.42, 0.62 - q * 0.36, 0, 0, -s * 0.95); NB.add(scute(0.1, 0.06, 0.16, 0.35), M.hide, s * r * 0.97, r * 0.08, 0.44 - q * 0.36, 0, 0, -s * 1.35); } });
       NB.done();
       if (k >= 1) col(g, 0, 0, 0.35, 0.82, 'neck');
       neck.push(g); prev = g;
     });
     var head = new THREE.Group(); head.position.set(0, 0.15, 0.8); head.rotation.order = 'YXZ'; prev.add(head);
-    var HB = new CK.Batch(head);
-    HB.add(CK.sculpt([E(0, 0.1, 0.45, 0.72, 0.58, 0.85), E(0.4, 0.33, 0.95, 0.24, 0.17, 0.45, 0, 0.25, -0.2), E(-0.4, 0.33, 0.95, 0.24, 0.17, 0.45, 0, -0.25, 0.2), C([0, 0.02, 0.9], [0, -0.06, 2.15], 0.5, 0.29),
-      E(0.46, -0.12, 0.75, 0.3, 0.3, 0.45), E(-0.46, -0.12, 0.75, 0.3, 0.3, 0.45), E(0, 0.12, 1.85, 0.2, 0.12, 0.32), E(0.16, 0.05, 2.08, 0.1, 0.08, 0.1), E(-0.16, 0.05, 2.08, 0.1, 0.08, 0.1), E(0, -0.25, 1.5, 0.42, 0.12, 0.75)], 46, 0.8), M.hide);
+    var HB = new CK.Batch(head), eyeShut = [];
+    // dark scaly eye mask baked into the head's vertex colour: a ring round each socket that runs back as a stripe toward
+    // the jaw hinge, so the eye still reads as a dark mark at 20-60 m where the eyeball itself is a pixel or two
+    HB.add((function (g) {
+      var p = g.attributes.position, c = g.attributes.color; if (!c) return g;
+      for (var i = 0; i < p.count; i++) {
+        var x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
+        var d1 = Math.pow((x - 0.44) / 0.2, 2) + Math.pow((y - 0.2) / 0.15, 2) + Math.pow((z - 0.99) / 0.22, 2);
+        var zs = Math.max(0, Math.min(1, (1.0 - z) / 0.5)), d2 = Math.pow((x - 0.47) / 0.18, 2) + Math.pow((y - 0.18 + zs * 0.12) / (0.07 + zs * 0.03), 2) + (z > 1.0 || z < 0.45 ? 9 : 0);
+        var w = Math.max(Math.exp(-d1 * 1.6), Math.exp(-d2 * 1.4) * 0.8), k = 1 - 0.62 * w;
+        c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+      }
+      c.needsUpdate = true; return g;
+    })(CK.sculpt([E(0, 0.1, 0.45, 0.72, 0.58, 0.85), E(0.4, 0.33, 0.95, 0.24, 0.17, 0.45, 0, 0.25, -0.2), E(-0.4, 0.33, 0.95, 0.24, 0.17, 0.45, 0, -0.25, 0.2), C([0, 0.02, 0.9], [0, -0.06, 2.15], 0.5, 0.29),
+      E(0.46, -0.12, 0.75, 0.3, 0.3, 0.45), E(-0.46, -0.12, 0.75, 0.3, 0.3, 0.45), E(0, 0.12, 1.85, 0.2, 0.12, 0.32), E(0.16, 0.05, 2.08, 0.1, 0.08, 0.1), E(-0.16, 0.05, 2.08, 0.1, 0.08, 0.1), E(0, -0.25, 1.5, 0.42, 0.12, 0.75),
+      // carved eye sockets: the eyeball sits in a real pit under the brow instead of being swallowed by the hide
+      (function () { var q = E(0.57, 0.22, 1.0, 0.15, 0.105, 0.17); q.sub = true; return q; })(), (function () { var q = E(-0.57, 0.22, 1.0, 0.15, 0.105, 0.17); q.sub = true; return q; })()], 46, 0.8)), M.hide);
     HB.add(scute(0.3, 0.12, 0.75, 0.2), M.plate, 0, 0.24, 1.45, 0.08, 0, 0);
     [-1, 1].forEach(function (s) {
-      HB.add(new THREE.SphereGeometry(0.13, 18, 14), M.eye, s * 0.47, 0.2, 1.0);
-      HB.add(new THREE.SphereGeometry(1, 8, 8), M.pupil, s * 0.572, 0.2, 1.078, 0, s * 0.93, 0, [0.014, 0.085, 0.02]);
-      HB.add(CK.tube([[s * 0.3, 0.36, 0.8], [s * 0.5, 0.33, 1.0], [s * 0.52, 0.27, 1.15]], 0.09, 0.03, { seg: 6, rad: 6 }), M.plate);
+      // wet amber reptile eye with a vertical slit, set deep under a heavy bony brow, scaly lids with rolled rims
+      var ey = CK.eye(HB, { at: [s * 0.475, 0.215, 1.0], dir: [s * 0.88, 0.14, 0.45], r: 0.118, pupil: 'v', iris: 0xc8862a, sclera: 0x4a3420, ia: 1.05, bulge: 0.04,
+        w: 0.98, hu: 0.6, hl: 0.5, tilt: s * 0.22, lidT: 0.13, tone: 0.45, eyeM: M.eye, lidM: M.hide, browM: M.plate, bs: 1.5, bh: 1.0 });
+      eyeShut.push(ey.closed);
+      HB.add(CK.tube([[s * 0.28, 0.38, 0.72], [s * 0.46, 0.37, 0.9], [s * 0.53, 0.33, 1.08], [s * 0.5, 0.27, 1.22]], 0.075, 0.03, { seg: 10, rad: 7 }), M.plate);   // supraorbital ridge
       for (var t = 0; t < 7; t++) { var tz = 1.0 + t * 0.16, tx = s * (0.38 - t * 0.032); HB.add(CK.tube([[tx, -0.3, tz], [tx, -0.42, tz + 0.02], [tx * 0.97, -0.56 - (t < 2 ? 0.07 : 0), tz - 0.02]], 0.05 - t * 0.003, 0.004, { seg: 4, rad: 6 }), M.bone); }
       gland(HB, s * 0.62, 0.0, 0.45, 0.3, 0.05, 0, s * 0.3);
+      // upper lip: a fleshy gum line over the tooth roots and a row of pale supralabial scales along the jaw margin
+      HB.add(CK.tube([[s * 0.4, -0.27, 0.92], [s * 0.36, -0.29, 1.3], [s * 0.29, -0.29, 1.7], [s * 0.18, -0.27, 2.04]], 0.05, 0.035, { seg: 12, rad: 6, flat: 0.6 }), M.mouth);
+      for (var lb = 0; lb < 10; lb++) {
+        var lz = 0.92 + lb * 0.12, lx = s * (0.445 - Math.pow((lz - 0.92) / 1.15, 1.6) * 0.25);
+        HB.add(scute(0.065 - lb * 0.002, 0.03, 0.075, 0.12), lb & 1 ? M.belly : M.hide, lx, -0.215 + lb * 0.004, lz, 0, 0, -s * 1.45);
+      }
+      // interleaved small teeth between the fangs (a full, uneven tooth row instead of a picket fence)
+      for (var t2 = 0; t2 < 6; t2++) { var tz2 = 1.08 + t2 * 0.16, tx2 = s * (0.36 - t2 * 0.032); HB.add(CK.tube([[tx2, -0.3, tz2], [tx2, -0.37, tz2 + 0.01], [tx2 * 0.98, -0.43, tz2]], 0.028, 0.003, { seg: 3, rad: 5 }), M.bone); }
+      // nostril slit, a scaly brow-to-snout ridge and bony tubercles at the crest roots
+      HB.add(new THREE.SphereGeometry(1, 10, 6), M.dark, s * 0.2, 0.1, 2.1, 0.3, s * 0.5, 0, [0.03, 0.022, 0.075]);
+      for (var sr = 0; sr < 5; sr++) HB.add(scute(0.07, 0.04, 0.09, 0.3), M.plate, s * (0.3 - sr * 0.03), 0.3 - sr * 0.025, 1.2 + sr * 0.17, 0.1, 0, -s * 0.35);
+      for (var tb = 0; tb < 4; tb++) { var bxp = s * (0.22 + tb * 0.09), bzp = 0.62 - tb * 0.1, byp = 0.52 - tb * 0.06; HB.add(CK.tube([[bxp, byp - 0.05, bzp], [bxp * 1.04, byp + 0.04, bzp - 0.03], [bxp * 1.06, byp + 0.1, bzp - 0.08]], 0.055, 0.008, { seg: 4, rad: 6 }), M.bone); }
     });
     HB.done();
     var jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.55); head.add(jaw);
     var JB = new CK.Batch(jaw);
     JB.add(CK.sculpt([C([0, -0.1, 0.0], [0, -0.12, 1.55], 0.32, 0.17), E(0, -0.18, 0.35, 0.4, 0.22, 0.6), E(0.3, -0.05, 0.0, 0.18, 0.22, 0.3), E(-0.3, -0.05, 0.0, 0.18, 0.22, 0.3)], 32, 0.7), M.hide);
     JB.add(CK.sculpt([E(0, 0.04, 0.8, 0.25, 0.06, 0.6)], 16, 0.5), M.mouth);
-    [-1, 1].forEach(function (s) { for (var t = 0; t < 6; t++) { var tz = 0.45 + t * 0.19, tx = s * (0.3 - t * 0.028); JB.add(CK.tube([[tx, 0.02, tz], [tx, 0.14, tz - 0.02], [tx * 0.97, 0.22 + (t > 3 ? 0.04 : 0), tz + 0.02]], 0.045, 0.004, { seg: 4, rad: 6 }), M.bone); } });
+    [-1, 1].forEach(function (s) {
+      for (var t = 0; t < 6; t++) { var tz = 0.45 + t * 0.19, tx = s * (0.3 - t * 0.028); JB.add(CK.tube([[tx, 0.02, tz], [tx, 0.14, tz - 0.02], [tx * 0.97, 0.22 + (t > 3 ? 0.04 : 0), tz + 0.02]], 0.045, 0.004, { seg: 4, rad: 6 }), M.bone); }
+      // lower lip: gum line and pale infralabial scales along the jaw margin
+      JB.add(CK.tube([[s * 0.31, 0.0, 0.38], [s * 0.28, 0.01, 0.9], [s * 0.18, 0.0, 1.5]], 0.04, 0.03, { seg: 10, rad: 6, flat: 0.6 }), M.mouth);
+      for (var lb = 0; lb < 9; lb++) { var lz = 0.35 + lb * 0.14, lx = s * (0.345 - Math.pow(lb / 8, 1.5) * 0.17); JB.add(scute(0.06, 0.028, 0.075, 0.12), lb & 1 ? M.belly : M.hide, lx, -0.04, lz, 0, 0, -s * 1.7); }
+    });
     JB.done();
     var crest = new THREE.Group(); head.add(crest);
     var horns = [];
-    function horn(pts, r0, m) { var h = new THREE.Mesh(CK.tube(pts, r0, r0 * 0.08, { seg: 18, rad: 9, pow: 0.9 }), m || M.bone); h.castShadow = true; crest.add(h); horns.push(h); return h; }
+    // horns are standalone (breakable) meshes, not batched: they need their own white vertex-colour attribute or the
+    // vertexColors material renders them pitch black (the "black blades" behind the eyes)
+    function horn(pts, r0, m) { var hg = CK.tube(pts, r0, r0 * 0.08, { seg: 18, rad: 9, pow: 0.9 }), hp = hg.attributes.position, hc = new Float32Array(hp.count * 3);
+      for (var q = 0; q < hp.count; q++) { var u = Math.min(1, Math.floor(q / 10) / 18), tn = 0.62 + 0.38 * Math.pow(u, 0.7); hc[q * 3] = tn; hc[q * 3 + 1] = tn * 0.97; hc[q * 3 + 2] = tn * 0.92; }   // darker horn root -> pale tip
+      hg.setAttribute('color', new THREE.BufferAttribute(hc, 3));
+      var h = new THREE.Mesh(hg, m || M.bone); h.castShadow = true; crest.add(h); horns.push(h); return h; }
     for (i = 0; i < 5; i++) { var hx = (i - 2) * 0.2, L2 = 1 - Math.abs(i - 2) * 0.16; horn([[hx, 0.5, 0.5], [hx * 1.2, 0.85, -0.1], [hx * 1.45, 1.0 * L2 + 0.05, -0.85 * L2], [hx * 1.7, 0.95 * L2 + 0.05, -1.65 * L2]], 0.16 - Math.abs(i - 2) * 0.02); }
     [-1, 1].forEach(function (s) { horn([[s * 0.55, 0.15, 0.35], [s * 0.85, 0.22, -0.15], [s * 1.15, 0.2, -0.7], [s * 1.28, 0.05, -1.05]], 0.15); });
     var crestFin = new THREE.Group(); crest.add(crestFin);
@@ -150,14 +200,15 @@
     var wings = [-1, 1].map(function (s) {
       var sh = new THREE.Group(); sh.position.set(s * 1.45, 0.45, 2.1); bodyP.add(sh);
       var AB = new CK.Batch(sh);
-      AB.add(CK.sculpt([C([0, 0, 0], [0, -2.5, 0], 0.46, 0.3), E(0, -0.95, 0.14, 0.4, 0.85, 0.38), E(s * 0.08, -0.15, 0, 0.58, 0.55, 0.58), E(0, -2.45, 0, 0.36, 0.36, 0.36)], 30, 0.7), M.hide);
-      for (var k = 0; k < 4; k++) AB.add(limbScute(0.36 - k * 0.04, 0.17, 0.5 - k * 0.05, 0.4, s), M.plate, s * (0.5 - k * 0.02), -0.05 - k * 0.45, 0.04, 0, 0, s * 0.25);
+      // upper wing-arm: deltoid cap, biceps in front, a heavy triceps behind, bony elbow
+      AB.add(CK.sculpt([C([0, 0, 0], [0, -2.5, 0], 0.42, 0.28), E(0, -0.95, 0.18, 0.36, 0.85, 0.32), E(0, -1.05, -0.18, 0.38, 0.95, 0.34), E(s * 0.08, -0.15, 0, 0.58, 0.55, 0.58), E(s * 0.2, -0.45, 0, 0.3, 0.5, 0.42), E(0, -2.45, -0.06, 0.34, 0.36, 0.38)], 30, 0.75), M.hide);
+      for (var k = 0; k < 5; k++) for (var q = 0; q < 2; q++) AB.add(limbScute(0.2 - k * 0.015, 0.09, 0.27 - k * 0.02, 0.45, s), q || (k & 1) ? M.hide : M.plate, s * (0.45 - k * 0.03), -0.05 - k * 0.4 - q * 0.2, 0.15 - q * 0.3 + (k & 1) * 0.08, 0, q ? -0.2 : 0.2, s * 0.25);
       AB.done();
       var el = new THREE.Group(); el.position.y = -2.5; sh.add(el);
       var EB = new CK.Batch(el);
       EB.add(CK.sculpt([C([0, 0.05, 0], [0, -3.1, 0], 0.35, 0.2), E(0, -0.7, 0.06, 0.34, 0.75, 0.3), E(0, -3.05, 0, 0.24, 0.24, 0.24)], 30, 0.7), M.hide);
       EB.add(CK.tube([[0, 0.1, -0.05], [0, 0.45, -0.25], [0, 0.7, -0.6]], 0.17, 0.02, { seg: 8, rad: 7 }), M.bone);
-      [0, 1, 2].forEach(function (k) { EB.add(limbScute(0.26 - k * 0.03, 0.13, 0.4 - k * 0.04, 0.4, s), M.plate, s * (0.33 - k * 0.03), -0.45 - k * 0.55, 0.02, 0, 0, s * 0.15); });
+      [0, 1, 2, 3, 4].forEach(function (k) { EB.add(limbScute(0.16 - k * 0.012, 0.08, 0.24 - k * 0.018, 0.45, s), M.plate, s * (0.32 - k * 0.025), -0.35 - k * 0.42, 0.06 * (k & 1), 0, 0, s * 0.15); });
       EB.done();
       var hand = new THREE.Group(); hand.rotation.order = 'YXZ'; bodyP.add(hand);
       var KB = new CK.Batch(hand);
@@ -183,12 +234,16 @@
     var legs = [-1, 1].map(function (s) {
       var hp = new THREE.Group(); hp.position.set(s * 1.15, -0.35, -0.7); bodyP.add(hp);
       var LB = new CK.Batch(hp);
-      LB.add(CK.sculpt([C([0, 0.15, 0], [0, -2.0, 0], 0.76, 0.46), E(0, -0.6, 0.18, 0.68, 1.0, 0.6), E(s * 0.1, -0.55, -0.22, 0.6, 0.95, 0.55), E(0, -1.98, 0, 0.45, 0.45, 0.45)], 30, 0.7), M.hide);
-      for (var k = 0; k < 4; k++) LB.add(limbScute(0.44 - k * 0.05, 0.2, 0.55 - k * 0.06, 0.4, s), M.plate, s * (0.7 - k * 0.06), -0.1 - k * 0.42, 0.05, 0, 0, s * 0.2);
+      // thigh: femur core, quadriceps sweep in front, hamstring mass behind, outer vastus bulge, knee cap
+      LB.add(CK.sculpt([C([0, 0.15, 0], [0, -2.0, 0], 0.7, 0.42), E(0, -0.55, 0.26, 0.62, 1.05, 0.52, 0.12, 0, 0), E(s * 0.08, -0.5, -0.3, 0.58, 1.0, 0.5, -0.1, 0, 0), E(s * 0.3, -0.9, 0.05, 0.36, 0.75, 0.45, 0, 0, -s * 0.12),
+        E(0, -1.35, 0.2, 0.42, 0.6, 0.38), E(0, -1.98, 0.08, 0.44, 0.42, 0.46), E(0, -1.95, 0.36, 0.22, 0.2, 0.16)], 32, 0.75), M.hide);
+      for (var k = 0; k < 5; k++) for (var q = 0; q < 2; q++) LB.add(limbScute(0.24 - k * 0.02, 0.1, 0.32 - k * 0.025, 0.45, s), q || (k & 1) ? M.hide : M.plate, s * (0.76 - k * 0.04), 0.05 - k * 0.34 - q * 0.17, 0.2 - q * 0.36 + (k & 1) * 0.1, 0, q ? -0.25 : 0.2, s * 0.2);
       LB.done();
       var kn = new THREE.Group(); kn.position.y = -2.0; hp.add(kn);
       var SB = new CK.Batch(kn);
-      SB.add(CK.sculpt([C([0, 0, 0], [0, -1.75, 0], 0.44, 0.27), E(0, -0.45, -0.15, 0.4, 0.62, 0.42)], 26, 0.7), M.hide);
+      // shin: calf muscle bellies high at the back tapering into a tendon cord and a bony ankle
+      SB.add(CK.sculpt([C([0, 0, 0], [0, -1.75, 0], 0.4, 0.25), E(0, -0.42, -0.2, 0.4, 0.66, 0.4), E(s * 0.12, -0.3, -0.05, 0.3, 0.5, 0.32), C([0, -0.8, -0.3], [0, -1.6, -0.2], 0.12, 0.09), E(0, -1.72, 0, 0.29, 0.22, 0.3)], 28, 0.7), M.hide);
+      for (var k2 = 0; k2 < 4; k2++) SB.add(limbScute(0.17, 0.08, 0.22, 0.45, s), M.plate, s * (0.34 - k2 * 0.03), -0.35 - k2 * 0.3, 0.12 - k2 * 0.03, 0, 0.15, s * 0.15);
       SB.add(CK.tube([[0, -0.05, 0.25], [0, -0.35, 0.42], [0, -0.75, 0.38]], 0.12, 0.02, { seg: 6, rad: 6, flat: 0.5 }), M.plate);
       SB.done();
       var foot = new THREE.Group(); root.add(foot);
@@ -203,8 +258,9 @@
     });
     // tail: tapered overlapping segments with plates, glands and lateral spurs, ending in a serrated bone blade
     function tailSeg(B, r, i) {
-      B.add(CK.sculpt([C([0, 0, 0.15], [0, 0, -1.05], r, r * 0.93)], 16, 0.3), M.hide, 0, 0, 0, 0, 0, 0, [1, 0.9, 1]);
-      B.add(scute(0.48 * r, 0.16 * r + 0.06, 0.6, 0.45), M.plate, 0, 0.86 * r, -0.4, -0.05, 0, 0);
+      B.add(CK.sculpt([C([0, 0, 0.42], [0, 0, -1.08], r * 1.02, r * 0.9), E(0, 0.2 * r, -0.3, r * 0.75, r * 0.6, 0.75)], 18, 0.3), M.hide, 0, 0, 0, 0, 0, 0, [1, 0.9, 1]);
+      [-1, 1].forEach(function (s) { B.add(scute(0.13 * (r + 0.3), 0.06, 0.2 * (r + 0.3) + 0.05, 0.35), M.hide, s * r * 0.86, r * 0.42, -0.2, 0, 0, -s * 0.9); });
+      B.add(scute(0.46 * r, 0.1 * r + 0.05, 0.6, 0.3), M.plate, 0, 0.86 * r, -0.4, -0.05, 0, 0);
       if (i % 2 === 1) [-1, 1].forEach(function (s) { B.add(CK.tube([[s * r * 0.8, 0.1 * r, -0.3], [s * (r + 0.25), 0.15 * r, -0.65], [s * (r + 0.35), 0.1 * r, -0.95]], 0.09 * (r + 0.3), 0.01, { seg: 6, rad: 6, flat: 0.5 }), M.bone); });
       else gland(B, 0, r * 0.95, -0.05, 0.14, 0.12);
     }
@@ -221,6 +277,57 @@
     var BB = new CK.Batch(tailTip); BB.add(bladeGeo(), M.bone, 0, 0, -0.1); BB.add(CK.tube([[0, 0, 0.1], [0, 0, -0.5]], 0.25, 0.12, { seg: 2, rad: 10 }), M.hide); BB.add(new THREE.SphereGeometry(1, 10, 6), M.seam, 0, 0.09, -0.9, 0, 0, 0, [0.04, 0.03, 0.75]); BB.done();
     col(tailTip, 0, 0, -0.6, 0.6, 'tail');
     var tailCut = 6;   // segments from here on fall off when the tail is severed
+
+    /* skinning: the neck and tail segments become one skinned mesh per material. The bones ARE the existing segment
+       groups (the rig code is untouched), weights blend across every joint so the neck and tail bend as one continuous
+       body instead of a stack of rigid sleeves, and ~40 draw calls (plus their shadow passes) collapse into ~12.
+       The severable tail end is hosted under tail[tailCut], so hiding that group still hides it. */
+    var SKM = [];
+    function skinMat(m) { for (var i = 0; i < SKM.length; i++) if (SKM[i][0] === m) return SKM[i][1]; var c = m.clone(); c.skinning = true; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.extensions = m.extensions; c.emissive = m.emissive; c.color = m.color; SKM.push([m, c]); return c; }
+    function smooth(a, b, x) { var f = Math.max(0, Math.min(1, (x - a) / (b - a))); return f * f * (3 - 2 * f); }
+    function skinChain(bones, hosts, R) {
+      root.updateMatrixWorld(true);
+      var sk = new THREE.Skeleton(bones), hostInv = new THREE.Matrix4(), v = new V3();
+      hosts.forEach(function (hs) {
+        var host = hs.host, byMat = new Map(); hostInv.copy(host.matrixWorld).invert();
+        hs.idx.forEach(function (bi) {
+          bones[bi].children.slice().forEach(function (o) {
+            if (!o.isMesh) return;
+            if (!byMat.has(o.material)) byMat.set(o.material, []);
+            byMat.get(o.material).push({ g: o.geometry, M: new THREE.Matrix4().multiplyMatrices(hostInv, o.matrixWorld), bi: bi });
+            bones[bi].remove(o);
+          });
+        });
+        byMat.forEach(function (list, m) {
+          var g = CK.merge(list), n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), off = 0;
+          list.forEach(function (e) {
+            var P = e.g.attributes.position, cnt = P.count, b = bones[e.bi], par = e.bi > 0 && bones[e.bi - 1] === b.parent, nx = bones[e.bi + 1] && bones[e.bi + 1].parent === b ? bones[e.bi + 1].position : null;
+            var up = par ? b.position.clone().normalize().negate() : null, cd = nx ? nx.clone().normalize() : null, cd0 = nx ? nx.dot(cd) : 0;
+            for (var i = 0; i < cnt; i++) {
+              v.fromBufferAttribute(P, i);   // batch meshes sit at identity, so this is bone-local
+              var wp = up ? 0.5 * smooth(-R, R, v.dot(up)) : 0, wc = cd ? 0.5 * smooth(-R, R, v.dot(cd) - cd0) : 0, k = (off + i) * 4;
+              si[k] = e.bi; sw[k] = 1 - wp - wc; si[k + 1] = par ? e.bi - 1 : e.bi; sw[k + 1] = wp; si[k + 2] = cd ? e.bi + 1 : e.bi; sw[k + 2] = wc;
+            }
+            off += cnt; e.g.dispose();
+          });
+          g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+          var sm = new THREE.SkinnedMesh(g, skinMat(m)); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; host.add(sm); sm.bind(sk, host.matrixWorld);
+        });
+      });
+    }
+    skinChain(neck, [{ host: bodyP, idx: [0, 1, 2, 3] }], 0.3);
+    skinChain(tail, [{ host: bodyP, idx: [0, 1, 2, 3, 4, 5] }, { host: tail[tailCut], idx: [6, 7, 8, 9, 10] }], 0.32);
+    // everything else that is static per rig group (torso, head, jaw, wing arms, hands, finger bones, legs, feet) becomes
+    // rigid skinned meshes too (one per material). Kept separate: the live membranes, the breakable crest horns/fin
+    // (own groups) and the severable tail blade (under tail[10]).
+    (function () {
+      var bb = [bodyP, head, jaw]; wings.forEach(function (w) { bb.push(w.sh, w.el, w.hand); w.fingers.forEach(function (f) { bb.push(f.g); }); }); legs.forEach(function (l) { bb.push(l.hp, l.kn, l.foot); });
+      CK.skinRig(root, bb, function (o) { return o.material === M.mem; }, 1.4).forEach(function (p) { SKM.push(p); });
+      root.children.forEach(function (o) { if (o.isSkinnedMesh) o.receiveShadow = true; });
+    })();
+    // shut eyelids (blinks, sleep, death): one small mesh riding the head bone, hidden while the eyes are open
+    var lidShut = new THREE.Mesh(CK.merge(eyeShut.map(function (g) { return { g: g, M: new THREE.Matrix4() }; })), M.hide); lidShut.visible = false; head.add(lidShut);
+    var blinkT = 3, blinkOn = 0;
 
     // wounds pool
     var woundMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.7, 0.35), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.35 });
@@ -417,7 +524,10 @@
       M.seam.emissiveIntensity = K.damp(M.seam.emissiveIntensity, seamC + Math.sin(t * 8) * (X.enraged ? 0.8 : 0.15), 6, dt);
       M.seam.emissive.setHex(X.enraged && tem ? 0xb48cff : X.enraged ? 0x9adcff : 0x3aa4ff);
       M.hide.emissive.setRGB(X.hitFlash * 0.4, X.hitFlash * 0.3, X.hitFlash * 0.3);
+      for (var sq = 0; sq < SKM.length; sq++) SKM[sq][1].emissiveIntensity = SKM[sq][0].emissiveIntensity;   // skinned twins follow
       M.eye.emissiveIntensity = X.state === 'sleep' ? 0 : X.enraged ? 2.4 : 0.8;
+      blinkT -= dt; if (blinkT <= 0) { blinkOn = 0.16; blinkT = 2.5 + Math.random() * 5; } blinkOn -= dt;
+      lidShut.visible = X.state === 'sleep' || !X.alive || blinkOn > 0;
       updSun(io);
       if (X.enraged && tem && Math.random() < dt * 10) { var cc = cols[(Math.random() * cols.length) | 0]; DW.fx.spawn(cc.wp.x + (Math.random() - 0.5) * 2, cc.wp.y + (Math.random() - 0.5) * 2, cc.wp.z + (Math.random() - 0.5) * 2, 0, 2, 0, 0xc8b0ff, 0.35, 0.3, 0, 1); }
     };

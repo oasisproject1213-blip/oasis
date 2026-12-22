@@ -1,0 +1,266 @@
+[
+ {
+  "name": "aerial_grass_rock_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 358
+ },
+ {
+  "name": "aerial_grass_rock_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 495
+ },
+ {
+  "name": "dry_ground_rocks_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 533
+ },
+ {
+  "name": "dry_ground_rocks_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 666
+ },
+ {
+  "name": "forest_leaves_02_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 571
+ },
+ {
+  "name": "forest_leaves_02_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 825
+ },
+ {
+  "name": "snow_02_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 148
+ },
+ {
+  "name": "snow_02_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 570
+ },
+ {
+  "name": "red_laterite_soil_stones_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 324
+ },
+ {
+  "name": "red_laterite_soil_stones_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 804
+ },
+ {
+  "name": "cliff_side_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 303
+ },
+ {
+  "name": "cliff_side_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 432
+ },
+ {
+  "name": "rock_face_03_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 361
+ },
+ {
+  "name": "rock_face_03_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 555
+ },
+ {
+  "name": "aerial_rocks_04_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 527
+ },
+ {
+  "name": "aerial_rocks_04_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 671
+ },
+ {
+  "name": "sand_01_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 271
+ },
+ {
+  "name": "sand_01_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 445
+ },
+ {
+  "name": "brown_mud_leaves_01_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 550
+ },
+ {
+  "name": "brown_mud_leaves_01_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 810
+ },
+ {
+  "name": "bark_brown_02_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 422
+ },
+ {
+  "name": "bark_brown_02_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 554
+ },
+ {
+  "name": "pine_bark_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 282
+ },
+ {
+  "name": "pine_bark_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 575
+ },
+ {
+  "name": "mossy_rock_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 503
+ },
+ {
+  "name": "mossy_rock_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 442
+ },
+ {
+  "name": "rock_boulder_dry_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 343
+ },
+ {
+  "name": "rock_boulder_dry_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 282
+ },
+ {
+  "name": "dead_tree_trunk_02_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 370
+ },
+ {
+  "name": "dead_tree_trunk_02_nor",
+  "size": 1024,
+  "alpha": false,
+  "kb": 600
+ },
+ {
+  "name": "grass_blades_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 506
+ },
+ {
+  "name": "grass_blades_dry_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 522
+ },
+ {
+  "name": "grass_blades_nor",
+  "size": 512,
+  "alpha": false,
+  "kb": 128
+ },
+ {
+  "name": "fern_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 139
+ },
+ {
+  "name": "fern_nor",
+  "size": 512,
+  "alpha": false,
+  "kb": 37
+ },
+ {
+  "name": "broadleaf_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 79
+ },
+ {
+  "name": "broadleaf_nor",
+  "size": 512,
+  "alpha": false,
+  "kb": 34
+ },
+ {
+  "name": "branches_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 152
+ },
+ {
+  "name": "fir_twig_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 250
+ },
+ {
+  "name": "fir_bark_diff",
+  "size": 1024,
+  "alpha": false,
+  "kb": 324
+ },
+ {
+  "name": "shrub_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 185
+ },
+ {
+  "name": "scrub_diff",
+  "size": 1024,
+  "alpha": true,
+  "kb": 247
+ },
+ {
+  "name": "sky_day_hdr",
+  "size": 1024,
+  "hdr": true,
+  "kb": 1869
+ },
+ {
+  "name": "sky_golden_hdr",
+  "size": 1024,
+  "hdr": true,
+  "kb": 1528
+ }
+]

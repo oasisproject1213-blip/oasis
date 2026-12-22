@@ -269,6 +269,122 @@
   fam({ family: 'Vharkhal', plan: 'special', role: 'monster', temper: 'aggressive', herd: [1, 1], id: 'vharkhal', name: 'Vharkhal', biome: 'steppe', rank: 3, hp: 2600, element: 'shock', weak: 'frost', colors: [0x2e2834, 0x6e5c4c, 0x6a4a30, 0xd6cbb0, 0xff5a3a], diet: 'Anything that runs', drops: ['plate', 'crest', 'membrane', 'spur', 'gland'], attacks: ['bite', 'sweep', 'slam', 'charge', 'storm'], blurb: 'The plated wyvern of the steppe. Walks on its wing-arms, calls lightning in a TEMPEST, and remembers every wound.' }, [{}]);
 
 
+  /* ================================================================ BIOSPHERE: species that fill the ecological roles
+     All names, looks and habits are original. noRegion: these stay where they evolved (no regional copies).
+     Ecology flags read by ecosystem.js:
+       lightningRod  (herd) dorsal spines draw strikes in a TEMPEST; the lead animal grounds them away from the herd
+       ring          (herd) adults form a defensive ring, juveniles inside
+       rider         (flock) perches on living animals of that family and grooms them
+       pairNest      (flock) a bonded pair tends chicks at a nest
+       hiveRaid      (herd) troop raids hives; pollinators scatter
+       alpha         first member is a bigger alpha the troop follows
+       camo / mimic  freezes instead of fleeing (crabs with gardens on their backs, flower lizards)
+       decoy         zig-zags and doubles back when fleeing
+       rattle        rattles its quills as a warning before bolting
+       matriarch     (drift) first member is a huge beacon the bloom gathers around
+       ambush        (school) lunges at waders
+       migrate       (swarm) streams across the land in one direction before storms
+       parasite      (swarm) gathers on large animals
+       energy        feeds on Driftstone light; preyOn: family a predator specialises in
+       blight        invasive carrier of the FRENZY contagion
+       season        BLOOM | WANE | TEMPEST: when it is out and about (others: all year) */
+  function eco(base, variants) { base.noRegion = true; fam(base, variants); }
+  eco({ family: 'Galvank', plan: 'quad', role: 'herd', temper: 'territorial', defend: true, herd: [4, 7], len: 2.4, girth: 0.82, leg: 0.95, legR: 0.17, neck: 0.55, neckAngle: 0.3, head: 0.85, snout: 0.85, tail: 0.7, tailR: 0.2, back: 'spikes', decoScale: 1.25, horns: 'forward', pattern: 'bands', hp: 180, dmg: 14, walk: 1.3, run: 8, lightningRod: true, ring: true, season: 'TEMPEST', symbionts: ['Pickwren'], diet: 'Coarse grass and storm-wet lichen', drops: ['hide', 'bone', 'scale'], blurb: 'A plated storm-grazer. The iron-rich spines along its back draw lightning; in a TEMPEST the herd bull walks to high ground and takes the strikes so the calves do not.' }, [
+    { name: 'Galvank', biome: 'steppe', size: 1.5, colors: [0x55504a, 0x9a8e7e, 0x7a4a2a, 0xcfc2a4, 0xa8c8ff] },
+    { name: 'Slatebrow Galvank', biome: 'rimefang', size: 1.6, colors: [0x5e646c, 0xb0b4b8, 0x4a3a30, 0xd8d0c0, 0xa8c8ff] }
+  ]);
+  eco({ family: 'Pickwren', plan: 'flyer', role: 'flock', temper: 'docile', herd: [3, 5], len: 0.28, girth: 0.1, leg: 0.12, head: 0.15, wingSpan: 0.45, feathers: true, hp: 3, walk: 0.5, run: 3, flies: true, small: true, alt: [3, 10], rider: 'Galvank', symbionts: ['Galvank'], diet: 'Ticks and biting flies groomed from Galvank hide', drops: ['feather'], blurb: 'Small drab birds that ride Galvank herds, picking ticks from between the plates. Their alarm chatter is the herd\'s early warning.' }, [
+    { name: 'Pickwren', biome: ['steppe', 'rimefang'], size: 1, colors: [0x7a5e3a, 0xe0d4b8, 0x3a2a1a, 0xd09030] }
+  ]);
+  eco({ family: 'Hearthbill', plan: 'flyer', role: 'flock', temper: 'skittish', herd: [3, 5], len: 0.55, girth: 0.18, leg: 0.3, head: 0.24, snout: 1.4, wingSpan: 1.0, feathers: true, hp: 6, walk: 0.8, run: 4, flies: true, small: true, alt: [4, 14], pairNest: true, season: 'BLOOM', diet: 'Fruit and beetles; the pair feeds its chicks in turns', drops: ['feather'], blurb: 'Long-billed birds that pair for life and nest in the crowns of flat-topped trees. One always stays with the chicks.' }, [
+    { name: 'Hearthbill', biome: ['steppe', 'glasswood'], size: 1, colors: [0x3a3632, 0xe0d8c8, 0xb8402a, 0xd8a030] }
+  ]);
+  eco({ family: 'Crestmonk', plan: 'quad', role: 'herd', temper: 'territorial', herd: [4, 7], len: 0.9, girth: 0.3, leg: 0.6, frontLeg: 0.75, legR: 0.07, neck: 0.3, neckAngle: 0.7, head: 0.5, snout: 0.5, tail: 1.1, tailR: 0.12, tailUp: 0.6, back: 'fur', ears: 1.2, hp: 30, dmg: 5, walk: 1.6, run: 9, hiveRaid: true, alpha: true, diet: 'Comb honey, grubs, fruit', drops: ['hide', 'fang'], blurb: 'Crested tree-primates that raid wild hives as a troop. The alpha tears the comb open; the rest take the stings and the honey.' }, [
+    { name: 'Crestmonk', biome: 'glasswood', size: 1, colors: [0x5a4030, 0x9a8466, 0xa8482a, 0xe0c8a0] },
+    { name: 'Russet Crestmonk', biome: 'rustbloom', size: 1, colors: [0x6e4428, 0xb89870, 0xc0602a, 0xe8d0a8] }
+  ]);
+  eco({ family: 'Hollowshell', plan: 'hexa', role: 'herd', temper: 'docile', herd: [1, 3], len: 1.2, girth: 0.8, leg: 0.5, legR: 0.07, head: 0.45, claws: true, antennae: false, back: 'moss', trees: true, rough: 0.6, camo: true, hp: 60, walk: 0.6, run: 2.5, diet: 'Silt, algae, fallen fruit', drops: ['shell'], blurb: 'Crabs that grow a living garden of moss and saplings on their backs. When something big comes, they stop moving and become a hummock.' }, [
+    { name: 'Hollowshell', biome: ['mirelight', 'glasswood'], size: 1.2, colors: [0x4a4a32, 0x8a8668, 0x5a6a2a, 0xb8a888] }
+  ]);
+  eco({ family: 'Lurkgill', plan: 'fish', role: 'school', temper: 'aggressive', herd: [1, 2], len: 1.4, girth: 0.3, hp: 30, dmg: 8, walk: 0.6, run: 6, water: true, ambush: true, diet: 'Fish, frogs, careless waders', drops: ['scale', 'fang'], blurb: 'A mottled river ambusher that lies on the bottom like a log and lunges at anything that wades in.' }, [
+    { name: 'Lurkgill', biome: ['steppe', 'mirelight', 'glasswood'], size: 1.3, colors: [0x4a4a38, 0x9a9878, 0x2a2a1e, 0xd8d0b8] }
+  ]);
+  eco({ family: 'Ribboneel', plan: 'fish', role: 'school', temper: 'aggressive', herd: [8, 12], len: 1.1, girth: 0.07, hp: 4, dmg: 3, walk: 1.6, run: 6, water: true, small: true, ambush: true, diet: 'Small fish, in packs', drops: ['scale'], blurb: 'Thin eel-fish that hunt in writhing packs and strip a fish to the bone in seconds.' }, [
+    { name: 'Ribboneel', biome: ['mirelight', 'rustbloom'], size: 1, colors: [0x3a3a30, 0x8a8a70, 0x6a5a2a, 0xd8d0b8] }
+  ]);
+  eco({ family: 'Bloomgeck', plan: 'quad', role: 'solo', temper: 'territorial', herd: [1, 2], len: 0.6, girth: 0.16, leg: 0.22, legR: 0.04, neck: 0.15, neckAngle: 0.2, head: 0.3, snout: 0.8, tail: 0.8, tailR: 0.1, back: 'sail', mimic: true, hp: 8, dmg: 3, walk: 0.8, run: 6, small: true, diet: 'Pollinators fooled by its frill', drops: ['hide'], blurb: 'A lizard whose folded frill is the colour and shape of a flower. It holds perfectly still until a pollinator lands on it.' }, [
+    { name: 'Bloomgeck', biome: ['glasswood', 'mirelight', 'driftstone'], size: 1, colors: [0x5a6a3a, 0xc8c098, 0xd87890, 0xe8d8c8] }
+  ]);
+  eco({ family: 'Feintail', plan: 'quad', role: 'herd', temper: 'skittish', herd: [2, 4], len: 0.7, girth: 0.16, leg: 0.3, legR: 0.04, neck: 0.2, neckAngle: 0.3, head: 0.3, snout: 0.9, tail: 1.0, tailR: 0.1, decoy: true, hp: 6, walk: 1.2, run: 10, small: true, diet: 'Beetles and dew', drops: ['hide'], blurb: 'Sand lizards that run in zig-zags and double back over their own prints, leaving a trail that goes nowhere.' }, [
+    { name: 'Feintail', biome: ['saltglare', 'ossuary'], size: 1, colors: [0xc8b8a0, 0xf0e8d8, 0x8a6a4a, 0xe8e0d0] }
+  ]);
+  eco({ family: 'Glimmergecko', plan: 'quad', role: 'herd', temper: 'skittish', active: 'night', herd: [3, 6], len: 0.5, girth: 0.13, leg: 0.2, legR: 0.03, neck: 0.12, neckAngle: 0.2, head: 0.26, snout: 0.8, tail: 0.6, tailR: 0.08, pattern: 'spots', eyeGlow: true, nightGlow: true, hp: 4, walk: 0.9, run: 7, small: true, diet: 'Cave moths', drops: ['hide'], blurb: 'Little cave geckos with glowing freckles. Colonies light the canyon overhangs at night.' }, [
+    { name: 'Glimmergecko', biome: ['rustbloom', 'emberfault'], size: 1, colors: [0x5a4a3a, 0xb8a080, 0xf0c060, 0xe8d8c0, 0xf0c060] }
+  ]);
+  eco({ family: 'Ventkrill', plan: 'hexa', role: 'herd', temper: 'docile', herd: [4, 8], len: 0.45, girth: 0.18, leg: 0.25, legR: 0.03, head: 0.2, antennae: true, shellSheen: true, glowI: 2.5, hp: 3, walk: 0.7, run: 3, small: true, diet: 'Mineral film around hot vents', drops: ['shell'], blurb: 'Pale shrimp-like crawlers that farm the mineral film around steam vents and glow when the vent breathes.' }, [
+    { name: 'Ventkrill', biome: 'emberfault', size: 1, colors: [0xd8c8b8, 0xf0e4d8, 0xd08a60, 0xf0e0d0, 0xff9a50] }
+  ]);
+  eco({ family: 'Rattlequill', plan: 'quad', role: 'herd', temper: 'skittish', herd: [3, 6], len: 1.1, girth: 0.42, leg: 0.45, legR: 0.08, neck: 0.2, neckAngle: 0.2, head: 0.45, snout: 0.7, tail: 0.3, tailR: 0.15, back: 'spikes', decoScale: 1.7, rattle: true, hp: 35, walk: 1.0, run: 6, diet: 'Bark, lichen, frozen berries', drops: ['hide', 'quill'], blurb: 'Stocky browsers covered in hollow quills. They rattle them like dry reeds as a warning, then bolt.' }, [
+    { name: 'Rattlequill', biome: ['rimefang', 'rustbloom'], size: 1, colors: [0x6a5a4a, 0xb8a890, 0x3a2e24, 0xd8ccb8] }
+  ]);
+  eco({ family: 'Arcstag', plan: 'quad', role: 'herd', temper: 'territorial', herd: [3, 6], len: 1.9, girth: 0.48, leg: 1.1, legR: 0.09, neck: 0.8, neckAngle: 0.8, head: 0.6, horns: 'antler', element: 'shock', hp: 80, dmg: 12, walk: 1.6, run: 11, diet: 'Lichen and mineral licks', drops: ['hide', 'bone', 'horn'], blurb: 'Grey deer whose antler tips build a static charge. Bucks spar with crackling shoves; a cornered one will discharge into you.' }, [
+    { name: 'Arcstag', biome: ['rimefang', 'driftstone'], size: 1.1, colors: [0x7a7470, 0xd0c8c0, 0x4a4440, 0xd8d0c0, 0xb8a8ff] }
+  ]);
+  eco({ family: 'Rimeape', plan: 'quad', role: 'herd', temper: 'territorial', herd: [4, 7], len: 1.2, girth: 0.5, leg: 0.6, frontLeg: 0.95, legR: 0.12, neck: 0.25, neckAngle: 0.5, head: 0.55, snout: 0.45, tail: 0.15, tailR: 0.1, back: 'fur', furLen: 0.12, claws: true, alpha: true, hp: 70, dmg: 10, walk: 1.4, run: 8, diet: 'Roots, eggs, bark under the snow', drops: ['hide', 'fang'], blurb: 'Shaggy cliff-apes that live in troops under a silver-backed alpha. They hoot to warn of predators and throw snow when annoyed.' }, [
+    { name: 'Rimeape', biome: 'rimefang', size: 1.1, colors: [0x8a8478, 0xd8d4cc, 0x4a443c, 0x2a2622] }
+  ]);
+  eco({ family: 'Cloakspinner', plan: 'hexa', role: 'solo', temper: 'territorial', herd: [1, 1], len: 1.2, girth: 0.6, leg: 1.2, legR: 0.05, bodyY: 0.9, head: 0.45, back: 'fur', antennae: false, prey: true, hp: 50, dmg: 9, walk: 1.0, run: 6, diet: 'Snow hoppers, birds', drops: ['shell', 'silk'], blurb: 'A spider wrapped in a cloak of its own felted silk against the cold. It builds no web; it waits under the snow crust.' }, [
+    { name: 'Cloakspinner', biome: 'rimefang', size: 1.1, colors: [0x8a8070, 0xd0c8b8, 0x3a342c, 0xe0d8c8] }
+  ]);
+  eco({ family: 'Gnawmite', plan: 'insect', role: 'swarm', temper: 'skittish', herd: [5, 9], len: 0.08, wingSpan: 0.1, hp: 1, walk: 1, run: 3, small: true, flap: 1.6, parasite: true, active: 'any', diet: 'Blood of large grazers', drops: [], blurb: 'Biting mites that swarm around large animals. Where Pickwrens are, Gnawmites are fewer.' }, [
+    { name: 'Gnawmite', biome: ['steppe', 'mirelight', 'rimefang', 'rustbloom'], size: 0.8, colors: [0x4a3a2a, 0x1a1a1a, 0x6a2a1a, 0xffffff] }
+  ]);
+  eco({ family: 'Nectarwisp', plan: 'insect', role: 'swarm', temper: 'skittish', herd: [6, 10], len: 0.1, wingSpan: 0.14, hp: 1, walk: 1, run: 3, small: true, flap: 1.4, pollinator: true, season: 'BLOOM', active: 'day', diet: 'Nectar; carries pollen between blooms', drops: [], blurb: 'Fuzzy pollinators that only come out in BLOOM. Without them the steppe would not flower.' }, [
+    { name: 'Nectarwisp', biome: ['steppe', 'glasswood', 'mirelight'], size: 1.1, colors: [0xd0a030, 0x2a2018, 0x5a3a18, 0xffffff] }
+  ]);
+  eco({ family: 'Galeskipper', plan: 'insect', role: 'swarm', temper: 'skittish', herd: [12, 18], len: 0.14, wingSpan: 0.2, hp: 1, walk: 2, run: 4, small: true, flap: 1.1, migrate: true, season: 'WANE', active: 'any', diet: 'Nothing on the wing; they feed after the storm', drops: [], blurb: 'Rust-winged skippers that pour across the land in streams just before a TEMPEST. Old hunters read them like a barometer.' }, [
+    { name: 'Galeskipper', biome: ['steppe', 'rustbloom', 'saltglare', 'ossuary'], size: 1.2, colors: [0xb0602a, 0x2a1e14, 0x3a2414, 0xffffff] }
+  ]);
+  eco({ family: 'Wardling', plan: 'hexa', role: 'herd', temper: 'territorial', herd: [2, 4], len: 1.0, girth: 0.55, leg: 0.6, legR: 0.06, head: 0.35, back: 'crystals', shellSheen: true, eyeGlow: true, glowI: 2.4, energy: true, hp: 60, dmg: 10, element: 'shock', walk: 0.9, run: 5, diet: 'Light leaking from the Driftstone ruins', drops: ['shell', 'shard'], blurb: 'Crystal-backed crawlers that feed on the energy seeping from the ruins and guard the seams they feed on.' }, [
+    { name: 'Wardling', biome: 'driftstone', size: 1.1, colors: [0x5a5466, 0xb8b0c8, 0x6a5a8a, 0xe0d8f0, 0xc8a0ff] }
+  ]);
+  eco({ family: 'Shardjack', plan: 'biped', role: 'pack', temper: 'aggressive', herd: [2, 3], len: 1.5, girth: 0.36, leg: 1.0, legR: 0.09, head: 0.6, snout: 1.1, neck: 0.4, tail: 1.5, arm: 0.5, claws: true, pattern: 'stripes', preyOn: 'Wardling', hp: 55, dmg: 9, walk: 2.2, run: 11, prey: true, diet: 'Wardlings: it cracks their crystal backs', drops: ['hide', 'fang'], blurb: 'A lean striped hunter with a crushing beak-snout, specialised in cracking Wardling crystal. Where it is gone, Wardlings overrun the ruins.' }, [
+    { name: 'Shardjack', biome: 'driftstone', size: 1, colors: [0x6a6058, 0xc8bcac, 0x3a302a, 0xe0d8c8] }
+  ]);
+  eco({ family: 'Blightcrawler', plan: 'hexa', role: 'pack', temper: 'aggressive', herd: [2, 4], len: 1.3, girth: 0.5, leg: 0.8, legR: 0.06, head: 0.5, antennae: true, claws: true, rough: 0.7, blight: true, hp: 45, dmg: 8, element: 'venom', walk: 1.4, run: 8, prey: true, diet: 'Anything; its bite carries the FRENZY', drops: ['shell', 'gland'], blurb: 'An eyeless invader that came up through the ruins. Its bite spreads the FRENZY: infected creatures hit harder and glow faintly until they are put down.' }, [
+    { name: 'Blightcrawler', biome: ['driftstone', 'ossuary'], size: 1, colors: [0x3a3430, 0x6a5a50, 0x8a9a5a, 0xc0b8a0, 0x9aff6a] }
+  ]);
+  /* new huntable monsters */
+  mon({ family: 'Sulvarre', plan: 'biped', noRegion: true, len: 2.4, girth: 0.8, leg: 1.3, legR: 0.22, head: 1.1, neck: 0.6, tail: 2.4, arm: 0.6, horns: 'crown', back: 'sail', glowSail: true, geyser: true, walk: 1.8, run: 8, attacks: ['breath', 'quake', 'quake', 'stomp', 'bite', 'roar'], diet: 'Sulphur bacteria mats and the grazers on them', blurb: 'A geyser wyvern. Gas bladders along its sail fill from the vents; it stamps to burst scalding steam from the ground around it.' }, [
+    { name: 'Sulvarre', biome: 'emberfault', size: 3.0, rank: 3, hp: 3200, element: 'fire', weak: 'frost', colors: [0x4a3e34, 0x8a7a64, 0xb06a2a, 0xd8ccb0, 0xffa040], pattern: 'bands' }
+  ]);
+  mon({ family: 'Arcmandrel', plan: 'quad', noRegion: true, len: 1.9, girth: 0.85, leg: 0.9, frontLeg: 1.5, legR: 0.24, neck: 0.3, neckAngle: 0.35, head: 0.9, snout: 0.5, tail: 0.6, tailR: 0.15, back: 'crystals', mane: true, claws: true, bigLegs: true, eyeGlow: true, walk: 2, run: 10, attacks: ['pounce', 'stomp', 'breath', 'charge', 'roar'], diet: 'Fruit, Wardlings, and charge from the ruins', blurb: 'A great knuckle-walking primate that rubs Driftstone crystal into its fur until it crackles. It fights with thrown sparks and two-fisted slams.' }, [
+    { name: 'Arcmandrel', biome: 'driftstone', size: 2.8, rank: 3, hp: 2900, element: 'shock', weak: 'venom', colors: [0x4a4038, 0x9a8a78, 0x5a4a3a, 0xd0c8b8, 0xb8a0ff] }
+  ]);
+  mon({ family: 'Malletjaw', plan: 'quad', noRegion: true, len: 2.6, girth: 0.9, leg: 0.8, legR: 0.24, neck: 0.5, neckAngle: 0.1, head: 1.7, snout: 0.45, tail: 1.2, tailR: 0.3, horns: 'crown', back: 'plates', bigLegs: true, ambush: true, walk: 1.4, run: 9, attacks: ['charge', 'charge', 'stomp', 'bite', 'sweep'], diet: 'Anything that walks under its ledge', blurb: 'A hammer-headed ambusher of the canyon overhangs. It lies still in the shade and rams anything that passes; the crack echoes down the gorge.' }, [
+    { name: 'Malletjaw', biome: 'rustbloom', size: 2.9, rank: 2, hp: 2500, element: 'none', weak: 'shock', colors: [0x6a5444, 0xa89070, 0x3a2a20, 0xd8c8a8] }
+  ]);
+  /* existing monsters take on their ecological roles (ids unchanged, so saves still match) */
+  (function () {
+    var RT = {
+      gorrhant: { scent: true, furLen: 0.11, diet: 'Roots, grass, and carrion it smells from far off', blurb: 'A shaggy tusked brute that hunts by scent. It follows a trail for kilometres, digs up carcasses and drives off anything smaller. It does not hunt you; it simply decides you are in the way.' },
+      thrumbask: { igniter: true, tailTip: 'fan', glowFan: true, element: 'fire', weak: 'frost', diet: 'Large grazers flushed out of burning grass', blurb: 'The grassland brute wyvern. It fans a display plume on its tail and sparks the oily fluid it secretes, setting the dry grass alight to drive herds into its jaws.' },
+      'silkfang-matriarch': { storesPrey: true, blurb: 'A canopy weaver whose webs span whole glades. Her bite paralyses; she wraps what she catches and hangs it for later.' },
+      bogmaw: { mudGauntlet: true, diet: 'Plodmaws and fish', blurb: 'An amphibian brute that packs wet mineral mud onto its forelimbs as gauntlets. The mud dries and cracks on land, so it always returns to the water.' },
+      dunemaw: { pitTrap: true, diet: 'Whatever falls into its pits', blurb: 'A sand-drilling leviathan. It collapses the ground into funnel pits and waits beneath. When it surfaces, scavenger packs dart in to bite its soft belly.' },
+      brinewyrm: { pitTrap: true, blurb: 'A salt-flat driller that leaves collapsing pits across the glare. Hollowhounds follow it to bite its belly when it surfaces.' },
+      skyreaver: { tempestOnly: true, blurb: 'A storm apex flyer that is only seen in a TEMPEST. It rides the front and strikes out of the rain; when the sky clears, it is gone.' },
+      venomere: { foam: true, diet: 'Fish shoals herded in its foam', blurb: 'A river leviathan that secretes a thick foam to trap fish and blind attackers. The foam blisters skin.' },
+      mudgrave: { flood: true, season: 'BLOOM', blurb: 'The flood-season apex of the fen. When the water rises it wades out of the deep pools and crushes anything in its path with sheer mass.' },
+      slagmaw: { fortress: true, blurb: 'An armoured fortress wyvern. Its back is a rampart of fused rock and it focuses its furnace into a heat beam it sweeps across the ground.' },
+      glarebeak: { feign: true, element: 'venom', weak: 'fire', blurb: 'A trickster with a mirror crest that flashes to dazzle. Wounded, it falls and feigns death, then springs up spitting paralytic venom.' },
+      frostmantle: { coolant: true, cliffs: true, blurb: 'The frost apex of the heights. It clings to cliff faces and vents freezing coolant from its shoulder sacs; it fights like a brawler and never backs off.' },
+      hailwing: { glider: true, blurb: 'A gliding membrane wyvern that rides the blizzard updrafts and dives out of the white.' }
+    };
+    Object.keys(RT).forEach(function (id) { var s = BYID[id]; if (!s) return; Object.keys(RT[id]).forEach(function (k) { s[k] = RT[id][k]; }); });
+    SPECIES.forEach(function (s) { if (s.family === 'Veilwing') s.matriarch = true; if (s.family === 'Loamhorn' || s.family === 'Strandneck' || s.family === 'Plodmaw') s.ring = true; if (s.family === 'Carrion Kite') s.season = s.season || null; });
+  })();
+
   /* ================================================================ regional variants
      Every family adapts to the lands it can live in: same body plan and habits, its own name, palette, ornaments
      and (for monsters) element. Hand-written species above always win; this fills the rest of the map.
@@ -313,6 +429,46 @@
       });
     });
     DW.REGIONAL = made;
+  })();
+  /* ---------------------------------------------------------------- fantasy pass
+     Turns plausible animals into beasts from another world: horn crowns, crests and frills, armour plates and spine
+     ridges, bladed and clubbed tails, manes, glowing eyes and markings in the colour of their land. Apex monsters get
+     the full treatment, predators most of it, grazers a lighter touch (horns, a few plated or fan-tailed lines), so
+     herds still read as prey. Deterministic per species, and only fills slots a species left empty. */
+  (function () {
+    var GLOW = { steppe: 0xffb040, glasswood: 0x7af0ff, rimefang: 0xa8e0ff, rustbloom: 0xff7a3a, emberfault: 0xff5a1a, saltglare: 0xfff2b0, ossuary: 0xb890ff, driftstone: 0x9affd8, mirelight: 0x9aff6a };
+    function h(id, k) { var x = 0; for (var i = 0; i < id.length; i++) x = (x * 31 + id.charCodeAt(i) + k * 97) | 0; x = Math.sin(x) * 43758.5453; return x - Math.floor(x); }
+    function pick(id, k, a) { return a[Math.floor(h(id, k) * a.length) % a.length]; }
+    var body = { quad: 1, biped: 1, serpent: 1, hexa: 1 };
+    SPECIES.forEach(function (sp) {
+      var role = sp.role;
+      if (!body[sp.plan] || sp.trees || sp.fantasy === false || role === 'titan' || (sp.size || 1) < 0.45) return;
+      var id = sp.id, apex = role === 'monster', pred = role === 'pack' || role === 'solo';
+      var glow = GLOW[sp.biome] || 0xffb040;
+      sp.colors = (sp.colors || []).slice(); if (sp.colors[4] == null) sp.colors[4] = glow;
+      if (apex) {
+        if (!sp.horns && sp.plan !== 'hexa') sp.horns = pick(id, 1, ['crown', 'blade', 'curl', 'forward', 'frill', 'crown']);
+        if (!sp.back) { sp.back = pick(id, 2, ['spikes', 'plates', 'crystals', 'sail', 'spikes']); if (sp.back === 'sail' || sp.back === 'crystals') sp.glowSail = true; }
+        if (sp.back === 'fur' && !sp.mane && sp.plan === 'quad') { sp.mane = true; sp.glowMane = h(id, 3) > 0.5; }
+        if (!sp.tailTip && sp.plan !== 'serpent' && sp.plan !== 'hexa') sp.tailTip = pick(id, 4, ['blade', 'club', 'spikes', 'blade']);
+        if (sp.plan === 'serpent') sp.glowBands = true;
+        if (sp.plan === 'quad' && !sp.bigLegs) sp.claws = true;
+        if (h(id, 14) < 0.7) sp.eyeGlow = true;
+        if (!sp.pattern || sp.pattern === 'plain') sp.pattern = pick(id, 5, ['bands', 'stripes', 'mottle']);
+        if (!sp.wings && (sp.plan === 'quad' || sp.plan === 'biped') && role === 'monster' && h(id, 6) < 0.22) { sp.wings = true; sp.wingSpan = (sp.len || 2.4) * 1.3; sp.glowWings = h(id, 7) < 0.5; }
+        sp.decoScale = (sp.decoScale || Math.max(0.6, sp.girth || 0.7)) * 1.25;
+      } else if (pred) {
+        if (!sp.horns && sp.plan !== 'hexa' && h(id, 1) < 0.65) sp.horns = pick(id, 8, ['crown', 'blade', 'frill', 'forward']);
+        if (!sp.back && h(id, 2) < 0.55) sp.back = pick(id, 9, ['spikes', 'plates']);
+        if (!sp.tailTip && sp.plan !== 'serpent' && sp.plan !== 'hexa' && h(id, 4) < 0.45) sp.tailTip = pick(id, 10, ['blade', 'spikes']);
+        if (h(id, 11) < 0.5) sp.eyeGlow = true;
+        if (sp.plan === 'quad' && !sp.bigLegs) sp.claws = true;
+      } else if (role === 'herd') {
+        if (!sp.horns && sp.plan !== 'hexa' && h(id, 1) < 0.7) sp.horns = pick(id, 12, ['curl', 'antler', 'pair', 'forward', 'crown']);
+        if (!sp.back && h(id, 2) < 0.3) sp.back = pick(id, 13, ['plates', 'spikes', 'moss']);
+        if (!sp.tailTip && sp.plan === 'quad' && h(id, 4) < 0.2) { sp.tailTip = 'fan'; sp.glowFan = true; }
+      }
+    });
   })();
   DW.MONSTERS = SPECIES.filter(function (s) { return s.role === 'monster'; });
   DW.ELEMENTS = { none: { name: 'Neutral', color: '#d8d0c0' }, fire: { name: 'Fire', color: '#ff7a30' }, frost: { name: 'Frost', color: '#9ad8ff' }, shock: { name: 'Shock', color: '#c8a0ff' }, venom: { name: 'Venom', color: '#9aff6a' } };

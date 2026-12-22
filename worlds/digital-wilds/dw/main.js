@@ -20,7 +20,7 @@
   var GLOWC = { none: 0x52f0ff, fire: 0xff7a30, frost: 0x9ad8ff, shock: 0xb48aff, venom: 0x8aff5a };
   var VH = { cx: 0, cz: 0, r: 380, seen: null, seenT: -99, bearings: [], nest: false, lastTrack: new V3(), roarT: 30, studied: 0, read: [] };
   var helpOpen = false, helpEl = null, chartT = 0;
-  var lockT = null, curBiome = -1, scanT = 0, statusFx = { burn: 0, venom: 0, frost: 0, shock: 0 }, lavaT = 0;
+  var lockT = null, lockWound = null, curBiome = -1, scanT = 0, statusFx = { burn: 0, venom: 0, frost: 0, shock: 0 }, lavaT = 0;
   var MATS = { plate: 'Vharkhal Plate', crest: 'Crest Shard', membrane: 'Wing Membrane', spur: 'Chain Spur', gland: 'Storm Gland',
     hide: 'Wild Hide', bone: 'Bone', fang: 'Fang', shell: 'Shell', scale: 'Scale', feather: 'Plume', mhide: 'Monster Hide',
     fire: 'Ember Core', frost: 'Rime Core', shock: 'Volt Core', venom: 'Venom Sac', apex: 'Apex Shard' };
@@ -34,16 +34,19 @@
      The kit's own adaptive resolution keeps trading pixels on top of that (Settings > Render scale = Auto). */
   var PERF = DW.PERFCTL = { gpu: '', weak: false, soft: false, level: 0, minLevel: 0, ft: 1 / 60, ms: {}, renderMs: 0, lastT: 0, okT: 0, badT: 0, holdT: 2, frameN: 0, shEvery: 1, lights: [], forced: null };
   var GOV = [   // lod/view/grass are multipliers on DW.QUALITY; eco scales the animal wake radius
+    /* Order measured with GPU timer queries on a UHD 620 (720p): prop view distance + LOD is the biggest lever and hides
+       in the haze, so it goes first and furthest; grass near the camera is cheap per blade but carries the look, so it
+       thins gently and never below ~40%; pixels go last. */
     { lod: 1, view: 1, grass: 1, ao: true, bloom: true, sh: 1, eco: 1 },
-    { lod: 0.8, view: 0.92, grass: 0.8, ao: false, bloom: true, sh: 1, eco: 1 },
-    { lod: 0.62, view: 0.82, grass: 0.66, ao: false, bloom: false, sh: 2, eco: 0.88 },
-    { lod: 0.46, view: 0.72, grass: 0.5, ao: false, bloom: false, sh: 2, eco: 0.76 },
-    { lod: 0.32, view: 0.62, grass: 0.36, ao: false, bloom: false, sh: 3, eco: 0.66 },
-    { lod: 0.26, view: 0.55, grass: 0.26, ao: false, bloom: false, sh: 4, eco: 0.58 },
+    { lod: 0.8, view: 0.9, grass: 0.9, ao: false, bloom: true, sh: 1, eco: 1 },
+    { lod: 0.62, view: 0.78, grass: 0.8, ao: false, bloom: false, sh: 2, eco: 0.88 },
+    { lod: 0.46, view: 0.66, grass: 0.7, ao: false, bloom: false, sh: 2, eco: 0.76 },
+    { lod: 0.34, view: 0.58, grass: 0.62, ao: false, bloom: false, sh: 3, eco: 0.66 },
+    { lod: 0.28, view: 0.52, grass: 0.55, ao: false, bloom: false, sh: 4, eco: 0.6 },
     // only once every other effect is shed does the governor trade pixels, and never below ~75% (see perfDpr)
-    { lod: 0.26, view: 0.55, grass: 0.26, ao: false, bloom: false, sh: 4, eco: 0.58, px: 0.92 },
-    { lod: 0.24, view: 0.52, grass: 0.22, ao: false, bloom: false, sh: 5, eco: 0.55, px: 0.84 },
-    { lod: 0.22, view: 0.5, grass: 0.2, ao: false, bloom: false, sh: 6, eco: 0.52, px: 0.75 }
+    { lod: 0.26, view: 0.5, grass: 0.5, ao: false, bloom: false, sh: 4, eco: 0.56, px: 0.9 },
+    { lod: 0.24, view: 0.48, grass: 0.45, ao: false, bloom: false, sh: 5, eco: 0.52, px: 0.82 },
+    { lod: 0.22, view: 0.46, grass: 0.4, ao: false, bloom: false, sh: 6, eco: 0.5, px: 0.75 }
   ];
   /* Resolution. With Settings > Render scale on Auto, the Wilds takes the render scale over from the kit (whose adaptive
      scale drops to 55% and made everything blocky on integrated GPUs) and drives it from the governor instead:
@@ -74,7 +77,9 @@
     PERF.weak = PERF.soft || (/Intel|Mali|Adreno|PowerVR|Apple GPU|VideoCore|Vivante|Tegra|Radeon\(TM\) Graphics|Radeon Graphics|Radeon Vega|Vega \d+ Graphics/i.test(n) && !/Intel\(R\) Arc|Arc\(TM\)| Arc /i.test(n));
     var auto = (S.get('quality') || 'auto') === 'auto';
     if (auto && PERF.weak) c.stage.tier = PERF.soft ? 'low' : (c.stage.tier === 'low' ? 'low' : 'balanced');   // in-world only: nothing is saved
-    PERF.minLevel = 0; PERF.level = auto && PERF.weak ? (PERF.soft ? 3 : 1) : 0;
+    // integrated GPUs start mid-table (they land around level 4-6 on a UHD 620) so the first seconds aren't a slide show;
+    // the governor climbs back up within ~4 s per level when there is headroom (Iris Xe, Apple GPUs...)
+    PERF.minLevel = 0; PERF.level = auto && PERF.weak ? (PERF.soft ? 5 : 3) : 0;
   }
   function perfApply(c) {
     var L = GOV[PERF.level], P = DW.perf || (DW.perf = {});
@@ -96,11 +101,12 @@
     var now = performance.now(), raw = PERF.lastT ? (now - PERF.lastT) / 1000 : 1 / 60; PERF.lastT = now; PERF.frameN++;
     if (PERF.shEvery > 1 && PERF.frameN % PERF.shEvery === 0) c.stage.renderer.shadowMap.needsUpdate = true;
     if (raw > 0.4 || c.paused || c.uiMode) { PERF.okT = PERF.badT = 0; return; }   // hidden tab, menus, hitches: don't judge
-    PERF.ft += (raw - PERF.ft) * 0.06;
+    PERF.ft += (Math.min(raw, 1 / 15) - PERF.ft) * 0.06;   // one-off CPU hitches (a species being sculpted, a land streaming in) are not a GPU verdict
     PERF.holdT -= raw; if (PERF.forced != null || PERF.holdT > 0) return;
-    if (PERF.ft > 1 / 33) { PERF.badT += raw; PERF.okT = 0; } else if (PERF.ft < 1 / 42) { PERF.okT += raw; PERF.badT = 0; } else { PERF.okT = Math.max(0, PERF.okT - raw * 0.5); PERF.badT = 0; }
+    // down below ~31 fps, up above ~37: one level is a ~10-15% step, so the band is wide enough not to flap
+    if (PERF.ft > 1 / 31) { PERF.badT += raw; PERF.okT = 0; } else if (PERF.ft < 1 / 37) { PERF.okT += raw; PERF.badT = 0; } else { PERF.okT = Math.max(0, PERF.okT - raw * 0.5); PERF.badT = 0; }
     var tNow = now / 1000, cool = PERF.cool || (PERF.cool = {});
-    if (PERF.badT > 1.2 && PERF.level < GOV.length - 1) {
+    if (PERF.badT > (PERF.ft > 1 / 22 ? 0.6 : 1.2) && PERF.level < GOV.length - 1) {   // far too slow: step down twice as fast
       // stepping straight back down after a recovery: that level is too heavy here, don't retry it for a while (1 min, then 2, 4...)
       if (PERF.upAt && tNow - PERF.upAt < 6) { var cd = cool[PERF.level] || { n: 0 }; cd.n++; cd.until = tNow + 60 * Math.pow(2, cd.n - 1); cool[PERF.level] = cd; }
       PERF.level++; PERF.badT = 0; PERF.holdT = 1.5; PERF.upAt = 0; perfApply(c);
@@ -126,17 +132,104 @@
   }
   /* per-stage CPU time: a smoothed average (one-off stalls such as first-time map builds are clamped so they don't
      dominate it for minutes) plus the worst single sample in PERF.peak */
-  function prof(k, t0) { var v = performance.now() - t0, m = PERF.ms, pk = PERF.peak || (PERF.peak = {}); if (!(pk[k] >= v)) pk[k] = v; v = Math.min(v, 33); m[k] = m[k] == null ? v : m[k] + (v - m[k]) * 0.05; return performance.now(); }
+  function prof(k, t0, al) { var v = performance.now() - t0, m = PERF.ms, pk = PERF.peak || (PERF.peak = {}); if (!(pk[k] >= v)) pk[k] = v; v = Math.min(v, 33); m[k] = m[k] == null ? v : m[k] + (v - m[k]) * (al || 0.05); return performance.now(); }
 
   var CONTROLS = '<b>W A S D</b><span>move</span><b>Mouse</b><span>camera</span><b>Shift</b><span>sprint (stamina)</span><b>Space</b><span>dodge roll · jump when riding</span>' +
     '<b>Left mouse</b><span>Cleaver combo · hold to charge (3 levels) · fire the Arc Caster</span><b>Right mouse</b><span>Keen Sight: lock on, wounds glow. Left mouse on a wound = Rend Strike</span>' +
     '<b>Q</b><span>switch Cleaver / Arc Caster</span><b>F</b><span>whistle, mount or dismount the Skiprunner</span><b>E</b><span>gather · carve · study tracks · use the camp</span><b>R</b><span>drink a potion</span>' +
     '<b>B</b><span>Field Guide (every species you have found)</span><b>M</b><span>map · fast travel between camps</span>' +
+    '<b>J</b><span>hunter\'s journal · research · Hunter Rank</span><b>L</b><span>expedition board (at a camp)</span>' +
+    '<b>V</b><span>photo mode</span><b>G</b><span>hold near a calm animal: Hearthbond</span>' +
+    '<b>Alt + M</b><span>multiplayer</span>' +
     '<b>Mouse wheel</b><span>camera distance</span><b>Esc / P</b><span>pause</span>';
+
+  /* ---------------------------------------------------------------- toast queue
+     One queue for every HUD toast: max 2 on screen, duplicates merge (×2), the rest wait their turn. Banners
+     (hud.center: rank-up, field event, new land...) wait until the toasts have cleared, so the top of the
+     screen never stacks four deep. Modules call DW.toast(html, kind, ms); toasts posted the old way through
+     ctx.hud.toast are picked out of the kit's toast row as they arrive (a DOM observer, nothing is patched)
+     and fed through the same queue. */
+  var TQ = { q: [], vis: [], cq: [], max: 2, box: null, ctr: null, clone: null, cBusy: 0, stats: { shown: 0, merged: 0, dropped: 0, banners: 0, held: 0 } };
+  function tqNow() { return performance.now(); }
+  function tqKey(html) { return String(html).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function tqBadge(t) { if (!t.el) return; var b = t.el.querySelector('.dwq-n'); if (!b) { b = document.createElement('em'); b.className = 'dwq-n'; t.el.appendChild(b); } b.textContent = '×' + t.n; }
+  function toast(html, kind, ms) {
+    try {
+      if (html == null || html === '') return false; html = String(html);
+      var key = tqKey(html), i, t, now = tqNow(); if (!key) return false;
+      for (i = 0; i < TQ.vis.length; i++) if (TQ.vis[i].key === key) { t = TQ.vis[i]; t.n++; tqBadge(t); tqArm(t, Math.max(t.left(), 1800)); TQ.stats.merged++; return true; }
+      for (i = 0; i < TQ.q.length; i++) if (TQ.q[i].key === key) { TQ.q[i].n++; TQ.stats.merged++; return true; }
+      var len = key.length;
+      TQ.q.push({ html: html, kind: kind || '', key: key, n: 1, t0: now, ms: ms || U.clamp(2200 + len * 28, 2800, 5600) });
+      // too many waiting: drop the oldest plain note (warnings and rewards are kept)
+      while (TQ.q.length > 6) { var di = -1; for (i = 0; i < TQ.q.length; i++) if (!/warn|good/.test(TQ.q[i].kind)) { di = i; break; } TQ.q.splice(di < 0 ? 0 : di, 1); TQ.stats.dropped++; }
+      tqPump(); return true;
+    } catch (e) { return false; }
+  }
+  function tqArm(t, ms) {
+    clearTimeout(t.tm); t.end = tqNow() + ms;
+    t.tm = setTimeout(function () { if (t.el) t.el.classList.add('out'); setTimeout(function () { if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el); var k = TQ.vis.indexOf(t); if (k >= 0) TQ.vis.splice(k, 1); tqPump(); }, 450); }, ms);
+  }
+  function tqPump() {
+    if (!TQ.box) return;
+    var now = tqNow();
+    while (TQ.vis.length < TQ.max && TQ.q.length) {
+      var t = TQ.q.shift();
+      if (now - t.t0 > 16000 && !/warn|good/.test(t.kind)) { TQ.stats.dropped++; continue; }   // stale chatter
+      var el = document.createElement('div'); el.className = 'k-toast dwq ' + t.kind; el.setAttribute('data-dwq', '1'); el.innerHTML = t.html;
+      t.el = el; t.left = function () { return Math.max(0, this.end - tqNow()); };
+      TQ.box.appendChild(el); TQ.vis.push(t); if (t.n > 1) tqBadge(t);
+      tqArm(t, TQ.q.length >= 2 ? Math.max(2400, t.ms * 0.75) : t.ms);   // under pressure each note gets a little less time
+      TQ.stats.shown++;
+    }
+    tqBanner();
+  }
+  /* a banner waits while toasts are up (at most ~7 s), then plays in a copy of the kit's banner element */
+  function tqBanner() {
+    if (!TQ.cq.length || TQ.cBusy > tqNow()) return;
+    var b = TQ.cq[0];
+    if (ctx && (ctx.paused || ctx.uiMode)) b.t0 = tqNow();   // behind a menu or the help card: the wait starts once play resumes
+    var waited = tqNow() - b.t0;
+    if ((TQ.vis.length || TQ.q.length || (ctx && (ctx.paused || ctx.uiMode))) && waited < 10000) { clearTimeout(TQ.cT); TQ.cT = setTimeout(tqBanner, 400); return; }
+    TQ.cq.shift();
+    var c = TQ.clone; if (!c) return;
+    c.querySelector('small').textContent = b.small; c.querySelector('b').textContent = b.big;
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); TQ.stats.banners++;
+    TQ.cBusy = tqNow() + 3300;
+    clearTimeout(TQ.cOff); TQ.cOff = setTimeout(function () { c.classList.remove('on'); tqBanner(); }, 3300);
+  }
+  function tqInit(c) {
+    try {
+      var root = c.hud && c.hud.root; if (!root || typeof MutationObserver === 'undefined') return;
+      TQ.box = root.querySelector('.k-toasts'); TQ.ctr = root.querySelector('.k-center');
+      if (TQ.ctr) { TQ.clone = TQ.ctr.cloneNode(true); TQ.clone.classList.remove('on'); TQ.clone.classList.add('dwq-center'); TQ.ctr.parentNode.insertBefore(TQ.clone, TQ.ctr.nextSibling); }
+      if (TQ.box) new MutationObserver(function (recs) {
+        recs.forEach(function (r) {
+          for (var i = 0; i < r.addedNodes.length; i++) {
+            var n = r.addedNodes[i]; if (n.nodeType !== 1 || n.getAttribute('data-dwq')) continue;
+            var kind = (n.className || '').replace(/\bk-toast\b|\bout\b/g, '').trim(), html = n.innerHTML;
+            if (n.parentNode) n.parentNode.removeChild(n);   // the kit's own fade/remove timers then act on a detached node
+            toast(html, kind);
+          }
+        });
+      }).observe(TQ.box, { childList: true });
+      if (TQ.ctr) new MutationObserver(function () {
+        var k = TQ.ctr; if (!k.classList.contains('on')) return;
+        var busy = TQ.vis.length || TQ.q.length || TQ.cq.length || TQ.cBusy > tqNow();
+        if (!busy) { TQ.cBusy = tqNow() + 3300; return; }   // nothing on screen: let the kit play it now
+        var s = k.querySelector('small'), b = k.querySelector('b');
+        TQ.cq.push({ small: s ? s.textContent : '', big: b ? b.textContent : '', t0: tqNow() }); TQ.stats.held++;
+        k.classList.remove('on');
+        tqBanner();
+      }).observe(TQ.ctr, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) { console.warn('[wilds] toast queue off', e); }
+  }
+  // queued a microtask late so a DW.toast and a ctx.hud.toast posted in the same moment keep their order
+  DW.toast = function (html, kind, ms) { try { Promise.resolve().then(function () { toast(html, kind, ms); }); return true; } catch (e) { return toast(html, kind, ms); } };
 
   var ctx = K.start({
     id: 'digital-wilds', name: 'DIGITAL WILDS', root: '../../',
-    stage: { fov: S.get('fov') || 72, near: 0.1, far: 3200, clear: 0x8a8070, shadows: true, bloom: { strength: 0.4, radius: 0.5, threshold: 1.25 }, grade: { uExposure: 1.0, uSat: 1.16, uContrast: 1.1, uLift: [0.012, 0.006, 0.014], uVignette: 0.3, uCA: 0.0012, uGrain: 0.022 } },
+    stage: { fov: S.get('fov') || 72, near: 0.1, far: 3200, clear: 0x8a8070, shadows: true, bloom: { strength: 0.4, radius: 0.5, threshold: 1.25 }, grade: { uExposure: 1.0, uSat: 1.16, uContrast: 1.1, uLift: [0.012, 0.006, 0.014], uVignette: 0.3, uCA: 0.0003, uGrain: 0.022 } },
     controls: CONTROLS,
     onEscape: function () { if (helpOpen) { hideHelp(); return true; } if (guide && guide.isOpen()) { guide.close(); return true; } return false; },
     build: build, update: update, ready: ready
@@ -185,7 +278,8 @@
     // per-frame render timing + draw stats for DWDBG.perf()
     var rinfo = c.stage.renderer.info, baseRender = c.stage.render; rinfo.autoReset = false;
     c.stage.render = function (dt, now) { rinfo.reset(); var t0 = performance.now(); baseRender(dt, now); var v = performance.now() - t0; PERF.renderMs += (v - PERF.renderMs) * 0.05; PERF.calls = rinfo.render.calls; PERF.tris = rinfo.render.triangles; };
-    window.DWDBG = { hunter: hunter, bird: bird, mon: mon, eco: eco, guide: guide, cam: cam, weather: DW.weather, ctx: c, save: save, travel: travel, VH: VH, land: land, PERF: PERF,
+    window.DWDBG = { hunter: hunter, bird: bird, mon: mon, eco: eco, guide: guide, cam: cam, weather: DW.weather, ctx: c, save: save, travel: travel, VH: VH, land: land, PERF: PERF, toastQ: TQ,
+      inCombat: function () { return inCombat(); },
       /* test helpers (used by the devtools harness and later passes) */
       tp: function (x, z, yaw, pitch, zoom) {
         if (hunter.riding) hunter.dismount(false);
@@ -229,7 +323,7 @@
     bird.onLeapHit = function (p, dmg) {
       tmp.set(p.x, p.y + 1.5, p.z);
       var col = mon.alive ? mon.sphereNear(tmp, 4) : null; if (col) { onHit({ c: col, point: col.wp.clone() }, dmg * hunter.damageMul(), 'leap'); return; }
-      col = eco.sphereNear(tmp, 4); if (col) onHit({ c: col, mon: col.mon, point: col.wp.clone() }, dmg * hunter.damageMul(), 'leap');
+      col = eco.sphereNear(tmp, 4); if (col && !(col.mon && col.mon.tamed)) onHit({ c: col, mon: col.mon, point: col.wp.clone() }, dmg * hunter.damageMul(), 'leap');
     };
     mon.onEvent = function (n, d) { monsterEvent(n, mon, d, true); };
     mon.onPlayerHit = function () { c.shake = Math.max(c.shake, 0.5); c.stage.grade.uniforms.uDamage.value = 0.8; addStatus('shock', 0.5); };
@@ -246,17 +340,23 @@
       var res = mon.struck(x, z, r); if (res) { c.hud.toast('<b>Lightning struck the Vharkhal!</b> It\'s stunned'); number(mon.lockPt, res.dmg, 'storm'); }
     };
     bars.hp = c.hud.bar('hp', 'HEALTH', '#7dffb2'); bars.st = c.hud.bar('st', 'STAMINA', '#ffd36e');
+    tqInit(c);
     c.hud.compass(false);   // the top bar is the hunter's chart now (see drawChart)
     var w = document.createElement('div'); w.id = 'dw-hud';
     w.innerHTML = '<div id="dw-mon"><div class="n"><b></b><em></em></div><div class="meta"></div><div class="hp"><i></i><u></u></div><div class="parts"></div></div>' +
       '<div id="dw-wx"><b></b><small></small><div class="t"><i></i></div><div class="clk"></div></div>' +
       '<div id="dw-gear"><div class="wpn"><span class="ic"></span><div><b></b><small></small></div></div><div class="pips"></div><div class="row"><span class="pot"></span><span class="mnt"></span></div></div>' +
-      '<div id="dw-status"></div><div id="dw-nums"></div><div id="dw-focus"></div>' +
+      '<div id="dw-status"></div><div id="dw-nums"></div><div id="dw-focus"></div><div id="dw-lock"><i></i><b></b></div>' +
       '<div id="dw-chart" title="Open the full map (M)"><canvas width="880" height="340"></canvas><div class="cap"><b></b><span></span></div><i class="hint">M · full map</i></div>' +
       '<button id="dw-helpbtn" title="How to play (H)" aria-label="How to play">?</button>';
     document.body.appendChild(w);
-    ['mon', 'wx', 'gear', 'nums', 'focus', 'status', 'chart', 'helpbtn'].forEach(function (k) { ui[k] = document.getElementById('dw-' + k); });
-    ui.chartC = ui.chart.querySelector('canvas'); ui.chartG = ui.chartC.getContext('2d');
+    ['mon', 'wx', 'gear', 'nums', 'focus', 'status', 'chart', 'helpbtn', 'lock'].forEach(function (k) { ui[k] = document.getElementById('dw-' + k); });
+    /* CPU-backed chart canvas (~0.5 ms a redraw). Its first draw of a frame used to measure 6-12 ms: that was not the
+       chart but the forced document style recalc (ctx.font needs the canvas's computed style), which in turn was the
+       OASIS tray's ever-running orb animations (see dw.css: paused in the world). The code takes 1..n buffers. */
+    ui.chartCs = [].slice.call(ui.chart.querySelectorAll('canvas')); ui.chartI = 0;
+    ui.chartGs = ui.chartCs.map(function (cv) { return cv.getContext('2d', { willReadFrequently: true }); });
+    ui.chartC = ui.chartCs[0];
     ui.chart.addEventListener('click', function () { if (!helpOpen) guide.openMap(); });
     ui.helpbtn.addEventListener('click', function (e) { e.stopPropagation(); showHelp(); });
     buildHelp();
@@ -276,7 +376,8 @@
     var tips = ['Click to look around · <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> dodge',
       '<kbd>LMB</kbd> Cleaver combo · hold <kbd>LMB</kbd> to charge · <kbd>Q</kbd> Arc Caster',
       'Hold <kbd>RMB</kbd> for Keen Sight · <kbd>F</kbd> Skiprunner · <kbd>E</kbd> gather / carve / tracks',
-      '<kbd>B</kbd> Field Guide · <kbd>M</kbd> map and fast travel · <kbd>H</kbd> or <b>?</b> how to play'];
+      '<kbd>B</kbd> Field Guide · <kbd>M</kbd> map and fast travel · <kbd>H</kbd> or <b>?</b> how to play',
+      '<kbd>J</kbd> journal · <kbd>L</kbd> expedition board · <kbd>V</kbd> photo · <kbd>G</kbd> bond · <kbd>Alt+M</kbd> multiplayer'];
     tips.forEach(function (tp, i) { setTimeout(function () { c.hud.hint(tp); }, 1200 + i * 5200); });
     setTimeout(function () { c.hud.hint(null); }, 1200 + tips.length * 5200);
   }
@@ -298,6 +399,17 @@
     return m.lockPt;
   }
   function hostile(m) { return m === mon ? mon.alive && (mon.state !== 'roam' && mon.state !== 'sleep' && mon.state !== 'nest') : m.alive && !m.dormant && (m.state === 'hunt' || m.state === 'attack' || m.state === 'roar'); }
+  /* true while a monster is hunting / fighting the hunter (tutorial cards and other chatter hold off) */
+  function inCombat() {
+    try {
+      if (!hunter || !mon || !eco) return false;
+      var p = hunter.pos, ms = eco.monsters || [];
+      if (hostile(mon) && mon.pos.distanceTo(p) < 100) return true;
+      for (var i = 0; i < ms.length; i++) { var m = ms[i]; if (m && !m.tamed && m.pos && hostile(m) && m.pos.distanceTo(p) < 80) return true; }
+      return !!(lockT && lockT.alive);
+    } catch (e) { return false; }
+  }
+  DW.inCombat = inCombat;
   function pickLock(camera) {
     var p = hunter.pos, best = null, bs = 1e9, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     function consider(m, pt, reach) {
@@ -306,7 +418,7 @@
       if (s < bs) { bs = s; best = m; }
     }
     if (mon.alive) consider(mon, mon.lockPt, 60);
-    eco.monsters.forEach(function (m) { if (m.alive && !m.dormant && !m.under) consider(m, lockPtOf(m), 50 + m.radius * 3); });
+    eco.monsters.forEach(function (m) { if (m.alive && !m.tamed && !m.dormant && !m.under) consider(m, lockPtOf(m), 50 + m.radius * 3); });
     return best;
   }
 
@@ -467,7 +579,7 @@
     if (hostileNear()) { ctx.hud.toast('Can\'t fast travel while a monster is hunting you'); return false; }
     ctx.hud.fade(1);
     setTimeout(function () {
-      hunter.revive(camp.x + 2, camp.z - 6); if (hunter.riding) hunter.dismount(false);
+      if (hunter.riding) hunter.dismount(false); hunter.revive(camp.x + 2, camp.z - 6);
       bird.pos.set(camp.x + 6, DW.height(camp.x + 6, camp.z - 4), camp.z - 4); bird.vel.set(0, 0, 0); bird.state = 'idle';
       land.prime(hunter.pos); ctx.hud.fade(0); ctx.hud.toast('Arrived at <b>' + camp.name + '</b>');
     }, 700);
@@ -514,13 +626,17 @@
       var tw = lockT === mon ? mon.nearestWound(tmp3.set(hunter.pos.x, hunter.pos.y + 2, hunter.pos.z), wr) : eco.nearestWound(lockT, tmp3.set(hunter.pos.x, hunter.pos.y + 2, hunter.pos.z), wr);
       var tgt = tw ? tw.pos : lp;
       if (hunter.pos.distanceTo(lp) < 70 + (lockT.radius || 0) * 3) {
-        var dx = tgt.x - camera.position.x, dz = tgt.z - camera.position.z, want = Math.atan2(-dx, -dz);
+        // frame both: aim at a point between the hunter and the target, nearer the target the further away it is
+        var gp = Math.hypot(tgt.x - hunter.pos.x, tgt.z - hunter.pos.z), wA = U.clamp(0.62 + gp / 60, 0.62, 0.95);
+        var ax = hunter.pos.x + (tgt.x - hunter.pos.x) * wA, az = hunter.pos.z + (tgt.z - hunter.pos.z) * wA, ay = hunter.pos.y + 1.5 + (tgt.y - hunter.pos.y - 1.5) * wA;
+        var dx = ax - camera.position.x, dz = az - camera.position.z, want = Math.atan2(-dx, -dz);
         cam.yaw = K.dampAngle(cam.yaw, want, 3.5, dt);
-        var dh = Math.hypot(dx, dz), wp = U.clamp(Math.atan2(camera.position.y - tgt.y, dh), -0.3, 0.9); cam.pitch = K.damp(cam.pitch, wp, 2.5, dt);
+        var dh = Math.hypot(dx, dz), wp = U.clamp(Math.atan2(camera.position.y - ay, dh), -0.3, 0.9); cam.pitch = K.damp(cam.pitch, wp, 2.5, dt);
         lockYaw = Math.atan2(tgt.x - hunter.pos.x, tgt.z - hunter.pos.z);
       } else lockT = null;
       if (lockT && hunter.weapon === 'cleaver') { var reach = lockT === mon ? 7.5 : 6 + lockT.scale; tmp.set(hunter.pos.x, hunter.pos.y + 1.8, hunter.pos.z); wound = lockT === mon ? mon.nearestWound(tmp, reach) : eco.nearestWound(lockT, tmp, reach); }
     }
+    lockWound = wound;
     // the threat the Skiprunner shies away from
     T.alive = false; var bd = 1e9;
     if (mon.alive) { T.alive = true; T.pos.copy(mon.pos); bd = mon.pos.distanceTo(bird.pos); }
@@ -635,10 +751,17 @@
     var frameW = 0;
     if (lockT && hunter.weapon !== 'caster') { var lp = lockPtOf(lockT), gap = Math.hypot(lp.x - hunter.pos.x, lp.z - hunter.pos.z), rad = lockT === mon ? 6 : (lockT.radius || 2); frameW = U.clamp(rad * 0.35 + gap * 0.1 - 1, 0, 7); }
     cam.frame = K.damp(cam.frame || 0, frameW, 2.5, dt);
-    cam.dist = K.damp(cam.dist, base * cam.zoom + cam.frame, 5, dt);
+    // sprinting / galloping pulls the camera back a little (speed reads better), an idle hunter lets it settle in
+    var vv = riding ? bird.vel : hunter.vel, spd = vv ? Math.hypot(vv.x, vv.z) : 0;
+    cam.run = K.damp(cam.run || 0, hunter.sprinting ? 0.7 : riding ? U.clamp(spd * 0.04, 0, 1.2) : 0, 2.2, dt);
+    cam.dist = K.damp(cam.dist, base * cam.zoom + cam.frame + (aiming ? 0 : cam.run), 5, dt);
     cam.shoulder = K.damp(cam.shoulder, aiming ? (hunter.weapon === 'caster' ? 0.75 : 0.55) : 0.0, 8, dt);
     var h = riding ? 1.95 : hunter.state === 'dodge' ? 1.2 : 1.55;
-    tmp2.set(hunter.pos.x, hunter.pos.y + h + cam.frame * 0.14, hunter.pos.z);
+    // look-ahead: the pivot leads the hunter by a fraction of a second of travel, so the view opens up where you are
+    // heading instead of trailing behind (off while locked on, aiming or dodging: framing wins there)
+    var lead = lockT || aiming || hunter.state === 'dodge' || !vv ? 0 : riding ? 0.22 : 0.14;
+    cam.lx = K.damp(cam.lx || 0, vv ? U.clamp(vv.x * lead, -2.5, 2.5) : 0, 3, dt); cam.lz = K.damp(cam.lz || 0, vv ? U.clamp(vv.z * lead, -2.5, 2.5) : 0, 3, dt);
+    tmp2.set(hunter.pos.x + cam.lx, hunter.pos.y + h + cam.frame * 0.14, hunter.pos.z + cam.lz);
     if (!camSm.ok || camSm.pos.distanceToSquared(tmp2) > 400) { camSm.pos.copy(tmp2); camSm.ok = true; camSm.col = 99; }
     var kH = 1 - Math.exp(-dt * (riding ? 10 : 16)), kV = 1 - Math.exp(-dt * (hunter.state === 'dodge' ? 5 : 8));
     camSm.pos.x += (tmp2.x - camSm.pos.x) * kH; camSm.pos.z += (tmp2.z - camSm.pos.z) * kH; camSm.pos.y += (tmp2.y - camSm.pos.y) * kV;
@@ -664,7 +787,8 @@
     c.shake = Math.max(0, c.shake - dt * 2.2);
     var fov = (S.get('fov') || 72) + (hunter.sprinting ? 5 : 0) + (riding ? Math.min(10, Math.hypot(bird.vel.x, bird.vel.z) * 0.35) : 0) - (aiming && hunter.weapon === 'caster' ? 12 : 0);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = K.damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); }
-    var gu = c.stage.grade.uniforms; gu.uFocus.value = K.damp(gu.uFocus.value, focusOn ? 1 : 0, 8, dt); gu.uVignette.value = 0.3 + gu.uFocus.value * 0.25;
+    // Keen Sight: a light lens fringe + tighter vignette (the kit's full uFocus fringe smeared every grass blade red/cyan)
+    var gu = c.stage.grade.uniforms; gu.uFocus.value = K.damp(gu.uFocus.value, focusOn ? 0.22 : 0, 8, dt); gu.uVignette.value = 0.3 + gu.uFocus.value * 0.9;
     gu.uDamage.value = Math.max(0, gu.uDamage.value - dt * 1.6, hunter.hp / hunter.maxHp < 0.25 ? 0.25 + Math.sin(c.time * 6) * 0.1 : 0);
   }
 
@@ -771,7 +895,7 @@
     var need = !topo || Math.abs(P.x - topo.cx) > 110 || Math.abs(P.z - topo.cz) > 90 || topo.nb !== nb;
     if (need && !topoJob) {
       var TW = 360, TH = 200, MPP = 3, cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
-      topoJob = { cv: cv, g: cv.getContext('2d'), TW: TW, TH: TH, MPP: MPP, cx: Math.round(P.x), cz: Math.round(P.z), nb: nb, j: 0, hs: new Float32Array((TW + 1) * (TH + 1)), hj: 0,
+      topoJob = { cv: cv, g: cv.getContext('2d', { willReadFrequently: true }), TW: TW, TH: TH, MPP: MPP, cx: Math.round(P.x), cz: Math.round(P.z), nb: nb, j: 0, hs: new Float32Array((TW + 1) * (TH + 1)), hj: 0,
         img: null, cols: DW.BIOMES.map(function (b) { var c = new THREE.Color(b.map); return [c.r * 255, c.g * 255, c.b * 255]; }), known: DW.BIOMES.map(function (b) { return !!save.biomes[b.id]; }) };
       topoJob.img = topoJob.g.createImageData(TW, TH);
     }
@@ -807,14 +931,14 @@
   var chartL = { cs: 0, st: null, vg: null };
   function chartScale() {
     var dpr = window.devicePixelRatio || 1, ui0 = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k-ui')) || 1;
-    return U.clamp(Math.ceil(360 * dpr * ui0 * 1.3 / 880 * 20) / 20, 0.5, 1);
+    return U.clamp(Math.ceil(300 * dpr * ui0 * 1.3 / 880 * 20) / 20, 0.5, 1);
   }
   function chartStatic(P, W, H, span, ppm, b, tp, CS) {
     var L = chartL.st, nb = Object.keys(save.biomes).length;
     if (L && L.tp === tp && L.nb === nb && L.cs === CS && Math.abs(P.x - L.x) < W * 0.24 / ppm && Math.abs(P.z - L.z) < H * 0.26 / ppm) return L;
     var SW = Math.ceil(W * 1.5 * CS), SH = Math.ceil(H * 1.6 * CS), cv = L && L.cs === CS ? L.cv : document.createElement('canvas');
     if (cv.width !== SW) cv.width = SW; if (cv.height !== SH) cv.height = SH;
-    var g = cv.getContext('2d'), sx = Math.round(P.x), sz = Math.round(P.z), wm = SW / CS / ppm, hm = SH / CS / ppm, x0 = sx - wm / 2, z0 = sz - hm / 2;
+    var g = cv.getContext('2d', { willReadFrequently: true }), sx = Math.round(P.x), sz = Math.round(P.z), wm = SW / CS / ppm, hm = SH / CS / ppm, x0 = sx - wm / 2, z0 = sz - hm / 2;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#16120e'; g.fillRect(0, 0, SW, SH);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     var bp = b.ppm; g.drawImage(b.canvas, (x0 + 1400) * bp, (z0 + 1400) * bp, wm * bp, hm * bp, 0, 0, SW, SH);
@@ -828,20 +952,21 @@
   function chartVignette(W, H, CS) {
     if (chartL.vg && chartL.vg.cs === CS) return chartL.vg.cv;
     var cv = document.createElement('canvas'); cv.width = Math.round(W * CS); cv.height = Math.round(H * CS);
-    var g = cv.getContext('2d'); g.scale(CS, CS);
+    var g = cv.getContext('2d', { willReadFrequently: true }); g.scale(CS, CS);
     var wash = g.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.62); wash.addColorStop(0, 'rgba(30,22,14,0)'); wash.addColorStop(1, 'rgba(18,12,8,.6)'); g.fillStyle = wash; g.fillRect(0, 0, W, H);
     chartL.vg = { cv: cv, cs: CS }; return cv;
   }
   function drawChart() {
-    var g = ui.chartG, W = 880, H = 340, P = hunter.pos, span = 600, ppm = W / span, b = guide.base(), tp = topoTile(P);
+    var bk = ui.chartCs.length > 1 ? 1 - ui.chartI : 0, BF = ui.chartCs[bk], g = ui.chartGs[bk];
+    var W = 880, H = 340, P = hunter.pos, span = 600, ppm = W / span, b = guide.base(), tp = topoTile(P);
     function toPx(x, z) { return [W / 2 + (x - P.x) * ppm, H / 2 + (z - P.z) * ppm]; }
-    if (!chartL.cs || (PERF.frameN & 255) === 0) { var cs0 = chartScale(); if (cs0 !== chartL.cs) { chartL.cs = cs0; ui.chartC.width = Math.round(W * cs0); ui.chartC.height = Math.round(H * cs0); } }
+    if (!chartL.cs || (PERF.frameN & 255) === 0) { var cs0 = chartScale(); if (cs0 !== chartL.cs) { chartL.cs = cs0; ui.chartCs.forEach(function (cv) { cv.width = Math.round(W * cs0); cv.height = Math.round(H * cs0); }); } }
     var CS = chartL.cs, L = chartStatic(P, W, H, span, ppm, b, tp, CS);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ui.chartC.width, ui.chartC.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, BF.width, BF.height);
     g.setTransform(CS, 0, 0, CS, 0, 0); g.save();
     g.beginPath(); if (g.roundRect) g.roundRect(0, 0, W, H, 26); else g.rect(0, 0, W, H); g.clip();
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-    g.drawImage(L.cv, Math.round((P.x - span / 2 - L.x0) * ppm * CS), Math.round((P.z - H / ppm / 2 - L.z0) * ppm * CS), ui.chartC.width, ui.chartC.height, 0, 0, ui.chartC.width, ui.chartC.height);
+    g.drawImage(L.cv, Math.round((P.x - span / 2 - L.x0) * ppm * CS), Math.round((P.z - H / ppm / 2 - L.z0) * ppm * CS), BF.width, BF.height, 0, 0, BF.width, BF.height);
     g.drawImage(chartVignette(W, H, CS), 0, 0);
     g.imageSmoothingEnabled = true; g.setTransform(CS, 0, 0, CS, 0, 0);
     // camps, contract, monsters you know about, Skiprunner
@@ -859,9 +984,10 @@
     txt(g, W / 2, 28, 'N', '#ffd2a8', true); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W - 150, H - 22); g.lineTo(W - 150 + 100 * ppm, H - 22); g.stroke(); txt(g, W - 150 + 50 * ppm, H - 30, '100 m', 'rgba(255,255,255,.7)', true);
     g.restore();
     g.strokeStyle = 'rgba(255,190,130,.45)'; g.lineWidth = 2; g.beginPath(); if (g.roundRect) g.roundRect(1, 1, W - 2, H - 2, 25); else g.rect(1, 1, W - 2, H - 2); g.stroke();
-    var cap = ui.chart.querySelector('.cap');
-    cap.querySelector('b').textContent = !mon.alive ? 'VHARKHAL SLAIN' : vhVisible() ? 'VHARKHAL IN SIGHT' : 'FIND THE VHARKHAL';
-    cap.querySelector('span').textContent = vhText();
+    if (bk !== ui.chartI) { BF.style.display = ''; ui.chartCs[ui.chartI].style.display = 'none'; ui.chartI = bk; ui.chartC = BF; }
+    var cap = ui.capB ? null : ui.chart.querySelector('.cap'); if (cap) { ui.capB = cap.querySelector('b'); ui.capS = cap.querySelector('span'); }
+    setT(ui.capB, !mon.alive ? 'VHARKHAL SLAIN' : vhVisible() ? 'VHARKHAL IN SIGHT' : 'FIND THE VHARKHAL');
+    setT(ui.capS, vhText());
   }
 
   /* ---------------------------------------------------------------- how to play */
@@ -882,7 +1008,8 @@
       '<section><h3><i>3</i>After the hunt</h3><ul>' +
       '<li><kbd>E</kbd> carve the body (3 times). Every camp has a <b>forge</b> (gear up to Lv 10 and element infusion), a <b>fire</b> (rest until dawn or dusk) and a <b>hunt board</b> (contracts).</li>' +
       '<li>There are 9 lands and ' + DW.SPECIES.length + ' species. Everything you see, track or carve goes into the <b>Field Guide</b> (<kbd>B</kbd>). Studying a monster reveals its weakness.</li>' +
-      '<li><kbd>M</kbd> full map. Click a camp you have found to fast travel there.</li></ul></section>' +
+      '<li><kbd>M</kbd> full map. Click a camp you have found to fast travel there.</li>' +
+      '<li><kbd>J</kbd> journal: research and Hunter Rank · <kbd>L</kbd> expedition board · <kbd>G</kbd> befriend a calm animal (hold) · <kbd>V</kbd> photo mode · <kbd>Alt</kbd>+<kbd>M</kbd> multiplayer.</li></ul></section>' +
       '</div><div class="keys"><h3>Controls</h3><div class="kg">' + CONTROLS + '<b>H</b><span>this guide (or the ? button, top left)</span></div></div>' +
       '<footer><button class="go">Begin the hunt</button><span>Reopen any time with the <b>?</b> button in the top-left corner, or press <kbd>H</kbd>.</span></footer></div>';
     document.body.appendChild(helpEl);
@@ -907,10 +1034,30 @@
   /* only touch the DOM when a value really changes (writing every frame forces layout work) */
   function setH(el, v) { if (el && el._h !== v) { el._h = v; el.innerHTML = v; } }
   function setT(el, v) { if (el && el._t !== v) { el._t = v; el.textContent = v; } }
+  /* lock-on mark: four corner brackets that sit on the locked target (on the wound you'd Rend when one is in reach),
+     with the target's name under them. One transform per frame, no layout. */
+  var lockFor = null;
+  function lockMark(c) {
+    var el = ui.lock; if (!el) return;
+    var on = !!lockT && !c.uiMode, cls = on ? 'on' + (lockWound ? ' w' : '') : '';
+    if (el._c !== cls) { el._c = cls; el.className = cls; }
+    if (!on) { lockFor = null; return; }
+    if (lockFor !== lockT) { lockFor = lockT; setT(el.querySelector('b'), (lockT === mon ? DW.SP.vharkhal.name : lockT.sp.name).toUpperCase()); }
+    var p = lockWound && lockWound.pos ? lockWound.pos : lockPtOf(lockT);
+    tmp.copy(p).project(c.camera);
+    var x = U.clamp((tmp.x * 0.5 + 0.5) * c.stage.width, 40, c.stage.width - 40), y = U.clamp((-tmp.y * 0.5 + 0.5) * c.stage.height, 40, c.stage.height - 40);
+    if (tmp.z > 1) { x = c.stage.width / 2; y = c.stage.height * 0.4; }   // behind the camera: park it ahead until the camera turns
+    var d = hunter.pos.distanceTo(p), s = U.clamp(30 / Math.max(6, d) * (lockT === mon ? 2.2 : 1 + (lockT.scale || 1) * 0.3), 0.55, 1.6);
+    var tf = 'translate(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px)', sf = 'scale(' + s.toFixed(2) + ')', br = el.firstChild;
+    if (el._tf !== tf) { el._tf = tf; el.style.transform = tf; }
+    if (br._tf !== sf) { br._tf = sf; br.style.transform = sf; br.nextSibling.style.transform = 'translate(-50%,' + (s * 30 + 6).toFixed(0) + 'px)'; }
+  }
   function hud(dt, t, c) {
     var h = c.hud;
-    bars.hp.set(hunter.hp / hunter.maxHp, Math.ceil(hunter.hp) + ' / ' + hunter.maxHp); bars.hp.tick(dt);
-    bars.st.set(hunter.st, ''); bars.st.tick(dt);
+    // only push values that changed: the kit rewrites the bar's text node on every set()
+    var hpK = Math.ceil(hunter.hp) + ' / ' + hunter.maxHp, hpF = hunter.hp / hunter.maxHp;
+    if (bars.hp._k !== hpK || bars.hp._f !== hpF) { bars.hp._k = hpK; bars.hp._f = hpF; bars.hp.set(hpF, hpK); } bars.hp.tick(dt);
+    if (bars.st._f !== hunter.st) { bars.st._f = hunter.st; bars.st.set(hunter.st, ''); } bars.st.tick(dt);
     for (var i = nums.length - 1; i >= 0; i--) {
       var n = nums[i]; n.t += dt; n.p.y += dt * 1.2;
       tmp.copy(n.p).project(c.camera);
@@ -918,8 +1065,10 @@
       n.el.style.transform = 'translate(' + ((tmp.x * 0.5 + 0.5) * c.stage.width).toFixed(1) + 'px,' + ((-tmp.y * 0.5 + 0.5) * c.stage.height).toFixed(1) + 'px) scale(' + (n.t < 0.1 ? 1.4 - n.t * 4 : 1).toFixed(2) + ')';
       n.el.style.opacity = n.t > 0.7 ? (1.1 - n.t) / 0.4 : 1;
     }
-    h.crosshair(focusOn || hunter.weapon === 'caster', focusOn ? 'focus' : 'ring');
+    var chK = (focusOn || hunter.weapon === 'caster') + (focusOn ? 'focus' : 'ring');
+    if (ui.chK !== chK) { ui.chK = chK; h.crosshair(focusOn || hunter.weapon === 'caster', focusOn ? 'focus' : 'ring'); }
     ui.focus.classList.toggle('on', focusOn);
+    lockMark(c);
     hudT += dt; if (hudT < 0.1) return; var hdt = Math.min(0.5, hudT); hudT = 0;
     // monster panel
     var M = panelTarget();
@@ -944,16 +1093,16 @@
     } else { ui.mon.classList.remove('on'); panelFor = null; }
     // weather + clock
     var W = DW.weather, left = Math.max(0, W.left), mm = Math.floor(left / 60), ss = Math.floor(left % 60);
-    setT(ui.wx.querySelector('b'), W.phase); ui.wx.className = 'p-' + W.phase.toLowerCase();
+    setT(ui.wx.querySelector('b'), W.phase); var wxC = 'p-' + W.phase.toLowerCase(); if (ui.wx.className !== wxC) ui.wx.className = wxC;
     setT(ui.wx.querySelector('small'), W.nextName + ' in ' + mm + ':' + (ss < 10 ? '0' : '') + ss);
-    ui.wx.querySelector('.t i').style.transform = 'scaleX(' + (1 - left / W.dur).toFixed(3) + ')';
+    var wxT = 'scaleX(' + (1 - left / W.dur).toFixed(3) + ')', wxI = ui.wx.querySelector('.t i'); if (wxI._tf !== wxT) { wxI._tf = wxT; wxI.style.transform = wxT; }
     setT(ui.wx.querySelector('.clk'), DW.time.label() + ' · ' + (curBiome >= 0 ? DW.BIOMES[curBiome].name : ''));
     // status
     var sh = Object.keys(statusFx).filter(function (k) { return statusFx[k] > 0; }).map(function (k) { return '<span style="--c:' + STATUS[k].col + '">' + STATUS[k].name + ' <i>' + Math.ceil(statusFx[k]) + '</i></span>'; }).join('');
     setH(ui.status, sh);
     // gear
     var g = ui.gear, cl = hunter.weapon === 'cleaver', elx = save.element !== 'none' ? ' · ' + DW.ELEMENTS[save.element].name.toUpperCase() : '';
-    g.querySelector('.ic').className = 'ic ' + (cl ? 'cleaver' : 'caster') + ' el-' + save.element;
+    var icE = g.querySelector('.ic'), icC = 'ic ' + (cl ? 'cleaver' : 'caster') + ' el-' + save.element; if (icE.className !== icC) icE.className = icC;
     setT(g.querySelector('b'), (cl ? 'CLEAVER Lv ' + hunter.weaponLv : 'ARC CASTER Lv ' + hunter.casterLv) + elx);
     setT(g.querySelector('small'), cl ? (hunter.state === 'charge' ? 'CHARGE ' + hunter.chargeLv + ' / 3' : hunter.drawn ? 'drawn' : 'on your back') : hunter.reload > 0 ? 'reloading…' : hunter.ammo + ' / ' + hunter.maxAmmo + ' bolts');
     setH(g.querySelector('.pips'), cl ? [1, 2, 3].map(function (k) { return '<i class="' + (hunter.state === 'charge' && hunter.chargeLv >= k ? 'on' : '') + '"></i>'; }).join('') : '');
@@ -961,6 +1110,6 @@
     var bdd = Math.hypot(bird.pos.x - hunter.pos.x, bird.pos.z - hunter.pos.z);
     setT(g.querySelector('.mnt'), hunter.riding ? 'RIDING · ' + Math.round(Math.hypot(bird.vel.x, bird.vel.z) * 3.6) + ' km/h' + (bird.glide ? ' · GLIDE' : '') : bird.state === 'come' ? 'Skiprunner coming…' : 'Skiprunner ' + Math.round(bdd) + ' m');
     // the chart redraws ~5x a second (4x on weak GPUs / deep governor levels: each redraw re-uploads the canvas)
-    chartT -= hdt; if (chartT <= 0) { chartT = PERF.level >= 3 ? 0.25 : 0.19; var tc = performance.now(); drawChart(); prof('chart', tc); }
+    chartT -= hdt; if (chartT <= 0 && !PERF.noChart) { chartT = PERF.level >= 3 ? 0.25 : 0.19; var tc = performance.now(); drawChart(); prof('chart', tc, 0.25); }
   }
 })();
