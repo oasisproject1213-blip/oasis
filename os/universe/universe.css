@@ -41,10 +41,12 @@
 .uni-atlas button:focus-visible { outline: 2px solid var(--o-acc); outline-offset: 2px; }
 @media (max-width: 860px) { .a-stage { inset: 0 0 55% 0; } .a-side { width: 100%; top: 45%; border-left: 0; border-top: 1px solid var(--ln); } .a-head { right: 60px; gap: 8px; } .a-head > b { display: none; } .a-tabs button { padding: 8px; font-size: 13px; } .a-say { left: 50%; } }
 
-/* in-world notes: bottom right, two at most, gone on their own */
+/* in-world notes: two at most, gone on their own. link.js places them in the first free space, clear of the world's own HUD */
 .uni-notes { position: fixed; z-index: 22; right: 24px; top: 74px; width: 300px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; font: 400 14px/1.45 'Space Grotesk', system-ui, sans-serif; color: #f2f5fb; }
 .uni-note { padding: 11px 14px 11px 18px; border-radius: 12px; background: rgba(12,14,20,.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: relative; opacity: 0; transform: translateX(14px); transition: opacity .45s, transform .45s cubic-bezier(.2,.7,.2,1); } .uni-note.on { opacity: 1; transform: none; } .uni-note::before { content: ''; position: absolute; left: 7px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--c, #cfd6e4); }
 .uni-note b { display: block; font-weight: 600; } .uni-note span { display: block; color: rgba(242,245,251,.76); font-size: 13px; } .uni-note em { display: block; margin-top: 6px; font-style: normal; font-size: 13px; }
+.uni-notes.left .uni-note { transform: translateX(-14px); } .uni-notes.left .uni-note.on { transform: none; }
+.uni-notes.quiet .uni-note { background: rgba(14,15,20,.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* inside a gateway. Only transform and opacity move, so it stays smooth while the next world compiles */
 .uni-tunnel { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle, color-mix(in srgb, var(--a) 34%, #05060c), #05060c 72%); } .uni-tunnel.over { position: fixed; z-index: 90; opacity: 0; transition: opacity .5s ease-in; } .uni-tunnel.over.on { opacity: 1; }
@@ -71,3 +73,6 @@ html.o-reduced .uni-tunnel i { animation: none; opacity: .15; } html.o-reduced .
 @media (max-width: 760px) { .reveal .live { grid-template-columns: 1fr; gap: 14px; margin-top: 22px; } }
 @media (max-height: 640px) { .reveal .live { margin-top: 18px; padding: 14px 18px; } }
 @media (prefers-reduced-motion: reduce) { .reveal .live { animation: none; opacity: 1; transform: none; } }
+/* eight tray icons on a laptop screen: keep them clear of the arrows in the middle */
+@media (max-width: 1500px) { body:not(.o-in-world) #o-tray { --s: calc(45px * var(--o-size, 1)); } }
+@media (max-width: 1700px) { body:not(.o-in-world) .info .hint { display: none; } }

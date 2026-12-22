@@ -130,6 +130,7 @@
     'neon-city': ['The Dry Rooftop', 'Forty floors up, one of the few places in the city the rain has never found.'], 'digital-wilds': ['Lowfire Camp', 'A ring of stones at the edge of the steppe. The herds have learned to go round it.'],
     'shattered-expanse': ['The Ninth Well', 'Eight are dry. People will sit in your shade and call you by your first name.'], 'crownlands': ['Candlewick Keep', 'Three towers, one roof between them, and a view of everyone who might be coming.'],
     'pelagic-frontier': ['Lantern Rock', 'A light, a jetty and a kettle. Boats steer by all three.'], 'aetherreach': ['The Tethered Garden', 'A small isle on a long rope. It would like to leave. It hasn\'t yet.'], 'farpoint': ['Berth Eleven', 'A room with one round window. The view changes every ninety minutes.'],
+    'land-of-the-gods': ['The Pilgrims\' Rest', 'Twelve cots and a lamp in the window, one day below the snow line. Nobody is asked to pay. Somehow there is always enough.'],
     'balemarch': ['The Quiet Dugout', 'Four bunks, a stove and a door that shuts. Nobody has ever been hit in it. Nobody says so out loud.']
   };
   function holdCost(id) { return 300 + Object.keys(T.holds).length * 250; }
@@ -179,7 +180,7 @@
     { t: 'Nine seconds', x: 'The signal at Farpoint is nine seconds long. Nine worlds. One second each, and a pause at the end, for an answer.',
       y: 'You answer. There is a very long quiet. Then, for the first time, a tenth second.', g: [{ w: 'farpoint', n: 8, t: 'Earn eight deeds in FARPOINT' }, { w: 'farpoint', re: '^land-', n: 3, t: 'Land on three worlds beyond the Scatter' }] },
     { t: 'The mending', x: 'It takes one stitch from every world, and someone each of them would trust to make it. Ilvane hands you the needle. "Well," she says. "Who else has been everywhere?"',
-      y: 'It holds. Every lane lights at once, and across eight worlds people look up without knowing why.', g: [{ trusted: 5, t: 'Be Trusted in five worlds' }] }
+      y: 'It holds. Every lane lights at once, and across nine worlds people look up without knowing why.', g: [{ trusted: 5, t: 'Be Trusted in five worlds' }] }
   ];
   function goal(g) {
     var have = 0, want = 1;
@@ -209,9 +210,9 @@
   var OPEN = ['Friend,', 'You don\'t know me.', 'Quickly, before the lane closes:', 'I was told you go places.', 'No hurry. Well, some hurry.'];
   var KNOWN = ['You again. Good.', 'I still tell people about last time.', 'Who else would I write to?', 'I saved you the easy one. It isn\'t easy.'];
   function makeLetter(day, slot) {
-    var U1 = U.IDS.filter(function (i) { return !W[i].sealed && !W[i].soon; }), s = day * 10 + slot;
+    var U1 = U.IDS.filter(function (i) { return !W[i].soon; }), s = day * 10 + slot;
     var who = U.hash(s, 11, 1) % U.PEOPLE.length, p = U.PEOPLE[who], kind = ['deeds', 'carry', 'event'][U.hash(s, 12, 1) % 3], L = { id: s, who: who, day: day, st: 'new' };
-    var live = U.events().filter(function (e) { return !W[e.world].sealed && !W[e.world].soon && e.left > 8; });
+    var live = U.events().filter(function (e) { return !W[e.world].soon && e.left > 8; });
     if (kind === 'event' && !live.length) kind = 'deeds';
     if (kind === 'event') {
       var e = live[U.hash(s, 13, 1) % live.length]; L.k = 'visit'; L.w = e.world; L.pay = 25;
@@ -290,13 +291,13 @@
     bond: function (who) { return T.bond[who] || 0; },
     cargo: function () { return Object.assign({}, T.cargo); }, cap: cap, held: held, quote: quote, profit: function () { return T.profit; },
     buy: function (g, n) {
-      var w = T.here; if (!w || W[w].sealed) return 'No market here'; n = n || 1; if (held() + n > cap()) return 'Your pack is full';
+      var w = T.here; if (!w || W[w].gift) return 'No market here'; n = n || 1; if (held() + n > cap()) return 'Your pack is full';
       var c = 0; for (var i = 0; i < n; i++) { c += quote(w, g).buy; moved(w, g, 1); }
       if (!OASIS.wallet.spend(c, 'Bought ' + n + ' ' + U.GOODS[g].name + ' in ' + W[w].name, 'oasis')) { moved(w, g, -n); return 'Not enough OC'; }
       T.cargo[g] = (T.cargo[g] || 0) + n; T.paid[g] = (T.paid[g] || 0) + c; push(w, [0.1, 0, 0]); check(); save(); return null;
     },
     sell: function (g, n) {
-      var w = T.here; if (!w || W[w].sealed) return 'No market here'; n = Math.min(n || 1, T.cargo[g] || 0); if (n <= 0) return 'You have none';
+      var w = T.here; if (!w || W[w].gift) return 'No market here'; n = Math.min(n || 1, T.cargo[g] || 0); if (n <= 0) return 'You have none';
       var c = 0; for (var i = 0; i < n; i++) { c += quote(w, g).sell; moved(w, g, -1); }
       var paid = Math.round((T.paid[g] || 0) * n / T.cargo[g]); T.paid[g] -= paid; T.cargo[g] -= n; T.profit += c - paid;
       if (U.GOODS[g].from !== w) T.traded += n; push(w, [0.3, 0, 0]);

@@ -3,14 +3,20 @@
    Adds to os/js/ui.js without changing it: a live line under the focused world, the state of a world
    (event, meters, your standing, who is there) when you open its card, and the last thing you saw there
    as the picture behind it. Also the "Watch the opening" button in Settings.
-   Load after os/js/ui.js, os/universe/gateway.js. The Land of the Gods keeps its card exactly as it was.
+   Load after os/js/ui.js, os/universe/gateway.js.
    ===================================================================================== */
 (function (OASIS) {
   'use strict';
   var ui = OASIS.ui, U = OASIS.universe, T = OASIS.traveller; if (!ui || !U || !T) return;
   var esc = OASIS.util.esc, $ = function (s, r) { return (r || document).querySelector(s); }, list = [], cur = null, line = null;
-  function known(id) { id = U.canon(id); return U.WORLDS[id] && !U.WORLDS[id].sealed ? id : null; }
+  function known(id) { id = U.canon(id); return U.WORLDS[id] ? id : null; }
   function hrs(h) { return h < 1 ? 'under an hour' : h < 24 ? Math.round(h) + (Math.round(h) === 1 ? ' hour' : ' hours') : Math.round(h / 24) + (Math.round(h / 24) === 1 ? ' day' : ' days'); }
+
+  var QUIET = {                                     // what to say about a world between events
+    steady: 'Nothing out of the ordinary tonight, which is its own kind of news.', thriving: 'Full tables, open shutters, and nobody quite willing to say it out loud in case it stops.', 'at peace': 'You could leave a door open here. Several people have.',
+    'full of omens': 'Nothing has happened yet. Everyone is looking up anyway.', uneasy: 'Quiet, but the kind of quiet people keep checking on.', 'restless and rich': 'Plenty of money and not much sleep. Something is going to be started by somebody.',
+    struggling: 'It has been a thin week. A little help would go further than usual.', 'at breaking point': 'One more bad night will do it. One good one might, too.'
+  };
 
   /* ---------- the live line under the focused world */
   function paint() {
@@ -36,7 +42,7 @@
     if (shot) { r.querySelector('.bg').style.backgroundImage = 'url(' + shot + ')'; r.classList.add('seen'); }
     var d = document.createElement('div'); d.className = 'live'; d.style.setProperty('--c', W.hue);
     d.innerHTML =
-      '<div class="lv ' + (ev ? ev.good ? 'good' : 'bad' : '') + '"><b>' + esc(ev ? ev.title : 'It is ' + s.mood) + '</b><p>' + esc(ev ? ev.text : 'Nothing out of the ordinary tonight, which is its own kind of news.') + '</p>' + (ev ? '<small>For ' + hrs(ev.left) + ' more' + (ev.mods.bounty > 1 ? '. Deeds pay ' + Math.round((ev.mods.bounty - 1) * 100) + '% extra' : '') + '</small>' : '') + '</div>' +
+      '<div class="lv ' + (ev ? ev.good ? 'good' : 'bad' : '') + '"><b>' + esc(ev ? ev.title : 'It is ' + s.mood) + '</b><p>' + esc(ev ? ev.text : (QUIET[s.mood] || QUIET.steady)) + '</p>' + (ev ? '<small>For ' + hrs(ev.left) + ' more' + (ev.mods.bounty > 1 ? '. Deeds pay ' + Math.round((ev.mods.bounty - 1) * 100) + '% extra' : '') + '</small>' : '') + '</div>' +
       '<div class="lm">' + meter('Vigor', s.vigor) + meter('Peace', s.peace) + meter('Wonder', s.wonder) + '</div>' +
       '<div class="lw"><b>Your standing: ' + esc(T.rank(id).toLowerCase()) + '</b><p>' + (who.length ? esc(who[0].name) + ' ' + esc(who[0].line) + (who.length > 1 ? '. ' + (who.length - 1) + (who.length === 2 ? ' other wayfarer is' : ' other wayfarers are') + ' here too.' : '.') : 'No wayfarers here at the moment.') + '</p><small>' + Math.round(a * 100) + '% attuned' + (hold && hold.owned ? '. You keep ' + esc(hold.name) + ' here' : '') + '</small></div>';
     var c = r.querySelector('.content'); c.appendChild(d);

@@ -6,13 +6,18 @@
      - live events, deeds, letters and chapters show as quiet notes, never more than two at once
      - live events raise what a world pays; fortune adds a little on top
      - remembers a small picture of what you last saw, for gateways, the Atlas and the home screen
+
+   Quiet mode (OASIS.linkQuiet = true before this file loads): for a world whose picture and frame time must not
+   change at all. Nothing is wrapped, nothing enters the 3D scene, nothing runs per frame. The world calls
+   U.join(ctx, {busy(), hush(), leave()}) once its player is in play and gets notes, the Atlas, pay and travel.
    ===================================================================================== */
 (function (OASIS) {
   'use strict';
   var K = OASIS.Kit, U = OASIS.universe, T = OASIS.traveller, esc = OASIS.util.esc, doc = document;
   var ctx = null, here = null, gate = null, standing = null, prev = new THREE.Vector3(), cur = new THREE.Vector3(), leaving = false, shotAt = 0, wantShot = null, last = null;
-  var from = null; try { from = JSON.parse(sessionStorage.getItem('oasis.gate') || 'null'); sessionStorage.removeItem('oasis.gate'); } catch (e) {}
-  if (from && Date.now() - from.at > 180000) from = null;
+  var quiet = !!OASIS.linkQuiet, host = {};          // host: what a quiet world tells us
+  var from = OASIS.gateFrom || null; if (!quiet) try { from = JSON.parse(sessionStorage.getItem('oasis.gate') || 'null'); sessionStorage.removeItem('oasis.gate'); } catch (e) {}
+  if (from && !quiet && Date.now() - from.at > 180000) from = null;
 
   /* ---------------------------------------------------------------- the crossing: loader dressed as the inside of a gateway */
   function tunnel(id, over) {
@@ -20,24 +25,52 @@
     var v = OASIS.views.get(id); el.innerHTML = '<div class="pic"' + (v ? ' style="background-image:url(' + v + ')"' : '') + '></div>' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<i style="animation-delay:' + (-i * 0.6) + 's"></i>'; }).join('') + '<div class="core"></div>'; return el;
   }
   var loader = doc.getElementById('oasis-loader');
-  if (loader && from) { loader.classList.add('uni-arriving'); loader.insertBefore(tunnel(from.to), loader.firstChild); }
+  if (loader && from && !quiet) { loader.classList.add('uni-arriving'); loader.insertBefore(tunnel(from.to), loader.firstChild); }
 
   /* ---------------------------------------------------------------- notes */
   var box = null, queue = [], showing = 0, later = 0;
   function notice(n) { queue.push(n); pump(); }
+  /* where notes go: the first free space down the right edge, else the left, measured against whatever this world has
+     on screen right now (minimaps, meters, quest text). Runs only when a note appears. U.notesAt = {top, right|left} overrides. */
+  function paints(e, cs) {
+    if (/^(CANVAS|IMG|svg|VIDEO|INPUT|BUTTON|KBD)$/.test(e.tagName)) return true; if (cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0) return true;
+    var b = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor), a = b ? b[1].split(/[,/]\s*/) : []; if (b && (a.length < 4 || parseFloat(a[3]) > 0.03)) return true;
+    for (var n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true; return false;
+  }
+  function blocks(x0, x1) {
+    var out = [], max = innerWidth * innerHeight * 0.4;
+    (function walk(p) {
+      for (var e = p.firstElementChild; e; e = e.nextElementSibling) {
+        if (e === box || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(e.tagName)) continue; var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+        var q = e.getBoundingClientRect(), big = q.width * q.height > max;
+        if (!big && q.width > 2 && q.height > 2 && q.right > x0 && q.left < x1 && q.bottom > 0 && q.top < innerHeight && paints(e, cs)) { out.push([q.top - 10, q.bottom + 10]); continue; }
+        if (e.tagName !== 'svg') walk(e);
+      }
+    })(doc.body);
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function gap(x0, x1, need) {
+    var y = 20, end = innerHeight - 90; blocks(x0, x1).forEach(function (b) { if (b[0] - y < need && b[1] > y) y = b[1]; }); return y + need <= end ? y : -1;
+  }
+  function place() {
+    var at = U.notesAt, st = box.style, left = false, top;
+    if (at) { left = at.left != null; top = at.top; } else { var h = 178; top = gap(innerWidth - 330, innerWidth, h); if (top < 0) { top = gap(0, 330, h); left = top >= 0; } if (top < 0) top = 74; }
+    st.top = Math.round(top) + 'px'; st.left = left ? (at && at.left != null ? at.left : 24) + 'px' : 'auto'; st.right = left ? 'auto' : (at && at.right != null ? at.right : 24) + 'px'; box.classList.toggle('left', left);
+  }
   function pump() {
     if (!ctx || showing >= 2 || !queue.length || doc.hidden) return;
-    if (ctx.uiMode || ctx.paused) { clearTimeout(later); later = setTimeout(pump, 900); return; }      // never on top of a title card, a conversation or a menu
-    if (!box) { box = doc.createElement('div'); box.className = 'uni-notes'; doc.body.appendChild(box); }
+    if (ctx.uiMode || ctx.paused || (host.hush && host.hush())) { clearTimeout(later); later = setTimeout(pump, 900); return; }      // never on top of a title card, a conversation or a menu
+    if (!box) { box = doc.createElement('div'); box.className = 'uni-notes' + (quiet ? ' quiet' : ''); doc.body.appendChild(box); }
+    if (!showing) place();
     var n = queue.shift(), el = doc.createElement('div'); el.className = 'uni-note'; if (n.hue) el.style.setProperty('--c', n.hue);
-    el.innerHTML = '<b>' + esc(n.t) + '</b>' + (n.x ? '<span>' + esc(n.x) + '</span>' : '') + (n.k ? '<em><kbd>O</kbd>' + esc(n.k) + '</em>' : ''); box.appendChild(el); showing++;
+    el.innerHTML = '<b>' + esc(n.t) + '</b>' + (n.x ? '<span>' + esc(n.x) + '</span>' : '') + (n.k ? '<em>' + (n.plain ? '' : '<kbd>O</kbd>') + esc(n.k) + '</em>' : ''); box.appendChild(el); showing++;
     requestAnimationFrame(function () { el.classList.add('on'); });
     setTimeout(function () { el.classList.remove('on'); setTimeout(function () { el.remove(); showing--; pump(); }, 500); }, n.ms || 6500);
   }
   doc.addEventListener('visibilitychange', pump);
   U.notice = notice;
   OASIS.on('universe', function (e) {
-    if (e.type === 'event-start' && e.event && e.event.world === here) notice({ t: e.event.title, x: e.event.text, hue: U.WORLDS[here].hue, ms: 9000 });
+    if (e.type === 'event-start' && e.event && e.event.world === here) notice({ t: e.event.title, x: e.event.text, hue: U.WORLDS[here].hue, ms: 9000, k: host.rite ? host.rite(e.event) : '', plain: 1 });
     else if (e.type === 'chapter-ready') notice({ t: 'The seam pulls tight', x: '"' + e.title + '" is ready to be woven.', k: 'Open the Atlas', hue: '#e8d6a8', ms: 9000 });
     else if (e.type === 'letter-ready') notice({ t: 'A letter can be answered', x: e.letter.goal + ', for ' + e.letter.name, k: 'Open the Atlas' });
     else if (e.type === 'level') notice({ t: 'Resonance ' + e.level, x: 'Every world knows you a little better.' });
@@ -85,9 +118,9 @@
     wantShot = 'now'; if (K.audio && K.audio.success) K.audio.success();
     notice({ t: 'A gateway to ' + U.WORLDS[id].name, x: big ? 'Fly through it.' : 'Walk through it when you are ready.', hue: U.WORLDS[id].hue, ms: 5000 }); return true;
   }
-  U.openGateway = gatewayTo;
+  if (!quiet) U.openGateway = gatewayTo;
   /* a permanent gate a world places near its spawn; it leads wherever the news is, and changes with it */
-  function busiest() { var e = U.events().filter(function (x) { return x.world !== here && !U.WORLDS[x.world].sealed && U.open(x.world); })[0]; return e ? e.world : U.WORLDS[here].lanes.filter(function (x) { return !U.WORLDS[x].sealed && U.open(x); })[0]; }
+  function busiest() { var e = U.events().filter(function (x) { return x.world !== here && U.open(x.world); })[0]; return e ? e.world : U.WORLDS[here].lanes.filter(function (x) { return U.open(x); })[0]; }
   var wantStanding = null;
   U.gate = function (o) { wantStanding = o; if (ctx) stand(); };
   /* a hall of gates: [{to, x, y, z, yaw, radius}], each one always open to its own world (OASIS CITY's arrival hall) */
@@ -101,7 +134,7 @@
 
   function entry(id) { var m = OASIS.worlds && OASIS.worlds.get(id); return (m && m.entry) || 'worlds/' + id + '/index.html'; }
   function travel(id) {
-    if (leaving) return; leaving = true;
+    if (leaving) return; leaving = true; if (host.leave) host.leave();
     try { sessionStorage.setItem('oasis.returning', '1'); sessionStorage.setItem('oasis.gate', JSON.stringify({ from: here, to: id, at: Date.now() })); } catch (e) {}
     var t = tunnel(id, true); doc.body.appendChild(t); requestAnimationFrame(function () { t.classList.add('on'); });
     setTimeout(function () { location.href = (K.root || '../../') + entry(id); }, 620);
@@ -122,7 +155,7 @@
 
   /* ---------------------------------------------------------------- hooking the kit */
   var start = K.start;
-  K.start = function (o) {
+  if (!quiet) K.start = function (o) {
     here = U.canon(o.id); if (!U.WORLDS[here]) return start(o);
     var ou = o.update, or = o.ready;
     o.update = function (dt, t, c) { ou(dt, t, c); if (ctx) tick(dt); };
@@ -131,22 +164,26 @@
     c.stage.render = function (dt, now) { rend(dt, now); if (wantShot && dt > 0 && !c.paused && !(gate && gate.amount > 0.1)) { wantShot = null; snap(c.stage.renderer.domElement); } };
     c.universe = U; return c;
   };
+  /* quiet worlds: take the picture right after the game's own frame, while it is still in the canvas */
+  U.snap = function () { if (ctx && quiet) requestAnimationFrame(function () { snap(ctx.stage.renderer.domElement); }); };
+  U.join = function (c, o) { if (!quiet || ctx) return; host = o || {}; here = U.canon(K.world.id); if (U.WORLDS[here]) ready(c); };
   function ready(c) {
-    ctx = c; shotAt = 14; body(prev); var first = T.arrive(here, !!from), w = U.world(here), ev = w.event;
-    if (wantStanding) stand(); if (wantHall) buildHall();
-    if (from && from.from && U.WORLDS[from.from]) {     // the door you came through, closing behind you
+    ctx = c; shotAt = 14; if (!quiet) body(prev); var first = T.arrive(here, !!from), w = U.world(here), ev = w.event;
+    if (!quiet) { if (wantStanding) stand(); if (wantHall) buildHall(); }
+    if (!quiet && from && from.from && U.WORLDS[from.from]) {     // the door you came through, closing behind you
       ctx.camera.getWorldDirection(dir).setY(0).normalize(); var p = prev.clone().addScaledVector(dir, -3.2), g = hits(p.clone().add(new THREE.Vector3(0, 3, 0)), up.clone().negate(), 20);
       gate = OASIS.Gateway(ctx.scene, { to: from.from, radius: 1.75 }).place(p.x, g ? g.point.y : prev.y - 1.7, p.z, Math.atan2(dir.x, dir.z)).open(); gate.arrival = true; gate.life = 7;
     }
     setTimeout(function () {
-      if (ev) notice({ t: ev.title, x: ev.text, hue: U.WORLDS[here].hue, ms: 9000 });
+      if (quiet && from && U.WORLDS[from.from]) notice({ t: 'You have come from ' + U.WORLDS[from.from].name, x: 'The door closed behind you without a sound.', hue: U.WORLDS[from.from].hue, ms: 6000 });
+      if (ev) notice({ t: ev.title, x: ev.text, hue: U.WORLDS[here].hue, ms: 9000, k: host.rite ? host.rite(ev) : '', plain: 1 });
       else if (first) notice({ t: 'You are being remembered', x: 'What you do here now follows you into every other world.', k: 'Open the Atlas', ms: 8000 });
       else notice({ t: U.WORLDS[here].name + ' is ' + w.mood, x: (U.residents(here)[0] ? U.residents(here)[0].name + ' ' + U.residents(here)[0].line + '.' : ''), ms: 6000 });
       var h = T.hold(here); if (h && h.owned && h.pressed) notice({ t: h.name + ' is pressed', x: 'One good deed here will steady it.', hue: '#ff8a7a', ms: 8000 });
     }, 7000);
   }
   window.addEventListener('keydown', function (e) {
-    if (e.code !== 'KeyO' || e.altKey || e.ctrlKey || e.metaKey || e.repeat || !ctx || !OASIS.shell || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || ctx.hud.choicesOpen()) return;
+    if (e.code !== 'KeyO' || e.altKey || e.ctrlKey || e.metaKey || e.repeat || !ctx || !OASIS.shell || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || ctx.hud.choicesOpen() || (host.busy && host.busy())) return;
     e.preventDefault(); if (ctx.pause && ctx.pause.open) ctx.pause.close(); OASIS.shell.toggle('atlas');
   });
 })(window.OASIS);

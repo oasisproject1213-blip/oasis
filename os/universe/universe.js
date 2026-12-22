@@ -2,7 +2,7 @@
    THE LIVING UNIVERSE  ·  one simulation behind every OASIS world
    Time here is real time. One tick is one hour, counted from a fixed genesis, and every tick is
    seeded, so every player on every computer sees the same universe without a server. Worlds rise
-   and fall, events start, end and set off other events along the lanes between worlds, and 34
+   and fall, events start, end and set off other events along the lanes between worlds, and 36
    wayfarers live their lives travelling them. It all goes on while OASIS is closed.
 
      OASIS.universe.now()                    -> { tick, frac }
@@ -19,25 +19,25 @@
 (function (OASIS) {
   'use strict';
   var clamp = OASIS.util.clamp;
-  var SIM = 2;                                     // bump when any table or rule below changes
+  var SIM = 3;                                     // bump when any table or rule below changes
   var GENESIS = Date.UTC(2026, 11, 1), HOUR = 3600000, CHECK = 240;
 
   /* ---------------------------------------------------------------- the worlds and the lanes between them */
   var W = {
     'neon-city':         { name: 'OASIS CITY',         people: 'the Halcyon wards',     hue: '#38f2ff', hue2: '#ff3fd2', base: [66, 42, 46], pos: [-3.3, 0.5, 1.1],  lanes: ['farpoint', 'crownlands', 'pelagic-frontier', 'balemarch'] },
     'digital-wilds':     { name: 'DIGITAL WILDS',     people: 'the hunters\' camps',   hue: '#ffb070', hue2: '#7bd88f', base: [58, 48, 66], pos: [-1.5, -0.7, 2.7], lanes: ['crownlands', 'shattered-expanse'] },
-    'shattered-expanse': { name: 'SHATTERED EXPANSE', people: 'the river houses',      hue: '#f7c27a', hue2: '#e2734a', base: [44, 45, 55], pos: [1.4, -0.4, 2.8],  lanes: ['digital-wilds', 'aetherreach', 'pelagic-frontier', 'balemarch'] },
+    'shattered-expanse': { name: 'SHATTERED EXPANSE', people: 'the river houses',      hue: '#f7c27a', hue2: '#e2734a', base: [44, 45, 55], pos: [1.4, -0.4, 2.8],  lanes: ['digital-wilds', 'aetherreach', 'pelagic-frontier', 'balemarch', 'land-of-the-gods'] },
     'crownlands':        { name: 'CROWNLANDS',        people: 'the folk of Hearthmoor', hue: '#ffcf6a', hue2: '#c4303c', base: [54, 46, 44], pos: [-3.0, -0.1, -1.5], lanes: ['neon-city', 'digital-wilds', 'aetherreach', 'balemarch'] },
     'pelagic-frontier':  { name: 'PELAGIC FRONTIER',  people: 'Saltmere Haven',        hue: '#3fd0c6', hue2: '#ffc27a', base: [52, 60, 62], pos: [3.3, -0.6, 1.0],  lanes: ['neon-city', 'shattered-expanse', 'farpoint'] },
     'aetherreach':       { name: 'AETHERREACH',       people: 'the Vellani isles',     hue: '#7fc0ff', hue2: '#ffc46a', base: [56, 62, 68], pos: [0.7, 1.5, -2.5],  lanes: ['crownlands', 'shattered-expanse', 'farpoint', 'land-of-the-gods'] },
     'farpoint':          { name: 'FARPOINT',          people: 'the station crews',     hue: '#9fb4ff', hue2: '#ff5a78', base: [48, 50, 74], pos: [3.0, 1.2, -1.5],  lanes: ['neon-city', 'pelagic-frontier', 'aetherreach'] },
-    'land-of-the-gods':  { name: 'THE LAND OF THE GODS', people: 'the pilgrims of Kailasa', hue: '#f6c15e', hue2: '#e07a3c', base: [60, 66, 86], pos: [-1.2, 1.6, -2.7], lanes: ['aetherreach'], sealed: true },
+    'land-of-the-gods':  { name: 'THE LAND OF THE GODS', people: 'the pilgrims of Kailasa', hue: '#f6c15e', hue2: '#e07a3c', base: [54, 60, 70], pos: [-1.2, 1.6, -2.7], lanes: ['aetherreach', 'shattered-expanse'], gift: true },
     /* soon: news and trade already reach everyone, but there is no road there until worlds/balemarch ships: delete the flag then */
     'balemarch':         { name: 'BALEMARCH',         people: 'the Free Companies',   hue: '#ff7a2e', hue2: '#58d6c8', base: [46, 24, 52], pos: [-3.9, 1.5, -0.3], lanes: ['neon-city', 'crownlands', 'shattered-expanse'], soon: true }
   };
   var IDS = Object.keys(W);
 
-  /* what each world sends down the lanes. The Land of the Gods trades nothing. */
+  /* what each world sends down the lanes. `gift` worlds sell nothing: things are only ever brought there. */
   var GOODS = {
     chips:  { name: 'Halcyon chips',  from: 'neon-city',         base: 42, hue: '#38f2ff' },
     ghost:  { name: 'Ghost neon',     from: 'neon-city',         base: 26, hue: '#ff6ad5' },
@@ -112,12 +112,18 @@
     scrapfair:  { w: 'neon-city', k: 1, t: 'A colossus in the park', x: 'Somebody bought the head of a war machine and put it by the pond. There is a queue to sit in the eye.', h: [10, 22], e: [.8, .5, 1.0], m: { wonder: 1.3, trade: 1.2, tags: { market: 1, festival: 1 } }, d: { relic: .5 } },
     greysky:    { w: 'aetherreach', k: 1, t: 'Ash above the clouds', x: 'The sunsets have gone copper and the Kith are flying with scarves on. It is beautiful, and it is smoke.', h: [8, 16], e: [-.3, -.3, .9], m: { wonder: 1.3, danger: 1.1, weather: 'dust', tags: { ash: 1 } }, d: { silk: .3 } },
 
-    bells:      { w: 'land-of-the-gods', k: 1, t: 'Bells no one is ringing', x: 'Every temple bell, together, in time with something far away. The pilgrims have stopped to listen.', h: [10, 20], e: [.4, .8, 1.6], m: { wonder: 1.4 } },
-    pilgrimage: { w: 'land-of-the-gods', t: 'The road to Kailasa is full', x: 'Travellers from every world are walking the mountain road tonight, each with one lamp.', h: [18, 36], e: [.7, 1.4, 1.2], m: { wonder: 1.3 } }
+    pilgrimage: { w: 'land-of-the-gods', t: 'The road to Kailasa is full', x: 'Travellers from every world are walking the mountain road tonight, each with one lamp.', h: [18, 36], e: [.7, 1.4, 1.2], m: { bounty: 1.25, wonder: 1.3, tags: { pilgrims: 1 } }, d: { silk: .3 }, n: [['aetherreach', 'skylamps', .5, 4]] },
+    ghatraid:   { w: 'land-of-the-gods', t: 'Torches on the wrong side of the river', x: 'Rakshasas have been seen on the far bank for three nights. The city is awake, armed and unusually polite.', h: [10, 22], e: [-.9, -1.5, .2], m: { danger: 1.5, bounty: 1.5, tags: { raid: 1 } }, d: { steel: .4 }, n: [['land-of-the-gods', 'lampnight', .7, 3]] },
+    lampnight:  { w: 'land-of-the-gods', k: 1, t: 'A lamp for every name', x: 'When the fighting ends they float one lamp for each of the lost, ours and theirs. The river is gold as far as the bend.', h: [10, 20], e: [.8, 2.0, 1.0], m: { danger: .7, bounty: 1.2, wonder: 1.3, weather: 'clear', tags: { festival: 1, lamps: 1 } }, d: { kelp: .3 } },
+    bells:      { w: 'land-of-the-gods', k: 1, t: 'Bells no one is ringing', x: 'Every temple bell, together, in time with something far away. The pilgrims have stopped to listen.', h: [10, 20], e: [.4, .8, 1.6], m: { bounty: 1.25, wonder: 1.4, tags: { bells: 1 } } },
+    riverrise:  { w: 'land-of-the-gods', t: 'The river has climbed the steps', x: 'Snowmelt from Kailasa, very cold and very clean. The priests have moved the lamps up nine steps and are in good spirits about it.', h: [12, 26], e: [1.0, .5, .9], m: { bounty: 1.2, wonder: 1.2, tags: { river: 1 } }, n: [['shattered-expanse', 'firstrain', .4, 5]] },
+    onedream:   { w: 'land-of-the-gods', t: 'Everyone had the same dream', x: 'A hunter in the snow, looking up. Nobody in Vajrapuri has asked what it means, because each of them is sure they already know.', h: [12, 24], e: [-.1, .3, 1.9], m: { bounty: 1.25, wonder: 1.6, tags: { dream: 1 } }, d: { resin: .3 }, n: [['farpoint', 'signal', .3, 8]] },
+    whiteelephant: { w: 'land-of-the-gods', t: 'The white elephant in the market', x: 'It came down at dawn, touched one child on the head, ate a great many bananas and left by a road nobody built.', h: [10, 22], e: [1.1, 1.1, 1.3], m: { danger: .8, bounty: 1.3, wonder: 1.5, tags: { festival: 1, omen: 1 } }, d: { spice: .4 } },
+    skylamps:   { w: 'aetherreach', k: 1, t: 'Lamps above the isles', x: 'Somebody on the mountain let them go one at a time. The Kith are steering around every single one.', h: [8, 18], e: [.4, .9, 1.3], m: { danger: .8, wonder: 1.4, weather: 'clear', tags: { festival: 1, lamps: 1 } }, d: { silk: -.2 } }
   };
   var EV = Object.keys(E);
 
-  /* ---------------------------------------------------------------- the wayfarers: 34 people who actually go places
+  /* ---------------------------------------------------------------- the wayfarers: 36 people who actually go places
      [name, home, trade, temper] · temper: how often they move (1 restless .. 0 settled) */
   var P = [
     ['Ysolde Marr', 'neon-city', 'courier', .9], ['Tobin Ashlock', 'crownlands', 'farrier', .3], ['Senna Quill', 'aetherreach', 'mapmaker', .95], ['Old Corvane', 'pelagic-frontier', 'salvager', .4],
@@ -128,7 +134,8 @@
     ['Bryony Hask', 'digital-wilds', 'bonecarver', .4], ['Teodor Vane', 'aetherreach', 'duellist', .8], ['Captain Imre Sol', 'farpoint', 'hauler', .9], ['Maudlin Pike', 'crownlands', 'minstrel', .95],
     ['Zephyrine', 'aetherreach', 'windreader', .5], ['Cass Nine', 'neon-city', 'retired machine', .7], ['Orsolya Fenn', 'digital-wilds', 'beekeeper', .3], ['Quietly', 'farpoint', 'listener', .4],
     ['Ravi Anantam', 'land-of-the-gods', 'lamp-bearer', .5], ['Thessaly Drum', 'pelagic-frontier', 'shipwright', .4], ['Idris Sand', 'shattered-expanse', 'water-finder', .7], ['Halloway Finch', 'crownlands', 'poacher', .65],
-    ['Sergeant Oda Brask', 'balemarch', 'sapper', .5], ['Tamsin Reel', 'balemarch', 'stretcher-bearer', .6]
+    ['Sergeant Oda Brask', 'balemarch', 'sapper', .5], ['Tamsin Reel', 'balemarch', 'stretcher-bearer', .6],
+    ['Meenakshi Rao', 'land-of-the-gods', 'dancer', .8], ['Old Govinda', 'land-of-the-gods', 'boatman', .25]
   ];
 
   /* ---------------------------------------------------------------- deterministic random */
@@ -274,7 +281,7 @@
     },
     /* price of a good in a world, in OC: cheap where it is made, dearer down the lanes, moved by events */
     price: function (world, good) {
-      world = U.canon(world); var g = GOODS[good]; if (!g || !W[world] || W[world].sealed) return 0;
+      world = U.canon(world); var g = GOODS[good]; if (!g || !W[world] || W[world].gift) return 0;
       var t = (Date.now() - GENESIS) / HOUR, k = IDS.indexOf(world), gi = Object.keys(GOODS).indexOf(good);
       var hops = U.hops(g.from, world), f = hops === 0 ? 0.72 : 0.9 + hops * 0.17;
       f *= 0.86 + 0.28 * noise(k * 31 + gi * 7 + 5, t / 9);
@@ -299,7 +306,9 @@
     signal: ['has been listening for nine hours', 'thinks it is a name'], market: ['is haggling over something they do not need', 'bought six. Of what, they will not say'],
     bloom: ['is sitting very still, listening', 'is filling a jar with light'], ruins: ['is copying down inscriptions', 'is the first to touch that door in an age'],
     beasts: ['is following tracks the wrong way', 'has a theory about the footprints'], feud: ['is carrying messages between people who will not speak', 'is keeping out of it, loudly'],
-    race: ['has put money on the wrong horse', 'is adjusting something they were told not to touch']
+    race: ['has put money on the wrong horse', 'is adjusting something they were told not to touch'], pilgrims: ['is walking the mountain road with one lamp', 'is carrying somebody else\'s grandmother\'s bag'],
+    lamps: ['has let a lamp go and is watching it', 'is lighting other people\'s lamps from their own'], bells: ['is standing under a bell with their eyes shut', 'is counting. They have got to nine'],
+    river: ['is up to the knees in it and shouting about the cold', 'has moved their shoes up a step'], dream: ['will not say what they dreamed', 'has not been back to sleep'], omen: ['is holding a banana, just in case', 'has seen it. They keep saying so']
   };
   var IDLE = {
     courier: 'is late with a parcel that hums', farrier: 'is shoeing a horse that disagrees', mapmaker: 'is erasing a coastline', salvager: 'is arguing with a winch', 'mender of nets': 'is mending something that is not a net',
@@ -308,7 +317,8 @@
     apprentice: 'is definitely not touching the rudder', judge: 'is hearing a case about a well', xenobotanist: 'is apologising to a plant', harbourmaster: 'is ringing the second bell', detective: 'is following someone who is following them',
     bonecarver: 'is carving a bird from memory', duellist: 'is apologising in advance', hauler: 'is checking the straps again', minstrel: 'is rhyming a name that does not rhyme', windreader: 'says it will turn by evening',
     'retired machine': 'is learning to whittle', beekeeper: 'is moving slowly on purpose', listener: 'has asked everyone to hush', 'lamp-bearer': 'is trimming a wick', shipwright: 'is walking round a hull, disappointed',
-    'water-finder': 'is standing where the well should go', poacher: 'was never here', sapper: 'is digging, and will not say toward what', 'stretcher-bearer': 'is asleep sitting up'
+    'water-finder': 'is standing where the well should go', poacher: 'was never here', sapper: 'is digging, and will not say toward what', 'stretcher-bearer': 'is asleep sitting up',
+    dancer: 'is teaching a step to someone who came to argue', boatman: 'has rowed the same crossing nine thousand times and still looks up'
   };
   function doing(i, p, d, ev) {
     if (p.to) return 'is on the lane to ' + W[p.to].name;
