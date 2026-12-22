@@ -28,3 +28,6 @@ sfx/         plinkfx, 274 sounds (npm plinkfx)                                  
 city-sim/    city-builder 3141c8f, simulation only (github.com/adrianeyre/city-builder) MIT
 licenses/    notices for the methods behind os/kit/grass.js (Quick_Grass, MIT) and os/kit/waves.js (dli/waves, jbouny/fft-ocean, MIT)
 Kit modules built on them: os/kit/{motion,physics,grass,forest,waves,citylife}.js. Usage is at the top of each file.
+
+Added 2026-12-23 (loaded only when their Toolbox tool is opened, os/shell/extras.js):
+extras/      qrcode-generator 2.0.4, perfect-freehand 1.2.3, ZzFX 1.4.0                 MIT
