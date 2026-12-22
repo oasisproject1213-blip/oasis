@@ -26,7 +26,7 @@
   var p3 = new THREE.Vector3(), q3 = new THREE.Vector3(), fr = new US.Frame();
 
   /* ---------------------------------------------------------------- sound */
-  var A = K.audio, drone, wind, beat = 0, step = 0, ROOT = [55, 49, 61.7, 51.9, 46.2, 58.3, 41.2, 43.7][theme.k];
+  var A = K.audio, drone, wind, beat = 0, step = 0, ROOT = [55, 49, 61.7, 51.9, 46.2, 58.3, 41.2, 43.7, 65.4][theme.k];
   var sfx = {
     swing: function (n) { A.noise(0.16, { type: 'bandpass', freq: 900 + n * 380, slide: 2600, vol: 0.12, q: 1.2 }); },
     hit: function (big) { A.noise(0.12, { type: 'lowpass', freq: big ? 700 : 1400, vol: big ? 0.5 : 0.3 }); A.tone(big ? 74 : 128, 0.18, { type: 'sine', vol: big ? 0.4 : 0.22, slide: 40 }); A.tone(1500 + Math.random() * 500, 0.07, { type: 'triangle', vol: 0.05 }); },

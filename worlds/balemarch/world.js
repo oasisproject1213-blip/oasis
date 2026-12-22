@@ -1,6 +1,6 @@
-/* BALEMARCH · a permanent war under a broken moon. Playable: worlds/balemarch/index.html */
+/* BATTLE WORLD · a permanent war under a broken moon. Playable: worlds/balemarch/index.html */
 OASIS.registerWorld({
-  id: 'balemarch', order: 9, name: 'BALEMARCH', status: 'playable',
+  id: 'balemarch', order: 9, name: 'BATTLE WORLD', status: 'playable',
   entry: 'worlds/balemarch/index.html',
   genre: 'War · Giants · Third-person action',
   tagline: 'A valley of ash where the Kiln never stops making soldiers, and volunteers from every world push it back.',
