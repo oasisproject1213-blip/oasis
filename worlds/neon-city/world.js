@@ -1,14 +1,13 @@
-/* NEON CITY · first OASIS world. Since 2026-11-29 one card for every cyberpunk district:
-   Halcyon Ward (index.html), The Megacity (../neon-district/index.html) and Classic NEON DRIVE (play.html, untouched).
-   The district picker is districts.html. */
+/* CYBER CITY: Classic NEON DRIVE (play.html, never modified) is the city since 2026-12-22. HALCYON is retired (halcyon.html, unlinked).
+   The id stays neon-city so saves and OASIS Credits carry over. OASIS CITY 1 takes over this entry when it is better than Classic. */
 OASIS.registerWorld({
-  id: 'neon-city', order: 0, name: 'NEON CITY', status: 'playable',
-  entry: 'worlds/neon-city/districts.html',
-  districts: ['worlds/neon-city/index.html', 'worlds/neon-district/index.html'],
-  classic: 'worlds/neon-city/play.html',     // the original NEON DRIVE V26a, still playable
+  id: 'neon-city', order: 0, name: 'CYBER CITY', status: 'playable',
+  entry: 'worlds/neon-city/play.html',
+  districts: ['worlds/neon-city/play.html', 'worlds/neon-district/index.html'],
+  classic: 'worlds/neon-city/play.html',
   genre: 'Open world · Driving · Cyberpunk',
-  tagline: 'Rain, neon and a city that remembers you. Two districts: the Halcyon Ward and the endless Megacity.',
-  features: ['Two districts: the Halcyon Ward and a procedural Megacity where every seed is a new city', 'Walk or drive anywhere: seamless first-person and cockpit views', 'The VEYRA R in the Megacity: drift, nitro, hover mode and four cameras', 'Characters who remember your name, your favours and your crashes', 'Jobs, races and deliveries that pay OASIS Credits', 'Rain, wet reflections, lightning and living traffic'],
+  tagline: 'NEON DRIVE, the game that started OASIS. 353 vehicles, one city, and police who are watching.',
+  features: ['353 vehicles: cars, bikes, trucks, helicopters, planes and boats', 'Drive, walk, fly and sail around one big city', 'Police, races, shops and a car market', 'A harbour, an airfield and a metro', 'Cash you earn converts to OASIS Credits'],
   palette: ['#0a0618', '#38f2ff', '#ff3fd2'],
   art: OASIS.art.neonCity
 });

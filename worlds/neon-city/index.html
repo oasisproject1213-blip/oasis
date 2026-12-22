@@ -1,48 +1,12 @@
 <!doctype html>
-<!-- NEON CITY · HALCYON WARD (OASIS open world). No npm, no server: double-click OASIS.html and pick NEON CITY.
-     The classic NEON DRIVE V26a game is still here as play.html, untouched. -->
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<title>NEON CITY · OASIS</title>
-<link rel="icon" href="../../assets/brand/mobius-logo.webp">
-<link rel="stylesheet" href="../../os/kit/kit.css">
-<link rel="stylesheet" href="../../os/css/world-loader.css">
-<link rel="stylesheet" href="ow/neon-city.css">
-<link rel="stylesheet" href="../../os/shell/shell.css">
-</head><body>
-<div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">neon city</div><div class="bar"><i></i></div><div class="tip"></div></div>
-<canvas id="view" tabindex="0" aria-label="NEON CITY"></canvas>
-<!-- engine -->
-<script src="../../lib/three-r128/three.min.js"></script>
-<script src="../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
-<script src="../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
-<script src="../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<!-- OASIS: identity, credits, loading screen, world kit -->
-<script src="../../os/js/core.js"></script>
-<script src="../../os/js/account.js"></script>
-<script src="../../os/js/wallet.js"></script>
-<script src="../../os/js/world-loader.js"></script>
-<script src="../../os/js/mobius.js"></script>
-<script src="../../os/kit/kit.js"></script>
-<script src="../../os/kit/look.js"></script>
-<script src="../../os/kit/surface.js"></script>
-<script src="../../os/kit/fx.js"></script>
-<!-- the world -->
-<script src="ow/city.js"></script>
-<script src="ow/weather.js"></script>
-<script src="ow/vehicles.js"></script>
-<script src="ow/npc.js"></script>
-<script src="ow/missions.js"></script>
-<script src="ow/activities.js"></script>
-<script src="ow/main.js"></script>
-<!-- the OASIS tray (toolbox, calendar, personalise; O-Store jumps back home) -->
-<script src="../../os/shell/shell.js"></script>
-<script src="../../os/shell/tools.js"></script>
-<script src="../../os/shell/calendar.js"></script>
-<script src="../../os/shell/personalise.js"></script>
-<script src="../../apps/huddle/bridge.js"></script>
-</body></html>
+<!-- CYBER CITY doorway. Classic NEON DRIVE (play.html) is the city now. The opening flight and world gates arrive here and go
+     straight in; the game's own OPEN WORLD button also points here and gets the district picker. -->
+<html lang="en" style="background:#fff"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>CYBER CITY</title>
+<script>
+(function () {
+  var g = null; try { g = JSON.parse(sessionStorage.getItem('oasis.gate') || 'null'); sessionStorage.removeItem('oasis.gate'); } catch (e) {}
+  var arriving = g && g.to === 'neon-city' && Date.now() - g.at < 60000;
+  if (!arriving) document.documentElement.style.background = '#07050f';
+  location.replace(arriving ? 'play.html' : 'districts.html');
+})();
+</script></head><body></body></html>

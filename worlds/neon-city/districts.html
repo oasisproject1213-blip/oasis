@@ -1,11 +1,11 @@
 <!doctype html>
 <!-- NEON CITY · district picker. One NEON CITY card on the OASIS dock opens this page; each district is its own
      game folder, so nothing here can break them. Classic NEON DRIVE (play.html) is linked, never modified.
-     No npm, no server: works straight from a double-click. Keys: 1 2 3 or arrows + Enter, Esc = back to OASIS. -->
+     No npm, no server: works straight from a double-click. Keys: 1 2 or arrows + Enter, Esc = back to OASIS. -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>NEON CITY · choose a district</title>
+<title>CYBER CITY · choose a district</title>
 <link rel="icon" href="../../assets/brand/mobius-logo.webp">
 <style>
 @font-face { font-family: 'Pixelify Sans'; src: url('../../assets/fonts/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
@@ -23,7 +23,7 @@ h1 { margin: 0; font-family: 'Pixelify Sans', monospace; font-weight: 700; font-
 h1 small { display: block; font-size: .3em; letter-spacing: .34em; color: var(--dim); font-weight: 500; margin-bottom: 10px; }
 .back { font: 600 13px 'Space Grotesk', sans-serif; letter-spacing: .08em; color: var(--ink); text-decoration: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); transition: background .2s, border-color .2s; white-space: nowrap; }
 .back:hover, .back:focus-visible { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); outline: none; }
-main { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: clamp(16px, 3.5vh, 40px) clamp(16px, 4vw, 56px) clamp(16px, 4vh, 44px); min-height: 0; }
+main { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: clamp(16px, 3.5vh, 40px) clamp(16px, 4vw, 56px) clamp(16px, 4vh, 44px); min-height: 0; }
 .card { position: relative; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; cursor: pointer; text-align: left; color: inherit; font: inherit; padding: 0; min-height: 0;
   border: 1px solid var(--line); background: rgba(14,10,28,.72); box-shadow: 0 20px 60px rgba(0,0,0,.45);
   transform: translateY(0) scale(1); transition: transform .45s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .45s; will-change: transform; }
@@ -55,7 +55,7 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
 </head><body>
 <canvas id="bg" aria-hidden="true"></canvas><div class="veil"></div>
 <header>
-  <h1><small>OASIS · NEON CITY</small>CHOOSE A DISTRICT</h1>
+  <h1><small>OASIS · CYBER CITY</small>CHOOSE A DISTRICT</h1>
   <a class="back" href="../../OASIS.html" id="back">← Back to OASIS <span style="opacity:.5">(Esc)</span></a>
 </header>
 <main id="cards"></main>
@@ -88,18 +88,15 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
   }
 
   var D = [
-    { id: 'ward', name: 'HALCYON WARD', tag: 'Story district', accent: '#38f2ff', href: 'index.html', art: OASIS.art.neonCity,
-      line: 'Rain, neon and a city that remembers you. Walk, drive, take jobs and make friends.',
-      feats: ['Characters who remember your name and your favours', 'Jobs, races and deliveries that pay OC', 'Seamless walk and drive, rain and lightning'] },
+    { id: 'classic', name: 'CYBER CITY', tag: 'NEON DRIVE', accent: '#ffc46a', href: 'play.html', art: classicArt, classic: true,
+      line: 'NEON DRIVE, the game that started OASIS, exactly as it was.',
+      feats: ['353 vehicles, helicopters, planes and boats', 'Arcade driving, cash converts to OC'] },
     { id: 'mega', name: 'THE MEGACITY', tag: 'Open district', accent: '#ff3fd2', href: '../neon-district/index.html', art: OASIS.art.neonDistrict,
       line: 'An endless procedural megacity. Every seed is a new skyline to drift, hover and explore.',
-      feats: ['The VEYRA R: drift, nitro, hover mode, four cameras', 'Traffic, umbrella crowds, flying cars, sky rail', 'Live city controls: rain, fog, neon, day and night'] },
-    { id: 'classic', name: 'NEON DRIVE', tag: 'Classic · original', accent: '#ffc46a', href: 'play.html', art: classicArt, classic: true,
-      line: 'The original NEON DRIVE that started OASIS, exactly as it was.',
-      feats: ['The first OASIS game, kept untouched', 'Arcade driving, cash converts to OC'] }
+      feats: ['The VEYRA R: drift, nitro, hover mode, four cameras', 'Traffic, umbrella crowds, flying cars, sky rail', 'Live city controls: rain, fog, neon, day and night'] }
   ];
 
-  var last = store.get('neonCity.lastDistrict', 'ward'), sel = Math.max(0, D.findIndex(function (d) { return d.id === last; }));
+  var last = store.get('neonCity.lastDistrict', 'classic'), sel = Math.max(0, D.findIndex(function (d) { return d.id === last; }));
   var cards = document.getElementById('cards'), fade = document.getElementById('fade'), leaving = false;
 
   function paint(canvas, fn) {
