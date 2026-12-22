@@ -1028,7 +1028,7 @@
     // (round 6) big beasts: uSkinF shrinks with size (clumps stay big), so strands/locks were 6-13 cm wide on a Gorrhant
     // (wood grain, bands). uFurS raises only the strand + lock frequency (and their AA) back toward hair scale.
     '    float dw_fS = max(uFurS, 1.0), dw_sF = uSkinF*dw_fS, dw_fwS = dwFw*dw_fS;',
-    '    float dw_cl = skinN(vObjP*uSkinF*0.6 + 2.7), dw_aaS = 1.0 - smoothstep(0.02, 0.05, dw_fwS);',
+    '    float dw_cl = skinN(vObjP*uSkinF*0.6 + 2.7), dw_aaS = 1.0 - smoothstep(0.012, 0.03, dw_fwS);',
     // matted locks: overlapping shingles of hair combed tail-ward and down the flanks (down the legs), warped so no
     // two rows line up; big clumps survive at range, small locks up close. Dark under-fur shows between locks, tips bleach.
     '    float dw_lg = vLeg, dw_u = dw_lg > 0.5 ? -vObjP.y : -vObjP.z - 0.45*vObjP.y;',   // constant comb slant: no normal-dependent factor on absolute coordinates (that smears into streaks)
@@ -1046,13 +1046,15 @@
     '    dw_k = mix(vec4(0.5, 0.25, 0.5, 0.0), dw_k, dw_aaK); dw_l = mix(vec4(0.5, 0.25, 0.5, 0.0), dw_l, dw_aaL);',
     '    float dw_tipL = smoothstep(0.0, 1.0, dw_l.x*0.55 + dw_k.x*0.45), dw_root = clamp(dw_k.y*0.8 + dw_l.y*0.6, 0.0, 1.0);',
     // soft lock masses and long strands carry the read; lock outlines stay faint (no carved-wood grooves)
-    '    diffuseColor.rgb *= 1.1*mix(0.9, 1.06, dw_tipL)*(1.0 - dw_root*0.1)*(0.8 + 0.4*dw_cl)*(0.92 + 0.16*dw_k.z)*mix(1.0, 0.91 + 0.18*dw_l.z, dw_aaL)*(1.0 + (dw_sn - 0.5)*0.55*dw_aaS*(1.0 - 0.7*smoothstep(0.5, 0.85, abs(dot(dwN, dw_fl)))*(1.0 - dw_lg)));',   // strands fade where the comb runs into the surface (face, chest): no wood-grain smear
+    '    diffuseColor.rgb *= 1.1*mix(0.9, 1.06, dw_tipL)*(1.0 - dw_root*0.1)*(0.8 + 0.4*dw_cl)*(0.92 + 0.16*dw_k.z)*mix(1.0, 0.91 + 0.18*dw_l.z, dw_aaL)*(1.0 + (dw_sn - 0.5)*0.3*dw_aaS*(1.0 - 0.7*smoothstep(0.5, 0.85, abs(dot(dwN, dw_fl)))*(1.0 - dw_lg)));',   // strands fade where the comb runs into the surface (face, chest): no wood-grain smear
     '    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)))*vec3(1.1, 1.0, 0.86), smoothstep(0.62, 1.0, dw_tipL)*0.35);',
     // geometric locks (mat 5): dark matted root sunk in the coat, warm mid-shaft, sun-bleached straw-pale tip
     '    if(dwM > 4.5){ float dw_lt = smoothstep(0.0, 0.95, dwTip); diffuseColor.rgb *= mix(0.42, 1.24, dw_lt)*(0.9 + 0.2*skinN(vObjP*uSkinF*2.3));',
     '      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)))*vec3(1.16, 1.0, 0.8), smoothstep(0.55, 1.0, dw_lt)*0.4); }',
     // relief only from the smooth strand/clump noise: the lock edges are discontinuous and would bump into dotted outlines
-    '    dwH = dw_cl*0.55 + mix(0.5, dw_sn, dw_aaS)*0.45; dwRo = 0.22; dwBk = 0.3*(1.0 - 0.4*vHead); dwAA = max(dw_aaL, dw_aaK*0.7); dwBA = 1.0 - smoothstep(0.03, 0.1, dwFw);',
+    // (round 7) strand relief was what read as wood grain at 2-10 m: hair reads as colour and sheen there, not carved
+    // grooves, so the bump comes mostly from the soft clumps (muscles and ribs come through from ANAT_GLSL)
+    '    dwH = dw_cl*0.85 + mix(0.5, dw_sn, dw_aaS)*0.15; dwRo = 0.22; dwBk = 0.3*(1.0 - 0.4*vHead); dwAA = max(dw_aaL, dw_aaK*0.7); dwBA = 1.0 - smoothstep(0.03, 0.1, dwFw);',
     // strand mask + lock body for the anisotropic hair highlight (CRE_LIGHT): bright along each lock's crown, broken between strands
     '    dwFS = mix(0.5, dw_sn, dw_aaS)*0.6 + dw_tipL*0.4; dwFurK = 1.0 - dw_root*0.6;',
     // (round 5) geometric locks fray: ~4 strands across each lock (from the across-lock coordinate packed in vCrease),
