@@ -44,6 +44,19 @@ changing right now (`land.js`, `creatures.js`, `main.js`, `cine.js`, `tutorial.j
 >   runes and a thin edge line (it used to read as a blue-and-white checker strip).
 > - `dw.css`: the onboarding key hints sit in a pill at bottom 118px (they crossed the hunter's legs).
 
+> **Round 9 (2026-12-23, same cloud thread): hunter animation, real pines.**
+> - `hunter.js` `GAIT` + `gaitPose(sp, phase)`: walk / jog / sprint joint curves measured from the CC0 Mesh2Motion
+>   human clips (lib/motion via os/kit/motion.js, baked as 32-sample tables, no run-time dependency). Blended by speed
+>   (2.4 / 5.4 / 8.6 m/s) and faded in from the old idle stance; drives thighs (corrected for pelvis lean), knees,
+>   elbows, arm swing, pelvis rise / lean / roll / twist / sway. Combat, dodge, riding and gathering poses are untouched.
+>   Feet are planted by moving the pelvis so the lower sole meets the ground each frame.
+> - `land.js` pines: props flagged `ez` (steppe, Glasswood, Rimefang pines) are also grown by `OASIS.Kit.Forest`
+>   (lib/ez-tree, MIT) at the same spots and sizes (near 35 m, mid 130 m, far 1300 m x view). The cone pines draw until
+>   the forest is ready and stay as the fallback (low tier, or the kit files missing). Colliders stay DW's. ~+2 M
+>   triangles in Glasswood under SwiftShader. index.html loads lib/ez-tree/ez-tree.js and os/kit/forest.js.
+> - Camp tent: its own smooth canvas material (`tentGeoC`, `tentMat`) with rib seams; round 8 had commented out the
+>   tent pole by accident, restored.
+
 ## 1. Architecture
 
 ### 1.1 Load order (index.html)

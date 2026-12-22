@@ -299,6 +299,25 @@
   })();
   function limb(len, r0, r1, m, parent) { var g = new THREE.CylinderGeometry(r1, r0, len, 8); g.translate(0, -len / 2, 0); return mesh(g, m, 0, 0, 0, parent); }
 
+  /* ---------------------------------------------------------------- locomotion from motion capture (round 9)
+     Joint curves measured from the CC0 Mesh2Motion human clips walk, jog and sprint (lib/motion, read through
+     os/kit/motion.js and baked here so the world needs neither file at run time). 32 samples per stride; u = 0.25 is the
+     left thigh furthest forward (H.phase = PI/2, the old sine rig's convention). Channels, in order: hipL hipR (thigh
+     angle, + = forward of straight down), knL knR elL elR (flex, rad), shL shR (upper arm angle, mean removed), py (pelvis
+     rise, m), lean (spine forward of the idle stance), roll (left hip up), yaw (pelvis twist), sideX (pelvis sway, m). */
+  var GAIT = {"walk":[[-0.14,-0.06,0.07,0.23,0.41,0.57,0.71,0.8,0.83,0.81,0.73,0.63,0.51,0.51,0.52,0.51,0.47,0.4,0.31,0.21,0.12,0.05,0.02,0.01,-0.0,-0.01,-0.02,-0.05,-0.11,-0.16,-0.17,-0.17],[0.52,0.47,0.41,0.35,0.28,0.21,0.14,0.08,0.03,-0.03,-0.09,-0.15,-0.27,-0.29,-0.22,-0.14,-0.08,0.01,0.13,0.3,0.47,0.63,0.76,0.82,0.83,0.78,0.7,0.59,0.49,0.49,0.53,0.54],[0.74,0.93,1.15,1.35,1.49,1.57,1.58,1.5,1.36,1.17,0.93,0.66,0.38,0.44,0.56,0.62,0.64,0.61,0.54,0.44,0.35,0.31,0.34,0.39,0.46,0.53,0.58,0.61,0.58,0.55,0.57,0.62],[0.69,0.7,0.68,0.65,0.6,0.56,0.51,0.48,0.47,0.46,0.45,0.42,0.3,0.34,0.5,0.68,0.86,1.03,1.22,1.4,1.52,1.58,1.56,1.46,1.29,1.08,0.83,0.56,0.35,0.37,0.54,0.64],[0.28,0.22,0.15,0.08,0.02,-0.03,-0.07,-0.1,-0.12,-0.14,-0.16,-0.17,-0.18,-0.19,-0.2,-0.21,-0.2,-0.19,-0.17,-0.13,-0.09,-0.04,0.02,0.07,0.13,0.19,0.24,0.28,0.31,0.33,0.34,0.32],[-0.23,-0.22,-0.21,-0.18,-0.15,-0.11,-0.06,-0.01,0.05,0.11,0.17,0.22,0.29,0.34,0.34,0.31,0.26,0.18,0.11,0.04,-0.02,-0.06,-0.1,-0.12,-0.15,-0.16,-0.18,-0.19,-0.2,-0.21,-0.22,-0.23],[0.73,0.73,0.72,0.71,0.7,0.69,0.67,0.65,0.64,0.62,0.61,0.59,0.58,0.57,0.57,0.56,0.57,0.57,0.58,0.59,0.6,0.62,0.63,0.65,0.66,0.67,0.69,0.7,0.71,0.72,0.73,0.73],[0.57,0.57,0.58,0.58,0.59,0.6,0.61,0.63,0.64,0.65,0.67,0.68,0.7,0.72,0.73,0.73,0.73,0.73,0.72,0.71,0.69,0.68,0.66,0.64,0.62,0.61,0.6,0.58,0.58,0.57,0.57,0.57],[-0.02,-0.01,-0.01,0.0,0.01,0.02,0.02,0.03,0.02,0.01,0.01,-0.0,-0.02,-0.02,-0.03,-0.02,-0.02,-0.01,0,0.01,0.02,0.02,0.02,0.02,0.02,0.01,0.0,-0.01,-0.02,-0.02,-0.03,-0.03],[0.09,0.09,0.09,0.09,0.09,0.09,0.09,0.09,0.09,0.08,0.08,0.08,0.08,0.08,0.08,0.09,0.09,0.09,0.09,0.09,0.09,0.09,0.09,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.08,0.09],[0.04,0.03,0.03,0.02,0.01,0.01,-0.0,-0.01,-0.02,-0.03,-0.03,-0.04,-0.04,-0.04,-0.04,-0.04,-0.03,-0.02,-0.02,-0.01,0.0,0.01,0.02,0.03,0.03,0.04,0.04,0.04,0.04,0.04,0.04,0.04],[-0.03,-0.03,-0.03,-0.02,-0.01,-0.01,0,0.01,0.01,0.02,0.03,0.03,0.03,0.04,0.03,0.03,0.03,0.03,0.02,0.02,0.01,0.01,-0.0,-0.01,-0.01,-0.02,-0.02,-0.03,-0.03,-0.03,-0.03,-0.03],[0,-0.01,-0.01,-0.02,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.03,-0.02,-0.02,-0.01,-0.01,0.0,0.01,0.01,0.02,0.03,0.03,0.03,0.03,0.03,0.03,0.03,0.03,0.02,0.02,0.01,0.01]],"jog":[[-0.67,-0.63,-0.38,0.08,0.6,0.99,1.22,1.32,1.33,1.3,1.27,1.24,1.21,1.13,1.01,0.86,0.73,0.7,0.9,0.94,0.83,0.58,0.22,-0.12,-0.31,-0.45,-0.56,-0.62,-0.63,-0.62,-0.63,-0.65],[0.79,0.77,0.88,0.95,0.84,0.57,0.22,-0.14,-0.32,-0.45,-0.56,-0.62,-0.63,-0.62,-0.63,-0.65,-0.67,-0.69,-0.57,-0.32,0.06,0.55,1.04,1.29,1.35,1.32,1.27,1.24,1.21,1.14,1.04,0.91],[0.84,0.98,1.33,1.81,2.16,2.26,2.19,2.01,1.79,1.57,1.37,1.22,1.09,0.94,0.73,0.48,0.26,0.21,0.91,1.37,1.59,1.6,1.33,1.0,0.89,0.75,0.59,0.51,0.54,0.61,0.69,0.76],[0.36,0.39,0.88,1.38,1.61,1.58,1.31,0.97,0.92,0.75,0.6,0.52,0.53,0.61,0.69,0.77,0.84,0.92,1.15,1.48,1.84,2.12,2.18,1.99,1.73,1.49,1.3,1.2,1.11,0.98,0.8,0.58],[0.83,0.86,0.83,0.71,0.45,0.13,-0.14,-0.33,-0.44,-0.51,-0.56,-0.59,-0.62,-0.63,-0.65,-0.65,-0.65,-0.65,-0.61,-0.51,-0.38,-0.23,-0.08,0.05,0.16,0.26,0.37,0.48,0.59,0.67,0.74,0.79],[-0.61,-0.57,-0.51,-0.42,-0.29,-0.15,0.01,0.15,0.28,0.39,0.48,0.56,0.63,0.68,0.73,0.76,0.78,0.79,0.75,0.67,0.5,0.23,-0.08,-0.33,-0.5,-0.61,-0.67,-0.69,-0.69,-0.68,-0.66,-0.64],[1.64,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.63,1.61,1.57,1.53,1.49,1.45,1.42,1.39,1.39,1.4,1.4,1.42,1.43,1.45,1.48,1.5,1.52,1.54,1.56,1.58,1.6,1.62,1.63],[1.4,1.39,1.39,1.4,1.41,1.43,1.45,1.47,1.49,1.52,1.54,1.56,1.58,1.6,1.62,1.63,1.64,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.64,1.61,1.58,1.54,1.5,1.46,1.42],[0.03,-0.01,-0.06,-0.11,-0.13,-0.13,-0.1,-0.05,0.0,0.05,0.08,0.1,0.1,0.09,0.08,0.06,0.03,-0.01,-0.06,-0.1,-0.13,-0.13,-0.1,-0.05,0.0,0.05,0.08,0.1,0.1,0.09,0.08,0.06],[0.25,0.25,0.24,0.23,0.23,0.23,0.23,0.24,0.24,0.25,0.25,0.25,0.26,0.26,0.26,0.26,0.26,0.26,0.26,0.24,0.24,0.23,0.24,0.25,0.26,0.27,0.28,0.28,0.28,0.27,0.27,0.26],[-0.09,-0.09,-0.08,-0.06,-0.05,-0.03,-0.01,0.01,0.02,0.04,0.05,0.06,0.07,0.08,0.09,0.09,0.1,0.1,0.09,0.08,0.06,0.04,0.02,-0.0,-0.02,-0.04,-0.05,-0.06,-0.07,-0.08,-0.08,-0.09],[0.01,0.01,0.01,0.01,0.01,0.0,0.0,0,-0.0,-0.0,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.0,-0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01],[-0.02,-0.02,-0.02,-0.01,-0.01,-0.01,-0.0,0,0.0,0.01,0.01,0.01,0.01,0.01,0.02,0.02,0.02,0.02,0.02,0.01,0.01,0.01,0.0,-0.0,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.02,-0.02]],"sprint":[[-0.14,-0.02,0.12,0.3,0.54,0.81,1.02,1.18,1.25,1.23,1.17,1.08,0.97,0.84,0.72,0.6,0.49,0.7,0.78,0.75,0.58,0.29,-0.14,-0.48,-0.55,-0.56,-0.55,-0.51,-0.45,-0.39,-0.32,-0.23],[0.67,0.68,0.76,0.88,0.97,0.93,0.76,0.48,0.11,-0.39,-0.57,-0.59,-0.57,-0.54,-0.5,-0.43,-0.16,-0.03,0.12,0.28,0.46,0.64,0.83,0.99,1.09,1.14,1.16,1.15,1.09,0.99,0.87,0.76],[1.59,1.77,1.96,2.13,2.25,2.27,2.19,2.03,1.81,1.52,1.23,0.95,0.7,0.49,0.32,0.22,0.18,0.57,0.93,1.21,1.31,1.19,0.75,0.34,0.29,0.43,0.61,0.8,0.96,1.11,1.26,1.42],[0.34,0.43,0.62,0.84,1.03,1.25,1.33,1.25,0.97,0.38,0.2,0.29,0.49,0.65,0.76,0.86,1.31,1.51,1.68,1.83,1.94,2.01,2.01,1.96,1.82,1.63,1.42,1.2,0.96,0.71,0.52,0.4],[0.7,0.69,0.64,0.56,0.43,0.3,0.17,0.06,-0.04,-0.14,-0.23,-0.32,-0.41,-0.48,-0.55,-0.61,-0.69,-0.64,-0.57,-0.48,-0.37,-0.25,-0.12,-0.0,0.11,0.22,0.32,0.42,0.5,0.57,0.63,0.67],[-0.61,-0.58,-0.54,-0.47,-0.36,-0.24,-0.11,0.01,0.13,0.23,0.33,0.41,0.48,0.53,0.58,0.61,0.63,0.6,0.53,0.44,0.32,0.17,0.01,-0.15,-0.28,-0.39,-0.47,-0.53,-0.57,-0.6,-0.61,-0.62],[1.64,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.64,1.63,1.6,1.57,1.54,1.5,1.46,1.43,1.39,1.4,1.41,1.42,1.43,1.45,1.47,1.49,1.51,1.53,1.56,1.57,1.59,1.61,1.62,1.64],[1.39,1.39,1.39,1.4,1.41,1.43,1.45,1.47,1.49,1.51,1.54,1.56,1.58,1.6,1.61,1.63,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.65,1.63,1.61,1.58,1.55,1.51,1.47,1.44,1.41],[0.01,-0.01,-0.04,-0.06,-0.07,-0.07,-0.06,-0.04,-0.01,0.02,0.04,0.06,0.06,0.06,0.05,0.04,-0.0,-0.03,-0.05,-0.07,-0.07,-0.06,-0.04,-0.02,0.01,0.04,0.05,0.06,0.06,0.05,0.04,0.03],[0.52,0.51,0.51,0.51,0.5,0.5,0.51,0.51,0.51,0.51,0.52,0.52,0.52,0.52,0.53,0.53,0.53,0.52,0.52,0.51,0.51,0.51,0.52,0.52,0.53,0.54,0.54,0.54,0.54,0.54,0.53,0.52],[-0.08,-0.07,-0.06,-0.05,-0.03,-0.02,-0.01,-0.0,0.01,0.02,0.03,0.04,0.05,0.06,0.07,0.08,0.09,0.08,0.07,0.05,0.04,0.03,0.01,-0.01,-0.03,-0.05,-0.06,-0.07,-0.07,-0.08,-0.08,-0.08],[0.03,0.03,0.03,0.02,0.01,0.01,0.0,-0.0,-0.01,-0.01,-0.01,-0.02,-0.02,-0.03,-0.03,-0.04,-0.04,-0.04,-0.03,-0.02,-0.02,-0.01,-0.01,0.0,0.01,0.02,0.02,0.03,0.03,0.03,0.03,0.03],[-0.01,-0.01,-0.01,-0.01,-0.01,-0.0,-0.0,0,0.0,0.0,0.01,0.01,0.01,0.01,0.01,0.01,0.02,0.01,0.01,0.01,0.01,0.01,0.0,0,-0.0,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01,-0.01]]};
+  var GCH = ['hipL', 'hipR', 'knL', 'knR', 'shL', 'shR', 'elL', 'elR', 'py', 'lean', 'roll', 'yaw', 'sideX'], GOUT = {};
+  var FT = new V3();
+  function G_(g, k) { return g ? g[k] : 0; }
+  function gaitPose(sp, phase) {   // blend walk (2.4 m/s) -> jog (5.4) -> sprint (8.6) at stride position phase/2PI
+    var a = 'walk', b = 'jog', k = (sp - 2.4) / 3.0;
+    if (sp > 5.4) { a = 'jog'; b = 'sprint'; k = (sp - 5.4) / 3.2; }
+    k = Math.max(0, Math.min(1, k)); k = k * k * (3 - 2 * k);
+    var x = (phase / (2 * PI)) % 1; if (x < 0) x += 1; x *= 32; var i = Math.floor(x), f = x - i, j = (i + 1) % 32; i %= 32;
+    for (var c = 0; c < GCH.length; c++) { var A = GAIT[a][c], B = GAIT[b][c], va = A[i] + (A[j] - A[i]) * f, vb = B[i] + (B[j] - B[i]) * f; GOUT[GCH[c]] = va + (vb - va) * k; }
+    return GOUT;
+  }
+
   /* ---------------------------------------------------------------- moves (weapon pivot keyframes)
      keys: [t, rx, ry, roll] in the pivot's YXZ frame. rx: 0 = blade up, PI/2 = forward, PI = down.
      active: hit window. lunge: [t0, t1, speed]. next: when the next combo input is accepted. */
@@ -825,6 +844,9 @@
       H.phase += dt * (sp > 0.2 ? 2.4 + sp * 1.05 : 0);
       var amp = Math.min(1, sp / 5) * (H.sprinting ? 1.25 : 0.85), s = Math.sin(H.phase), c = Math.cos(H.phase);
       var ride = H.riding, st = H.state;
+      // motion-captured stride while moving on foot; wM fades it in from the old idle stance (round 9)
+      var G = st === 'move' && !ride ? gaitPose(sp, H.phase) : null, wM = G ? Math.max(0, Math.min(1, (sp - 0.25) / 1.3)) : 0; if (G) wM = wM * wM * (3 - 2 * wM);
+      function mixG(v, g) { return wM > 0 ? v + (g - v) * wM : v; }
       // body
       var bodyY = 0.95 + Math.abs(c) * 0.05 * amp - (st === 'charge' ? 0.08 : 0), bodyRx = (H.sprinting ? 0.26 : 0.13 * amp), bodyRz = 0;
       if (st === 'dodge') { var k = Math.min(1, H.st0 / 0.5); bodyRx = ease(k) * PI * 2; bodyY = 0.95 - Math.sin(k * PI) * 0.45; }
@@ -834,6 +856,7 @@
       if (st === 'gather' || st === 'carve') { bodyRx = 0.7 * Math.sin(Math.min(1, H.st0 / 0.7) * PI); bodyY = 0.95 - 0.3 * Math.sin(Math.min(1, H.st0 / 0.7) * PI); }
       if (st === 'attack' && H.move && H.weapon === 'cleaver') { var hk = H.move.t - H.move.mv.swing; if (hk > -0.12 && hk < 0.3) { var hs = Math.sin(Math.min(1, (hk + 0.12) / 0.42) * PI); bodyY -= 0.06 * hs; bodyRx += 0.12 * hs; } }
       if (ride) { bodyY = 0.95; bodyRx = 0.12; }
+      if (G) { bodyY = mixG(bodyY, 0.95 + G.py * 0.85 - (H.drawn && H.weapon === 'cleaver' ? 0.02 : 0)); bodyRx = mixG(bodyRx, G.lean * 0.8); }
       R2.body.position.y = K.damp(R2.body.position.y, bodyY, st === 'dodge' ? 40 : 14, dt);
       R2.body.rotation.x = st === 'dodge' ? bodyRx : K.damp(R2.body.rotation.x, bodyRx, 12, dt);
       R2.body.rotation.z = bodyRz;
@@ -845,8 +868,11 @@
       if (st === 'dodge') { lL = lR = -1.4; kL = kR = 2.0; }
       if (st === 'down' || st === 'dead') { lL = -0.3; lR = 0.1; kL = 0.5; kR = 0.2; }
       if (ride) { lL = lR = -1.25; kL = kR = 1.55; }
-      R2.legL.hp.rotation.x = K.damp(R2.legL.hp.rotation.x, lL, 20, dt); R2.legR.hp.rotation.x = K.damp(R2.legR.hp.rotation.x, lR, 20, dt);
-      R2.legL.kn.rotation.x = K.damp(R2.legL.kn.rotation.x, kL, 20, dt); R2.legR.kn.rotation.x = K.damp(R2.legR.kn.rotation.x, kR, 20, dt);
+      if (G) { lL = mixG(lL, -G.hipL - bodyRx); lR = mixG(lR, -G.hipR - bodyRx);   // capture angles are against the vertical; the thighs hang from the leaning pelvis
+        kL = mixG(kL, G.knL * 0.95); kR = mixG(kR, G.knR * 0.95); }
+      var lgD = G ? 45 : 20;
+      R2.legL.hp.rotation.x = K.damp(R2.legL.hp.rotation.x, lL, lgD, dt); R2.legR.hp.rotation.x = K.damp(R2.legR.hp.rotation.x, lR, lgD, dt);
+      R2.legL.kn.rotation.x = K.damp(R2.legL.kn.rotation.x, kL, lgD, dt); R2.legR.kn.rotation.x = K.damp(R2.legR.kn.rotation.x, kR, lgD, dt);
       R2.legL.hp.rotation.z = ride ? 0.55 : 0; R2.legR.hp.rotation.z = ride ? -0.55 : 0;
       // weapon pivot pose
       var inHands = H.weapon === 'caster' ? true : H.drawn;
@@ -878,22 +904,29 @@
         if (ride) { aR = [-0.9, 0, -0.15]; aL = [-0.9, 0, 0.15]; }
         if (st === 'potion') { aR = [-2.3, 0.3, 0]; }
         if (st === 'down' || st === 'dead') { aR = [-2.6, 0, -0.5]; aL = [-2.6, 0, 0.5]; }
-        R2.armR.el.rotation.x = K.damp(R2.armR.el.rotation.x, ride ? -0.8 : st === 'potion' ? -1.8 : -0.32 - 0.85 * amp + Math.max(0, s) * 0.3 * amp, 12, dt); R2.armL.el.rotation.x = K.damp(R2.armL.el.rotation.x, ride ? -0.8 : -0.28 - 0.85 * amp + Math.max(0, -s) * 0.3 * amp, 12, dt);
+        if (G) { aR[0] = mixG(aR[0], -G.shR * 0.85 + 0.06); aL[0] = mixG(aL[0], -G.shL * 0.85 + 0.03); }
+        R2.armR.el.rotation.x = K.damp(R2.armR.el.rotation.x, ride ? -0.8 : st === 'potion' ? -1.8 : mixG(-0.32 - 0.85 * amp + Math.max(0, s) * 0.3 * amp, -G_(G, 'elR') * 0.9), G ? 30 : 12, dt); R2.armL.el.rotation.x = K.damp(R2.armL.el.rotation.x, ride ? -0.8 : mixG(-0.28 - 0.85 * amp + Math.max(0, -s) * 0.3 * amp, -G_(G, 'elL') * 0.9), G ? 30 : 12, dt);
       }
       var la = inHands ? 40 : 12;
       R2.armR.sh.rotation.set(K.damp(R2.armR.sh.rotation.x, aR[0], la, dt), K.damp(R2.armR.sh.rotation.y, aR[1], la, dt), K.damp(R2.armR.sh.rotation.z, aR[2], la, dt));
       R2.armL.sh.rotation.set(K.damp(R2.armL.sh.rotation.x, aL[0], la, dt), K.damp(R2.armL.sh.rotation.y, aL[1], la, dt), K.damp(R2.armL.sh.rotation.z, aL[2], la, dt));
       // chest twist + head look
       var twist = inHands && H.weapon === 'cleaver' ? -cur.wry * 0.35 : -s * 0.08 * amp;
+      if (G && !(inHands && H.weapon === 'cleaver')) twist = mixG(twist, -G.yaw * 1.5);   // shoulders counter the pelvis
       R2.chest.rotation.y = K.damp(R2.chest.rotation.y, twist, 20, dt);
       R2.chest.rotation.x = K.damp(R2.chest.rotation.x, st === 'attack' && H.move ? Math.max(-0.1, Math.min(0.3, (cur.wrx - 1) * 0.12)) : 0, 14, dt);
       R2.cape.rotation.x = K.damp(R2.cape.rotation.x, 0.12 + Math.min(0.9, sp * 0.085) + Math.sin(H.t * 3) * 0.03, 6, dt);
       // weight: idle breathing, hips counter-rotate the shoulders, a dip on heavy swings, head steadies against the bob
       var idle = sp < 0.3 && st === 'move' && !ride ? 1 : 0, br = Math.sin(H.t * 1.7);
-      R2.body.rotation.y = K.damp(R2.body.rotation.y, ride ? 0 : -twist * 0.6 + (st === 'attack' && H.move ? -cur.wry * 0.18 : 0), 10, dt);
+      R2.body.rotation.y = K.damp(R2.body.rotation.y, ride ? 0 : (G ? G.yaw * wM + (inHands && H.weapon === 'cleaver' ? -twist * 0.6 : 0) : -twist * 0.6 + (st === 'attack' && H.move ? -cur.wry * 0.18 : 0)), G ? 25 : 10, dt);
       // contrapposto at rest (weight on the left leg, hip dropped), pelvis roll + lateral sway over the planted foot when moving
-      R2.body.rotation.z = K.damp(R2.body.rotation.z, ride || st === 'dodge' ? 0 : -c * 0.06 * amp + idle * 0.035, 10, dt);
-      R2.body.position.x = K.damp(R2.body.position.x, ride || st === 'dodge' ? 0 : s * 0.025 * amp + idle * 0.025, 10, dt);
+      R2.body.rotation.z = K.damp(R2.body.rotation.z, ride || st === 'dodge' ? 0 : mixG(-c * 0.06 * amp + idle * 0.035, G_(G, 'roll')), G ? 25 : 10, dt);
+      R2.body.position.x = K.damp(R2.body.position.x, ride || st === 'dodge' ? 0 : mixG(s * 0.025 * amp + idle * 0.025, G_(G, 'sideX')), G ? 25 : 10, dt);
+      // plant the feet: drop (or lift) the pelvis so the lower sole touches the ground while running (round 9)
+      if (G && H.grounded && wM > 0) {
+        R2.root.updateMatrixWorld(true); FT.set(0, -0.496, 0.03); var fyL = R2.legL.kn.localToWorld(FT).y; FT.set(0, -0.496, 0.03); var fyR = R2.legR.kn.localToWorld(FT).y;
+        var off = Math.max(-0.15, Math.min(0.3, Math.min(fyL, fyR) - R2.root.position.y - 0.01)); R2.body.position.y -= off * wM;
+      }
       R2.chest.rotation.z = K.damp(R2.chest.rotation.z, ride ? 0 : -R2.body.rotation.z * 0.8, 10, dt);
       R2.chest.position.y = 0.08 + idle * br * 0.004; R2.chest.scale.set(1 + idle * br * 0.008, 1, 1 + idle * br * 0.012);
       R2.head.rotation.x = K.damp(R2.head.rotation.x, -R2.body.rotation.x * 0.45 - R2.chest.rotation.x * 0.5 + idle * Math.sin(H.t * 0.6) * 0.05, 8, dt);

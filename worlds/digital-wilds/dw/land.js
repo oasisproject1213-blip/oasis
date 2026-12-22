@@ -761,7 +761,7 @@
       g.computeVertexNormals(); return g;
     }
     var campGeo = MG([
-      { geo: X(tentGeo(), -6, 2.1, -3), color: 0xb8996c },   // round 8: a twelve-panel canvas tent sagging between six ribs (was a 4-sided pyramid) { geo: X(new Cy(0.08, 0.08, 5, 4), -6, 2.5, -3), color: 0x4a3226 },
+      { geo: X(new Cy(0.08, 0.08, 5, 4), -6, 2.5, -3), color: 0x4a3226 },   // tent pole (the tent itself is its own canvas mesh, see tentGeoC)
       { geo: X(new Bx(3, 1, 1.4), 5, 0.5, -2), color: 0x4a3a30 }, { geo: X(new Bx(1.2, 0.7, 0.9), 5.6, 1.35, -2), color: 0x2a2a2e }, { geo: X(new Bx(0.6, 0.25, 0.5), 4.3, 1.1, -1.9), color: 0xff7a30, emissive: 1 },
       { geo: X(new Cy(1.1, 1.3, 0.25, 10), 0, 0.12, 2), color: 0x555055 }, { geo: X(new Cy(0.1, 0.1, 1.8, 5), 0.3, 0.3, 2, 0, 0, 1.4), color: 0x4a3226 }, { geo: X(new Cy(0.1, 0.1, 1.8, 5), -0.2, 0.3, 2.2, 0.6, 0, 1.4), color: 0x4a3226 },
       { geo: X(new Bx(0.3, 6, 0.3), 8, 3, 5), color: 0x4a3226 }, { geo: X(new Bx(0.05, 1.7, 0.95), 8, 4.95, 5.62), color: 0x2fb7c8, emissive: 0.35 }, { geo: X(new Bx(0.08, 0.08, 1.05), 8, 5.84, 5.6), color: 0x4a3226 },   // pennant on the pole (round 8: was a glowing square floating beside it)
@@ -770,6 +770,10 @@
       { geo: X(new Bx(0.7, 0.5, 0.02), -8.0, 2.1, 8.07), color: 0xeae0c8 }, { geo: X(new Bx(0.6, 0.6, 0.02), -7.0, 1.8, 8.07), color: 0xeae0c8 }, { geo: X(new Bx(0.5, 0.45, 0.02), -6.2, 2.2, 8.07), color: 0xffd0a0, emissive: 0.3 }
     ]);
     var campMat = DW.mat({ roughness: 0.8, side: THREE.DoubleSide, glow: 2.4 });
+    // canvas tent (round 8/9): a twelve-panel cone sagging between six ribs, on its own smooth material (the camp's
+    // stone-grain detail made it read as a rock cone), darker seams down the ribs, sun-bleached top, dusty hem
+    var tentGeoC = MG([{ geo: X(tentGeo(), -6, 2.1, -3), color: 0xc2a476 }]), tentMat = DW.mat({ roughness: 0.92, side: THREE.DoubleSide, detail: 0, glow: 0 });
+    (function () { var tp = tentGeoC.attributes.position, tc = tentGeoC.attributes.color; for (var q = 0; q < tp.count; q++) { var x = tp.getX(q) + 6, y = tp.getY(q), z = tp.getZ(q) + 3, a = Math.atan2(z, x), h = y / 4.2, seam = Math.pow(Math.abs(Math.cos(a * 3)), 40), k = (0.86 + 0.18 * h) * (1 - 0.28 * seam) * (h < 0.12 ? 0.72 + h * 2.3 : 1) * (0.96 + 0.08 * Math.sin(a * 37 + y * 3)); tc.setXYZ(q, tc.getX(q) * k, tc.getY(q) * k, tc.getZ(q) * k * (h < 0.12 ? 0.92 : 1)); } tc.needsUpdate = true; })();
     function campSpot(cx, cz) {
       for (var r2 = 0; r2 < 420; r2 += 12) for (var a2 = 0; a2 < 16; a2++) {
         var x = cx + Math.cos(a2 / 16 * 6.283 + r2) * r2, z = cz + Math.sin(a2 / 16 * 6.283 + r2) * r2, ok = true;
@@ -784,7 +788,7 @@
     DW.BIOMES.forEach(function (bm, bi) {
       var p = bi === 0 ? [DW.CAMP.x, DW.CAMP.z] : campSpot(bm.c[0] * 0.82, bm.c[1] * 0.82);
       var cy = DW.height(p[0], p[1]), g = new THREE.Group(); g.position.set(p[0], cy, p[1]); scene.add(g);
-      var mm = new THREE.Mesh(campGeo, campMat); mm.castShadow = true; mm.receiveShadow = true; g.add(mm);
+      var mm = new THREE.Mesh(campGeo, campMat); mm.castShadow = true; mm.receiveShadow = true; g.add(mm); var tm = new THREE.Mesh(tentGeoC, tentMat); tm.castShadow = true; tm.receiveShadow = true; g.add(tm);
       var fire = new THREE.PointLight(0xff8a40, 3, 18, 2); fire.position.set(0, 1.2, 2); g.add(fire);
       var camp = { id: bm.id, name: bm.name.split(' ')[0] + ' Camp', biome: bi, x: p[0], z: p[1], y: cy, fireLight: fire,
         fire: new V3(p[0], cy + 0.5, p[1] + 2), bench: new V3(p[0] + 5, cy, p[1] - 2), board: new V3(p[0] - 7.2, cy, p[1] + 9) };
@@ -804,15 +808,15 @@
     var PROPS = [
       // biome, geometry, material, count, place(x,z)->scale, collider radius, view distance, casts shadow
       { b: 0, geo: GEO.acacia, cards: 'acacia', mat: MAT_ROUGH, n: 900, col: 0.45, view: 1400, shadow: true, place: function (x, z) { if (!okSpot(x, z, 0.25)) return 0; var near = Math.abs(z - DW.riverZ(x)) < 70 ? 1 : 0.35; if (rnd() > near * (0.4 + K.fbm2(x * 0.01, z * 0.01, 2))) return 0; return 0.8 + rnd() * 0.6; } },
-      { b: 0, geo: function () { return GEO.pine(0x2c5a3c, 0x2a4e36); }, mat: MAT_ROUGH, n: 90, col: 0.35, view: 1400, shadow: true, place: function (x, z) { if (!okSpot(x, z, 0.1)) return 0; if (K.fbm2(x * 0.008 + 50, z * 0.008, 3) < 0.5) return 0; return 0.8 + rnd() * 0.7; } },
+      { b: 0, geo: function () { return GEO.pine(0x2c5a3c, 0x2a4e36); }, ez: 0, mat: MAT_ROUGH, n: 90, col: 0.35, view: 1400, shadow: true, place: function (x, z) { if (!okSpot(x, z, 0.1)) return 0; if (K.fbm2(x * 0.008 + 50, z * 0.008, 3) < 0.5) return 0; return 0.8 + rnd() * 0.7; } },
       { b: -1, geo: function () { return GEO.rock(0x8a6a58); }, mat: MAT_ROCK, n: 1400, col: 0.85, view: 900, shadow: true, place: function (x, z) { var bi = DW.biomeAt(x, z); if (bi === 2 || bi === 5 || bi === 4) return 0; if (!DW.inBounds(x, z) || DW.nearCamp(x, z, 20) || Math.hypot(x - DW.NEST.x, z - DW.NEST.z) < 26) return 0; var m = DW.mesa(x, z), s2 = DW.slope(x, z); if (rnd() > 0.2 + m * 0.6 + s2 * 0.4) return 0; return 0.5 + Math.pow(rnd(), 2.5) * 4.5; } },
       { b: 0, geo: GEO.pylon, mat: DW.mat({ roughness: 0.4, metalness: 0.3, glow: 2.6 }), n: 22, col: 2.2, view: 2400, shadow: true, place: function (x, z) { return DW.mesa(x, z) > 0.9 && DW.slope(x, z) < 0.4 && DW.height(x, z) > 20 ? 1 : 0; } },
       { b: 1, geo: GEO.giantTree, mat: MAT_GLASS, n: 520, col: 1.9, view: 1800, shadow: true, place: function (x, z) { if (!okSpot(x, z)) return 0; return 0.75 + rnd() * 0.55; } },
-      { b: 1, geo: function () { return GEO.pine(0x1e4430, 0x24503a); }, mat: MAT_ROUGH, n: 700, col: 0.4, view: 1100, shadow: true, place: function (x, z) { return okSpot(x, z) ? 1.2 + rnd() * 0.8 : 0; } },
+      { b: 1, geo: function () { return GEO.pine(0x1e4430, 0x24503a); }, ez: 1, mat: MAT_ROUGH, n: 700, col: 0.4, view: 1100, shadow: true, place: function (x, z) { return okSpot(x, z) ? 1.2 + rnd() * 0.8 : 0; } },
       { b: 1, geo: GEO.fern, mat: MAT_ROUGH, n: 2600, col: 0, view: 200, place: function (x, z) { return okSpot(x, z) ? 0.8 + rnd() * 0.9 : 0; } },
       { b: 1, geo: function () { return GEO.glowshroom(0x4af0e0); }, mat: MAT_GLOW, n: 700, col: 0, view: 320, place: function (x, z) { return okSpot(x, z) ? 0.7 + rnd() * 1.6 : 0; } },
       { b: 1, geo: GEO.log, mat: MAT_ROUGH, n: 160, col: 0, view: 500, shadow: true, place: function (x, z) { return okSpot(x, z) ? 0.8 + rnd() * 0.5 : 0; } },
-      { b: 2, geo: function () { return GEO.pine(0x1e3a32, 0x22423a, 0xe6eef6); }, mat: MAT_ROUGH, n: 900, col: 0.35, view: 1400, shadow: true, place: function (x, z) { if (!okSpot(x, z)) return 0; if (DW.height(x, z) > 70) return 0; return 0.9 + rnd() * 0.8; } },
+      { b: 2, geo: function () { return GEO.pine(0x1e3a32, 0x22423a, 0xe6eef6); }, ez: 2, mat: MAT_ROUGH, n: 900, col: 0.35, view: 1400, shadow: true, place: function (x, z) { if (!okSpot(x, z)) return 0; if (DW.height(x, z) > 70) return 0; return 0.9 + rnd() * 0.8; } },
       { b: 2, geo: GEO.iceSpire, mat: MAT_GLASS, n: 320, col: 1.6, view: 1800, shadow: true, place: function (x, z) { if (!DW.inBounds(x, z) || DW.nearCamp(x, z, 30) || DW.slope(x, z) > 0.8) return 0; return 0.6 + rnd() * 1.3; } },
       { b: 2, geo: function () { return GEO.rock(0x6a6f7a, true); }, mat: MAT_ROCK, n: 500, col: 0.85, view: 900, shadow: true, place: function (x, z) { if (!DW.inBounds(x, z) || DW.nearCamp(x, z, 20)) return 0; return 0.6 + Math.pow(rnd(), 2) * 4; } },
       { b: 3, geo: GEO.bloomTree, mat: MAT_ROUGH, n: 650, col: 0.5, view: 1400, shadow: true, place: function (x, z) { return okSpot(x, z) ? 0.8 + rnd() * 0.6 : 0; } },
@@ -865,6 +869,11 @@
       if (I.length < 12) return src;
       out.setIndex(I); return out;
     }
+    /* real conifers (round 9): where the shared forest kit and its tree generator are loaded (not on low tier), the
+       pine props are grown as ez-tree pines (full trees near, lighter copies further, eight-sided pictures far) at the
+       same spots and sizes. DW's own cone pines draw until the forest is ready and stay as the fallback; colliders are
+       DW's either way. Kinds: 0 steppe, 1 Glasswood, 2 Rimefang (frosted needles). */
+    var ezSpots = [], ezOn = tier !== 'low' && !!(window.EZTREE && K.Forest);
     PROPS.forEach(function (pt) {
       var geo = pt.geo(), gr = geo.boundingSphere.radius, geoL = lodGeo(geo, 7), want = Math.round(pt.n * Q.props * (pt.big ? 1 : 1)), got = 0, tries = 0;
       var cells = {}, B = pt.b >= 0 ? DW.BIOMES[pt.b] : null;
@@ -882,6 +891,7 @@
         var ck = Math.floor((x + HALF) / PCELL) + ',' + Math.floor((z + HALF) / PCELL);
         (cells[ck] = cells[ck] || []).push(M4.clone());
         if (pt.col) addCol(x, z, pt.col * sc, 'prop');
+        if (ezOn && pt.ez != null) ezSpots.push({ x: x, z: z, kind: pt.ez, scale: sc * (0.9 + rnd() * 0.25) });
         if (pt.vent) DW.vents.push(new V3(x, y + 2.9 * sc, z));
         got++;
       }
@@ -896,15 +906,26 @@
         im.castShadow = !!pt.shadow; im.receiveShadow = true; im.matrixAutoUpdate = false; scene.add(im);
         var imC = null; if (pt.cards && CARD_GEO[pt.cards] && MAT_LEAF) { var gC = new THREE.BufferGeometry(), cg = CARD_GEO[pt.cards]; Object.keys(cg.attributes).forEach(function (an) { gC.setAttribute(an, cg.attributes[an]); }); gC.setIndex(cg.index); gC.boundingSphere = bs;
           imC = new THREE.InstancedMesh(gC, MAT_LEAF, list.length); list.forEach(function (m, i) { imC.setMatrixAt(i, m); }); imC.castShadow = false; imC.receiveShadow = true; imC.matrixAutoUpdate = false; imC.visible = false; scene.add(imC); }
-        propCells.push({ mesh: im, cards: imC, x: cx, z: cz, view: pt.view * Q.view, g: g, gL: gL, shadow: !!pt.shadow, big: !!pt.big });
+        propCells.push({ mesh: im, cards: imC, x: cx, z: cz, view: pt.view * Q.view, g: g, gL: gL, shadow: !!pt.shadow, big: !!pt.big, ez: pt.ez != null });
       });
     });
+    if (ezOn && ezSpots.length) {
+      try {
+        K.Forest(scene, stage.renderer, {
+          kinds: [{ preset: 'Pine Medium', tall: 10, leaves: 0x3c6a3e }, { preset: 'Pine Large', tall: 12, leaves: 0x2e5a3c }, { preset: 'Pine Medium', tall: 10, leaves: 0x9aaeb0 }],
+          spots: ezSpots, height: function (x, z) { return DW.height(x, z) - 0.1; }, near: 35, mid: 130, far: 1300 * Q.view, seed: 7
+        }).then(function (f) {
+          land.forest = f; propCells.forEach(function (c) { if (c.ez) { c.hidden = true; c.mesh.visible = false; } });
+        }).catch(function (e) { console.warn('DW forest: keeping the cone pines', e); });
+      } catch (e) { console.warn('DW forest: keeping the cone pines', e); }
+    }
     /* near cells: full mesh + shadows; far cells: the clustered LOD mesh, no shadow (they're outside the shadow box anyway) */
     function updateProps(p) {
       var lodD = Q.propLod * PF.lod, vm = PF.view;
       // leaf-card crowns: near trees only (round 5: 240 m -> 180, 130 on weak GPUs / governor level 6+)
       var weakL = !!(DW.PERFCTL && DW.PERFCTL.level >= 6), LEAF_D = weakL ? 70 : 180;   // cells hold ~150 acacias each: every visible cell draws all of them (c3: +110k tris on steppe)
       propCells.forEach(function (c) {
+        if (c.hidden) return;   // replaced by the forest kit's trees
         var d = Math.max(0, Math.hypot(c.x - p.x, c.z - p.z) - PCELL * 0.71), far = d > lodD;
         c.mesh.visible = d < c.view * vm;
         if (c.cards) { c.cards.visible = leafOn && !leafOff && d < LEAF_D * vm * Q.view; c.cards.receiveShadow = !weakL; }
@@ -1276,6 +1297,7 @@
       // streaming
       chunkT -= dt; if (chunkT <= 0) { chunkT = 0.2; updateChunks(camera.position, 2); }
       propT -= dt; if (propT <= 0) { propT = 0.35; updateProps(camera.position); }
+      if (land.forest) land.forest.update(dt, camera);
       // storms: what falls out of the sky depends on the biome you're in
       var wd = grassU.uWindDir.value, inten = cur.dust, n0 = (land.tier === 'low' ? 0.45 : 1) * dt * 10;
       var nDust = inten * (stormW.dust + stormW.glare * 0.6) * 70 * n0;
