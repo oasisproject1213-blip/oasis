@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- THE OPENING: a small room, every world, and the square in OASIS CITY where everybody lands. Runs once, and from the Atlas. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<title>OASIS</title><link rel="icon" href="../../assets/brand/mobius-logo.webp">
+<link rel="stylesheet" href="../css/world-loader.css"><link rel="stylesheet" href="opening.css"></head><body>
+<canvas id="view" aria-label="The opening of OASIS: a flight through every world"></canvas>
+<div class="op-bars" aria-hidden="true"><i></i><i></i></div>
+<div class="op-line" aria-live="polite"></div>
+<div class="op-place"><b></b><span></span></div>
+<div class="op-title"><img src="../../assets/brand/mobius-logo.webp" alt=""><b>oasis</b></div>
+<div class="op-go"></div><button class="op-skip" type="button">Skip</button>
+<div class="op-fade"></div>
+<script>
+/* if anything stops the opening from starting (no 3D graphics, a missing file), go home instead of showing black */
+window.addEventListener('error', function () { if (window.OPENING && OPENING.g && OPENING.g.t > 0) return; try { localStorage.setItem('oasis.opening.seen', '1'); sessionStorage.setItem('oasis.returning', '1'); } catch (e) {} location.replace('../../OASIS.html'); });
+</script>
+<script src="../../lib/three-r128/three.min.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/FXAAShader.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../js/core.js"></script><script src="../js/account.js"></script><script src="../js/wallet.js"></script><script src="../js/mobius.js"></script>
+<script src="../kit/kit.js"></script>
+<script src="../universe/universe.js"></script>
+<script src="../underside/strip.js"></script><script src="../underside/figures.js"></script>
+<script src="places.js"></script><script src="flight.js"></script>
+</body></html>

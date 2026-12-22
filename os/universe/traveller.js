@@ -72,11 +72,11 @@
   }
 
   /* ---------------------------------------------------------------- attunement and boons */
-  var FULL = { 'neon-city': 34, 'digital-wilds': 80, 'shattered-expanse': 42, 'crownlands': 24, 'pelagic-frontier': 52, 'aetherreach': 60, 'farpoint': 36, 'land-of-the-gods': 44 };
+  var FULL = { 'neon-city': 34, 'digital-wilds': 80, 'shattered-expanse': 42, 'crownlands': 24, 'pelagic-frontier': 52, 'aetherreach': 60, 'farpoint': 36, 'land-of-the-gods': 44, 'balemarch': 30 };
   var RANKS = [[0, 'Unknown'], [0.02, 'Newcomer'], [0.15, 'Familiar face'], [0.35, 'Trusted'], [0.6, 'One of us'], [0.85, 'Legend']];
   var BOON = {   // which world teaches what
-    might:   { t: 'Might',   x: 'hit harder',                  from: { 'crownlands': 1, 'digital-wilds': 0.6 } },
-    guard:   { t: 'Guard',   x: 'shrug off more',              from: { 'shattered-expanse': 1, 'land-of-the-gods': 0.6 } },
+    might:   { t: 'Might',   x: 'hit harder',                  from: { 'crownlands': 1, 'digital-wilds': 0.6, 'balemarch': 0.8 } },
+    guard:   { t: 'Guard',   x: 'shrug off more',              from: { 'shattered-expanse': 1, 'land-of-the-gods': 0.6, 'balemarch': 0.6 } },
     haste:   { t: 'Haste',   x: 'move and fly faster',         from: { 'aetherreach': 1, 'neon-city': 0.6 } },
     breath:  { t: 'Breath',  x: 'last longer, dive deeper',    from: { 'pelagic-frontier': 1, 'aetherreach': 0.4 } },
     fortune: { t: 'Fortune', x: 'find and earn more',          from: { 'neon-city': 1, 'shattered-expanse': 0.5 } },
@@ -104,14 +104,15 @@
     'pelagic-frontier':  { t: 'The Undertow',    p: 'undertow',   x: 'Open a depth in the air that pulls everything toward it.', y: 'Your footprints are wet. Nobody can explain it.', m: { breath: 0.08, haste: -0.02 } },
     'aetherreach':       { t: 'The Windwritten', p: 'wind',       x: 'Leap as if the ground had let go, and come down like weather.', y: 'You have not cast a full-weight shadow in years.', m: { haste: 0.07, might: -0.02 } },
     'farpoint':          { t: 'The Stillness',   p: 'still',      x: 'Everything slows but you.', y: 'You hear clocks. All of them.', m: { insight: 0.08, fortune: -0.02 } },
-    'land-of-the-gods':  { t: 'The Lampbearer',  p: 'lamp',       x: 'Lift a light that mends you and unmakes the dark.', y: 'You cannot walk past anyone in need. It makes you late.', m: { guard: 0.04, insight: 0.04, fortune: -0.02 } }
+    'land-of-the-gods':  { t: 'The Lampbearer',  p: 'lamp',       x: 'Lift a light that mends you and unmakes the dark.', y: 'You cannot walk past anyone in need. It makes you late.', m: { guard: 0.04, insight: 0.04, fortune: -0.02 } },
+    'balemarch':         { t: 'The Vanguard',    p: 'barrage',    x: 'Point, and somewhere far behind you the guns answer.', y: 'You wake at four, every morning, and listen for it.', m: { might: 0.05, guard: 0.03, insight: -0.02 } }
   };
 
   /* ---------------------------------------------------------------- keepsakes: bound to you, felt everywhere */
   var KIND = [['blade', 'might'], ['mantle', 'guard'], ['boots', 'haste'], ['vial', 'breath'], ['coin', 'fortune'], ['lens', 'insight'], ['bell', 'might']];
   var FROM = {
     'neon-city': ['Halcyon', 'Rain-lit', 'Last-train'], 'digital-wilds': ['Stormhide', 'Glasswood', 'Long-track'], 'shattered-expanse': ['Sunken', 'Duneborn', 'Nine-well'], 'crownlands': ['Hearthmoor', 'Oathworn', 'Winter-forged'],
-    'pelagic-frontier': ['Drowned', 'Trench-sung', 'Saltmere'], 'aetherreach': ['Kith-wound', 'Skyfallen', 'Thornrest'], 'farpoint': ['Quiet', 'Scatter-burnt', 'Lantern'], 'land-of-the-gods': ['Lamplit', 'Pilgrim\'s', 'Thunder-touched']
+    'pelagic-frontier': ['Drowned', 'Trench-sung', 'Saltmere'], 'aetherreach': ['Kith-wound', 'Skyfallen', 'Thornrest'], 'farpoint': ['Quiet', 'Scatter-burnt', 'Lantern'], 'land-of-the-gods': ['Lamplit', 'Pilgrim\'s', 'Thunder-touched'], 'balemarch': ['Kiln-scarred', 'Company', 'Last-trench']
   };
   var GRADE = [['plain', '#c9ced8'], ['fine', '#7dd8a8'], ['rare', '#6fb6ff'], ['storied', '#c79bff'], ['singular', '#ffce6b']];
   function worn() { return T.worn.map(function (id) { return T.keep.find(function (k) { return k.id === id; }); }).filter(Boolean); }
@@ -128,7 +129,8 @@
   var HOLDS = {
     'neon-city': ['The Dry Rooftop', 'Forty floors up, one of the few places in the city the rain has never found.'], 'digital-wilds': ['Lowfire Camp', 'A ring of stones at the edge of the steppe. The herds have learned to go round it.'],
     'shattered-expanse': ['The Ninth Well', 'Eight are dry. People will sit in your shade and call you by your first name.'], 'crownlands': ['Candlewick Keep', 'Three towers, one roof between them, and a view of everyone who might be coming.'],
-    'pelagic-frontier': ['Lantern Rock', 'A light, a jetty and a kettle. Boats steer by all three.'], 'aetherreach': ['The Tethered Garden', 'A small isle on a long rope. It would like to leave. It hasn\'t yet.'], 'farpoint': ['Berth Eleven', 'A room with one round window. The view changes every ninety minutes.']
+    'pelagic-frontier': ['Lantern Rock', 'A light, a jetty and a kettle. Boats steer by all three.'], 'aetherreach': ['The Tethered Garden', 'A small isle on a long rope. It would like to leave. It hasn\'t yet.'], 'farpoint': ['Berth Eleven', 'A room with one round window. The view changes every ninety minutes.'],
+    'balemarch': ['The Quiet Dugout', 'Four bunks, a stove and a door that shuts. Nobody has ever been hit in it. Nobody says so out loud.']
   };
   function holdCost(id) { return 300 + Object.keys(T.holds).length * 250; }
   function hold(id) {
@@ -207,9 +209,9 @@
   var OPEN = ['Friend,', 'You don\'t know me.', 'Quickly, before the lane closes:', 'I was told you go places.', 'No hurry. Well, some hurry.'];
   var KNOWN = ['You again. Good.', 'I still tell people about last time.', 'Who else would I write to?', 'I saved you the easy one. It isn\'t easy.'];
   function makeLetter(day, slot) {
-    var U1 = U.IDS.filter(function (i) { return !W[i].sealed; }), s = day * 10 + slot;
+    var U1 = U.IDS.filter(function (i) { return !W[i].sealed && !W[i].soon; }), s = day * 10 + slot;
     var who = U.hash(s, 11, 1) % U.PEOPLE.length, p = U.PEOPLE[who], kind = ['deeds', 'carry', 'event'][U.hash(s, 12, 1) % 3], L = { id: s, who: who, day: day, st: 'new' };
-    var live = U.events().filter(function (e) { return !W[e.world].sealed && e.left > 8; });
+    var live = U.events().filter(function (e) { return !W[e.world].sealed && !W[e.world].soon && e.left > 8; });
     if (kind === 'event' && !live.length) kind = 'deeds';
     if (kind === 'event') {
       var e = live[U.hash(s, 13, 1) % live.length]; L.k = 'visit'; L.w = e.world; L.pay = 25;

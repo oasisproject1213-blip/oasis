@@ -21,7 +21,7 @@
     'float h3(vec3 p){ p = fract(p*.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }',
     'float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }',
     'float f3(vec3 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n3(p); p=p*2.03+vec3(3.1,1.7,5.3); a*=.5; } return s; }'].join('\n');
-  // one shader, eight worlds. K picks the surface at compile time, so each globe only pays for its own look.
+  // one shader, nine worlds. K picks the surface at compile time, so each globe only pays for its own look.
   var PF = [N3,
     'uniform float uT, uStorm, uPick; uniform vec3 uA, uB, uSun; varying vec3 vN; varying vec3 vO; varying vec3 vE;',
     'float hgt(vec3 p){',
@@ -32,6 +32,7 @@
     '#elif K==4', ' return f3(p*2.6+4.0);',
     '#elif K==5', ' return f3(p*vec3(2.2,3.4,2.2)+vec3(uT*.02,0.,0.));',
     '#elif K==6', ' float b = f3(vec3(p.x*1.2,p.y*6.0,p.z*1.2)+f3(p*3.0+uT*.01)*.7); return b;',
+    '#elif K==8', ' return f3(p*2.4+7.0)*.8 + pow(1.0-abs(n3(p*3.0+2.0)-.5)*2.0,4.0)*.25;',
     '#else', ' return f3(p*2.1)*.7 + smoothstep(.1,.95,p.y)*.45;', '#endif', '}',
     'void main(){ vec3 p = normalize(vO), n = normalize(vN), e = normalize(vE); float h = hgt(p); vec2 q = vec2(.012,0.);',
     ' vec3 gr = vec3(hgt(p+q.xyy)-h, hgt(p+q.yxy)-h, hgt(p+q.yyx)-h)/.012; vec3 col = vec3(0.), em = vec3(0.); float gloss = 0., bump = .16;',
@@ -50,6 +51,8 @@
     ' float cl = smoothstep(.36,.62,h); col = mix(vec3(.16,.36,.72), vec3(.96,.95,.98), cl); float is = smoothstep(.72,.75,n3(p*6.5+2.0)); col = mix(col, mix(vec3(.20,.36,.12), vec3(.42,.33,.26), n3(p*30.0)), is); em = vec3(.4,.8,1.)*is*pow(n3(p*40.0),6.0)*2.0; bump=.2;',
     '#elif K==6',
     ' col = mix(vec3(.10,.09,.24), vec3(.55,.50,.78), h); col = mix(col, vec3(.95,.62,.60), smoothstep(.58,.78,h)); col = mix(col, vec3(.93,.90,.98), smoothstep(.10,.0,length((p-normalize(vec3(.6,-.25,.7)))*vec3(1.,1.8,1.)))*.8); bump=.03;',
+    '#elif K==8',  // a burnt country: ash, black ridges, rivers of fire and one white-hot wound
+    ' col = mix(vec3(.20,.16,.13), vec3(.40,.32,.24), n3(p*9.0)); col = mix(col, vec3(.05,.045,.05), smoothstep(.48,.66,h)); float ri = smoothstep(.045,.0,abs(n3(p*2.6+f3(p*4.0)*.5+3.0)-.5))*(1.0-smoothstep(.5,.62,h)); float kn = exp(-pow(length(p-normalize(vec3(.35,.30,.88)))*6.5,2.0)); em = vec3(3.2,.75,.10)*ri*(.6+.5*n3(p*30.0+uT*.3)) + vec3(3.4,1.5,.5)*kn*(.8+.2*sin(uT*2.0)); em += vec3(1.,.7,.4)*step(.985,h3(floor(p*30.0)+floor(uT*3.0+h3(floor(p*30.0))*9.)))*1.5; col *= 1.0-.8*max(ri,kn);',
     '#else',
     ' col = mix(vec3(.16,.28,.12), vec3(.52,.38,.18), smoothstep(.35,.6,h)); col = mix(col, vec3(.06,.25,.34), 1.0-smoothstep(.30,.32,h)); col = mix(col, vec3(1.0,.95,.88), smoothstep(.62,.80,h)); gloss = 1.0-smoothstep(.30,.32,h); em = vec3(1.,.62,.18)*step(.955,h3(floor(p*46.0)))*(1.0-smoothstep(.6,.7,h))*1.4;',
     '#endif',
@@ -76,7 +79,7 @@
       fragmentShader: 'uniform float uT,uW; varying vec3 vN; varying vec3 vE; varying vec2 vU; vec3 sp(float x){ return .5+.5*cos(6.28318*(x+vec3(0.,.33,.67))); } void main(){ float f = pow(1.-abs(dot(normalize(vN),normalize(vE))),1.6); float ed = smoothstep(.06,.0,min(vU.y,1.-vU.y)); float run = pow(.5+.5*sin(vU.x*25.13-uT*.5),12.)*.5; vec3 c = mix(vec3(.62,.70,.86), sp(vU.x+f*.6+uT*.01), .22+.4*uW); gl_FragColor = vec4(c, .03 + f*.17 + ed*(.22+run) ); }' }));
     band.rotation.x = 0.1; group.add(band);
     var cur = [], objs = {}, picks = [];
-    var geo = new THREE.SphereGeometry(1, 96, 64), SZ = { 'neon-city': .52, 'digital-wilds': .5, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5 };
+    var geo = new THREE.SphereGeometry(1, 96, 64), SZ = { 'neon-city': .52, 'digital-wilds': .5, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5, 'balemarch': .44 };
     IDS.forEach(function (id, k) {
       var w = W[id], A = new THREE.Color(w.hue), B = new THREE.Color(w.hue2), g = new THREE.Group(), u = { uT: un.uT, uStorm: { value: 0 }, uPick: { value: 0 }, uA: { value: A }, uB: { value: B }, uSun: { value: sun } };
       g.position.set(w.pos[0], w.pos[1] * 0.62, w.pos[2]).multiplyScalar(1.12);
@@ -154,12 +157,12 @@
 
   /* ================================================================ panels */
   function panelWorld(id) {
-    var s = U.world(id), w = W[id], ev = s.event, who = U.residents(id), a = T.attune(id), h = T.hold(id), m = OASIS.worlds && OASIS.worlds.get(id), playable = !m || m.status === 'playable', isHere = inWorld && T.here() === id;
-    return '<button class="a-back" data-a="all">All worlds</button><h2 style="--c:' + w.hue + '">' + esc(s.name) + '</h2><p class="a-lead">' + esc(w.people.charAt(0).toUpperCase() + w.people.slice(1)) + ' ' + (/s$|folk/.test(w.people.split(' ').slice(-1)[0]) || /folk|crews|houses|camps|wards|isles|pilgrims/.test(w.people) ? 'are ' : 'is ') + s.mood + '.</p>' +
+    var s = U.world(id), w = W[id], ev = s.event, who = U.residents(id), a = T.attune(id), h = T.hold(id), m = OASIS.worlds && OASIS.worlds.get(id), playable = U.open(id) && (!m || m.status === 'playable'), isHere = inWorld && T.here() === id;
+    return '<button class="a-back" data-a="all">All worlds</button><h2 style="--c:' + w.hue + '">' + esc(s.name) + '</h2><p class="a-lead">' + esc(w.people.charAt(0).toUpperCase() + w.people.slice(1)) + ' ' + (/s$|folk/.test(w.people.split(' ').slice(-1)[0]) || /folk|crews|Companies|houses|camps|wards|isles|pilgrims/.test(w.people) ? 'are ' : 'is ') + s.mood + '.</p>' +
       (ev ? '<div class="a-ev ' + (ev.good ? 'good' : 'bad') + '"><b>' + esc(ev.title) + '</b><p>' + esc(ev.text) + '</p>' + (ev.cause ? '<small>Set off by "' + esc(ev.cause.title) + '" in ' + esc(W[ev.cause.world].name) + '</small>' : '') + '<i><u style="width:' + pct(ev.progress) + '"></u></i><small>Ends in ' + hrs(ev.left) + (ev.mods.bounty > 1 && !w.sealed ? '. Deeds here pay ' + Math.round((ev.mods.bounty - 1) * 100) + '% more' : '') + '</small></div>' : '') +
       '<div class="a-meters">' + meter('Vigor', s.vigor, 'Trade, food, work') + meter('Peace', s.peace, 'How safe people feel') + meter('Wonder', s.wonder, 'How strange things are getting') + '</div>' +
       '<div class="a-att"><span>' + esc(T.rank(id)) + '</span><i><u style="width:' + pct(a) + ';background:' + w.hue + '"></u></i><b>' + pct(a) + '</b></div>' +
-      '<div class="a-acts">' + (playable && !isHere ? '<button class="a-btn hi" data-go="' + id + '">' + (inWorld && id !== 'land-of-the-gods' ? 'Open a gateway here' : 'Travel there') + '</button>' : isHere ? '<span class="a-here">You are here</span>' : '') + '<button class="a-btn" data-under="' + id + '">Descend to its Underside</button></div>' +
+      '<div class="a-acts">' + (playable && !isHere ? '<button class="a-btn hi" data-go="' + id + '">' + (inWorld && id !== 'land-of-the-gods' ? 'Open a gateway here' : 'Travel there') + '</button>' : isHere ? '<span class="a-here">You are here</span>' : !U.open(id) ? '<span class="a-here">No road there yet. The news still gets out</span>' : '') + '<button class="a-btn" data-under="' + id + '">Descend to its Underside</button></div>' +
       (h ? '<div class="a-hold"><b>' + esc(h.name) + '</b><p>' + esc(h.text) + '</p>' + (h.owned ? (h.pressed ? '<small class="warn">Pressed by "' + esc(h.pressed.title) + '". One deed in this world will steady it.</small>' : '<small>Yours. It pays a little every day.</small>') + '<button class="a-btn s" data-collect="' + id + '"' + (h.tribute < 1 ? ' disabled' : '') + '>Collect ' + h.tribute + ' OC</button>' : '<button class="a-btn s" data-claim="' + id + '"' + (h.can ? '' : ' disabled') + '>Claim for ' + h.cost + ' OC</button>' + (h.can ? '' : '<small>Needs the rung Kindled, and to be a familiar face here</small>')) + '</div>' : '') +
       (who.length ? '<h3>Wayfarers here</h3><ul class="a-who">' + who.map(function (p) { return '<li style="--c:' + p.hue + '"><b>' + esc(p.name) + '</b><span>' + esc(p.line) + '</span></li>'; }).join('') + '</ul>' : '');
   }

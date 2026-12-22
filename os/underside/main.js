@@ -26,7 +26,7 @@
   var p3 = new THREE.Vector3(), q3 = new THREE.Vector3(), fr = new US.Frame();
 
   /* ---------------------------------------------------------------- sound */
-  var A = K.audio, drone, wind, beat = 0, step = 0, ROOT = [55, 49, 61.7, 51.9, 46.2, 58.3, 41.2][theme.k];
+  var A = K.audio, drone, wind, beat = 0, step = 0, ROOT = [55, 49, 61.7, 51.9, 46.2, 58.3, 41.2, 43.7][theme.k];
   var sfx = {
     swing: function (n) { A.noise(0.16, { type: 'bandpass', freq: 900 + n * 380, slide: 2600, vol: 0.12, q: 1.2 }); },
     hit: function (big) { A.noise(0.12, { type: 'lowpass', freq: big ? 700 : 1400, vol: big ? 0.5 : 0.3 }); A.tone(big ? 74 : 128, 0.18, { type: 'sine', vol: big ? 0.4 : 0.22, slide: 40 }); A.tone(1500 + Math.random() * 500, 0.07, { type: 'triangle', vol: 0.05 }); },
@@ -98,7 +98,7 @@
     if (act) { f.cd -= dt; ({ husk: husk, hound: hound, skein: skein, warden: boss })[f.kind](f, dt, prey, d, a, busy); }
     // nobody stands inside anybody, or outside the arena
     foes.forEach(function (o) { if (o === f || o.dead || f.kind === 'warden') return; var x = f.s - o.s, y = f.v - o.v, l = Math.hypot(x, y), m = f.r + o.r + 0.25; if (l < m && l > 0.001) { f.s += x / l * (m - l) * 0.5; f.v += y / l * (m - l) * 0.5; } });
-    if (f.kind !== 'skein') stones.forEach(function (o) { if (Math.abs(o.s - f.s) > 3) return; var x = f.s - o.s, y = f.v - o.v, l = Math.hypot(x, y), m = f.r * 0.7 + o.r; if (l < m && l > 0.001) { var w = (x * dv - y * ds > 0 ? 1 : -1) * dt * 2.6; f.s += x / l * (m - l) + y / l * w; f.v += y / l * (m - l) - x / l * w; } });
+    if (f.kind !== 'skein') stones.forEach(function (o) { if (Math.abs(o.s - f.s) > 3) return; var x = f.s - o.s, y = f.v - o.v, l = Math.hypot(x, y), m = f.r * 0.7 + o.r; if (l < m && l > 0.001) { var w = (x * dv - y * ds > 0 ? -1 : 1) * dt * 2.6; f.s += x / l * (m - l) + y / l * w; f.v += y / l * (m - l) - x / l * w; } });
     f.s = clamp(f.s, g.lo + 0.6, g.hi - 0.6); f.v = clamp(f.v, -US.EDGE, US.EDGE); US.stand(M, f.s, f.v, f.h, f.yaw);
     if (f.kind === 'husk') f.fig.pose(f.st === 'down' ? P.hurt() : f.st === 'die' ? P.kneel() : f.st === 'claw' ? P.claw(f.t / f.dur) : f.go ? P.lurch(f.ph) : P.idle(g.t + f.ph), f.st === 'claw' ? 22 : 11, dt);
     if (f.kind === 'skein') f.fig.spin(g.t + f.ph, f.st === 'charge' ? f.t / 1.15 : 0);
@@ -156,6 +156,7 @@
       case 'glass': you.glass = 8; break;
       case 'oath': area(s, v, 7.5, 62 * D, { big: true, push: 9, poise: 1.6 }); ring(s, v, 8, 0.7, 1); sfx.slam(); shake(0.5); break;
       case 'undertow': g.well = { s: s + c * 6, v: clamp(v + n * 6, -5, 5), t: 3.4, tick: 0 }; break;
+      case 'barrage': g.guns = []; for (var q = 0; q < 6; q++) g.guns.push({ s: s + c * (4 + q * 1.9) - n * (q % 2 ? 1.4 : -1.4), v: clamp(v + n * (4 + q * 1.9) + c * (q % 2 ? 1.4 : -1.4), -7, 7), t: 0.55 + q * 0.17 }); g.guns.forEach(function (x) { ring(x.s, x.v, 2.6, x.t, 1); }); break;
       case 'wind': you.vh = 11.5; you.vs += c * 7; you.vv += n * 7; you.weather = true; you.st = 'free'; you.inv = 0.8; break;
       case 'still': g.still = 5.5; break;
       case 'lamp': you.hp = Math.min(you.max, you.hp + you.max * 0.35); area(s, v, 8.5, 44 * D, { big: true, push: 6 }); ring(s, v, 9, 0.9, 1); sparks(s, v, 1.6, 60, 7, 0xfff0c8, 0.2, 1.1); break;
@@ -196,7 +197,7 @@
     }
     if (you.glass > 0) { you.gt = (you.gt || 0) - dt; for (var q = 0; q < 2; q++) { var ga = g.t * 3.4 + q * PI; US.point(you.s + Math.cos(ga) * 2.6, you.v + Math.sin(ga) * 2.6, 1 + Math.sin(g.t * 5 + q) * 0.6, p3); fx.spawn(p3.x, p3.y, p3.z, 0, 0, 0, C1, 0.5, 0.28, 0, 0); } if (you.gt <= 0) { you.gt = 0.45; area(you.s, you.v, 3.1, 9, { push: 3, power: false }); } }
     alive().forEach(function (f) { if (f.kind === 'skein' || st === 'dash' || f.st === 'rise') return; var x = you.s - f.s, y = you.v - f.v, l = Math.hypot(x, y), m = f.r + 0.35; if (l < m && l > 0.001 && you.h < f.mid * 1.6) { you.s += x / l * (m - l); you.v += y / l * (m - l); } });
-    stones.forEach(function (o) { if (Math.abs(o.s - you.s) > 3 || you.h > 2) return; var x = you.s - o.s, y = you.v - o.v, l = Math.hypot(x, y), m = 0.35 + o.r; if (l < m && l > 0.001) { var w = (x * Math.sin(you.md) - y * Math.cos(you.md) > 0 ? 1 : -1) * dt * you.sp * 0.4; you.s += x / l * (m - l) + y / l * w; you.v += y / l * (m - l) - x / l * w; } });
+    stones.forEach(function (o) { if (Math.abs(o.s - you.s) > 3 || you.h > 2) return; var x = you.s - o.s, y = you.v - o.v, l = Math.hypot(x, y), m = 0.35 + o.r; if (l < m && l > 0.001) { var w = (x * Math.sin(you.md) - y * Math.cos(you.md) > 0 ? -1 : 1) * dt * you.sp * 0.4; you.s += x / l * (m - l) + y / l * w; you.v += y / l * (m - l) - x / l * w; } });
     you.s = clamp(you.s, g.lo + 0.5, g.hi - 0.5); you.v = clamp(you.v, -US.EDGE, US.EDGE); US.stand(fig.root, you.s, you.v, you.h, you.yaw); slash.position.copy(fig.root.position); slash.quaternion.copy(fig.root.quaternion);
     var fu = fig.mat.uniforms; fu.uHit.value = you.hit * 0.5; fu.uSway.value = damp(fu.uSway.value, st === 'dash' ? 1.2 : clamp(you.sp / 6.5, 0, 1) * 0.75, 8, dt); fu.uEmK.value = 2.4 + you.power * 1.6 + (you.edge > 0 ? 3 : 0); if (st === 'dead') fu.uDis.value = Math.min(1.2, you.t * 0.45);
   }
@@ -211,6 +212,7 @@
       if (tf && !go && a.cd <= 0) { a.cd = q[4]; a.sw = 0.8; a.hitd = false; } if (a.sw > 0) { a.sw -= dt; if (!a.hitd && a.sw < 0.42) { a.hitd = true; if (tf && d < q[3] + tf.r + 1) hurtFoe(tf, q[2], { s: a.s, v: a.v, power: false, big: a === ally }); } }
       a.s = clamp(a.s, g.lo + 0.5, g.hi - 0.5); US.stand(fg.root, a.s, a.v, 0, a.yaw); if (a === pack) fg.gait(a.ph || 0, go ? 1 : 0.1, a.sw > 0.4 ? 1 : 0); else { fg.pose(a.sw > 0 ? P.swing(1 - a.sw / 0.8, 1) : go ? P.run(a.ph, 0.7) : P.idle(g.t), 14, dt); var du = fg.mat.uniforms.uDis; du.value = Math.max(0, du.value - dt); a.hit = Math.max(0, (a.hit || 0) - dt * 6); fg.mat.uniforms.uHit.value = a.hit * 0.5; }
     });
+    if (g.guns) g.guns = g.guns.filter(function (x) { x.t -= dt; if (x.t < 0.3) for (var j = 0; j < 3; j++) { US.point(x.s, x.v, x.t * 60 + j * 0.8, p3); fx.spawn(p3.x, p3.y, p3.z, 0, 0, 0, C2, 0.3, 0.35, 0, 0); } if (x.t > 0) return true; area(x.s, x.v, 3.4, 26 * (1 + boon.insight), { big: true, push: 7, poise: 0.7 }); sparks(x.s, x.v, 0.3, 46, 10, C2, 0.24, 0.8); sfx.slam(); shake(0.4); return false; });
     if (g.well) { var w = g.well; w.t -= dt; w.tick -= dt; alive().forEach(function (f) { if (f.kind === 'warden') return; var x = w.s - f.s, y = w.v - f.v, l = Math.hypot(x, y); if (l < 13 && l > 0.5) { f.s += x / l * 7 * dt; f.v += y / l * 7 * dt; } }); if (w.tick <= 0) { w.tick = 0.4; area(w.s, w.v, 3.2, 12 * (1 + boon.insight), { push: 0, power: false }); }
       for (var i = 0; i < 4; i++) { var a = Math.random() * TAU, r = 2 + Math.random() * 3; US.point(w.s + Math.cos(a) * r, w.v + Math.sin(a) * r, 0.4 + Math.random() * 2.4, p3); US.dirToWorld(w.s, -Math.cos(a) * r * 1.8 - Math.sin(a) * 3, -Math.sin(a) * r * 1.8 + Math.cos(a) * 3, 0, q3); fx.spawn(p3.x, p3.y, p3.z, q3.x, q3.y, q3.z, C1, 0.55, 0.2, 0, 0); } if (w.t <= 0) { g.well = null; ring(w.s, w.v, 5, 0.5, 1); } }
   }

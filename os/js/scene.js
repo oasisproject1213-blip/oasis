@@ -17,107 +17,67 @@
 
 
   /* ---------------------------------------------------------------- THE LIVING SKY (mode 5)
-     Follows the real clock (India Standard Time by default): sunrise 06:00, noon high sun, sunset 18:00,
-     then a majestic night: milky way, twinkling stars, a cratered moon with its silver path on the sea,
-     the odd shooting star. Golden hour paints the clouds orange and pink.
+     Follows the real clock (India Standard Time by default): sunrise 06:00, noon high sun, sunset 18:00, then night.
+     A real view ray per pixel: lit clouds with depth, a sea that reflects the sky above it, the milky way, a cratered
+     moon with its path on the water. It also follows the universe: uLife = (cloud cover, aurora, storm, spare).
      uSun = (elevation -1..1, progress 0..1 east->west), uMoon the same for the moon, uFlags = clouds, stars, shooting, islands */
   var SKY_FN = [
-    'uniform vec2 uSun; uniform vec2 uMoon; uniform vec4 uFlags;',
+    'uniform vec2 uSun; uniform vec2 uMoon; uniform vec4 uFlags; uniform vec4 uLife;',
+    'float n31(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); vec2 o=vec2(37.,17.)*i.z; return mix(noise(i.xy+f.xy+o), noise(i.xy+f.xy+o+vec2(37.,17.)), f.z); }',
+    'float f31(vec3 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*n31(p); p=p*2.07+vec3(3.1,1.3,2.7); a*=.5; } return s; }',
+    'vec3 gSD, gMD, gSC; float gDay, gGold, gNight, gMoon;',
+    'const float HZ=.34;',
+    'vec3 skyDir(vec2 s, float asp){ return normalize(vec3((s.x-.5)*asp*1.25, (s.y-HZ)*1.12, 1.)); }',
+    // the air itself, with sun and moon glow: cheap, so the sea can look it up too
+    'vec3 air(vec3 d){ float y=clamp(d.y*1.75,0.,1.), s=max(dot(d,gSD),0.);',
+    '  vec3 day=mix(vec3(.50,.70,.90), vec3(.035,.17,.50), pow(y,.55));',
+    '  vec3 gol=mix(vec3(1.05,.44,.15), vec3(.10,.10,.32), pow(y,.42)); gol=mix(gol, vec3(.86,.30,.42), exp(-pow((y-.20)/.14,2.))*.6);',
+    '  gol=mix(gol, mix(vec3(.42,.24,.40),vec3(.08,.10,.30),pow(y,.5)), smoothstep(.95,.35,s)*.55);',
+    '  vec3 ngt=mix(vec3(.022,.038,.085), vec3(.003,.007,.024), pow(y,.45));',
+    '  vec3 c=mix(ngt,day,gDay); c=mix(c,gol,gGold*.9); c=mix(c, vec3(dot(c,vec3(.3,.5,.2)))*vec3(.62,.70,.82), uLife.z*.45);',
+    '  float up=smoothstep(-.12,.02,uSun.x); c+=gSC*(pow(s,6.)*.10+pow(s,40.)*.20+pow(s,400.)*.5)*up;',
+    '  float m=max(dot(d,gMD),0.); c+=vec3(.42,.52,.85)*(pow(m,14.)*.07+pow(m,160.)*.22)*gMoon; return c; }',
+    // clouds with real depth: a slab marched front to back, lit from the sun or the moon
+    'float cl(vec3 p){ float h=(p.y-1.0)/.62; float b=f31(p*vec3(1.45,1.7,1.45)+vec3(uTime*.018,0.,uTime*.006)); float cov=mix(.52,.385,uLife.x); return clamp((b-cov-.20*abs(h-.32)*1.6)*5.5,0.,1.)*smoothstep(0.,.12,h)*smoothstep(1.,.55,h); }',
+    'vec4 clouds(vec3 d, float j){ if(d.y<.025) return vec4(0.); float t0=1.0/d.y, t1=1.62/d.y, dt=(t1-t0)/18., t=t0+dt*j; vec3 L=gNight>.6?gMD:gSD; L=normalize(vec3(L.x,max(L.y,.10),L.z)); vec3 a=vec3(0.); float T=1.;',
+    '  float s=max(dot(d,gNight>.6?gMD:gSD),0.); float ph=.45+.55*pow(s,5.)+1.6*pow(s,40.);',
+    '  vec3 lit=mix(vec3(1.25,1.18,1.08), gSC*1.55+vec3(.18,.03,.05), gGold); lit=mix(lit, vec3(.24,.30,.46)*gMoon+.012, gNight); vec3 sh=mix(vec3(.36,.45,.60), vec3(.30,.16,.29), gGold); sh=mix(sh, vec3(.014,.020,.042), gNight); lit*=1.-uLife.z*.45; sh*=1.-uLife.z*.45;',
+    '  for(int i=0;i<18;i++){ vec3 p=d*t; p.xz+=vec2(7.,3.); float e=cl(p); if(e>.01){ float o=cl(p+L*.16)+.6*cl(p+L*.38); float sd=exp(-o*1.9); vec3 c=mix(sh, lit*ph+sh*.4, sd)+lit*pow(s,24.)*(1.-e)*.8; float al=1.-exp(-e*dt*7.5); a+=c*al*T; T*=1.-al; if(T<.03) break; } t+=dt; }',
+    '  float f=exp(-t0*.055); return vec4(a*f, (1.-T)*f); }',
+    'vec3 aurora(vec3 d){ vec3 c=vec3(0.); for(int i=0;i<3;i++){ float fi=float(i); vec2 q=d.xz/(d.y+.22)*(1.+fi*.35); float r=noise(vec2(q.x*1.1+uTime*.03,q.y*.4+fi*7.)); float b=exp(-pow((q.y-1.9-r*1.6-fi*.5)*1.7,2.)); float ray=.45+.55*noise(vec2(q.x*9.+uTime*.15,fi*3.+uTime*.05)); c+=mix(vec3(.12,.85,.52),vec3(.48,.25,.92),clamp(d.y*2.2+fi*.15,0.,1.))*b*ray; } return c*smoothstep(.03,.2,d.y)*.30; }',
+    'float seaH(vec2 p, float t, int o){ float a=.55,s=0.; for(int i=0;i<7;i++){ if(i>=o) break; float n=noise(p+vec2(t*.55,t*.32)*(mod(float(i),2.)<.5?1.:-1.)); n=1.-abs(n*2.-1.); s+=a*n*n; p=mat2(.8,.6,-.6,.8)*p*1.93; a*=.48; } return s; }',
     'vec3 livingSky(vec2 uv, vec2 p, float t){',
-    '  float asp = uRes.x/uRes.y, hz = 0.34, e = uSun.x;',
-    '  float day = smoothstep(-0.1, 0.28, e), gold = exp(-pow((e-0.02)/0.15, 2.0)), night = 1.0 - smoothstep(-0.22, 0.03, e);',
-    '  vec2 sunPos = vec2(mix(0.06, 0.94, uSun.y), hz + e*0.5);',
-    '  vec2 moonPos = vec2(mix(0.08, 0.92, uMoon.y), hz + uMoon.x*0.46);',
-    '  float y = clamp((uv.y - hz)/(1.0 - hz), 0.0, 1.0);',
-    '  vec3 dayZ = vec3(0.06,0.24,0.66), dayH = vec3(0.55,0.76,0.96);',
-    '  vec3 golZ = vec3(0.13,0.12,0.36), golH = vec3(1.0,0.5,0.2);',
-    '  vec3 nZ = vec3(0.003,0.006,0.022), nH = vec3(0.02,0.04,0.1);',
-    '  vec3 dayC = mix(dayH, dayZ, pow(y, 0.5));',
-    '  vec3 golC = mix(golH, golZ, pow(y, 0.38)); golC = mix(golC, vec3(0.96,0.36,0.5), exp(-pow((y-0.2)/0.13, 2.0))*0.55);',
-    '  vec3 nC = mix(nH, nZ, pow(y, 0.45));',
-    '  vec3 col = mix(nC, dayC, day); col = mix(col, golC, gold*0.85);',
-    '  vec3 horizonC = mix(mix(nH, dayH, day), golH, gold*0.85);',
-    '  vec3 sunCol = mix(vec3(1.0,0.42,0.12), vec3(1.0,0.95,0.86), smoothstep(0.0, 0.4, e));',
-    '  float sunUp = smoothstep(-0.12, 0.02, e);',
-    '  vec2 ds = (uv - sunPos)*vec2(asp, 1.0); float dsun = length(ds);',
-    // the night sky
-    '  if (night > 0.001) {',
-    '    float sv = smoothstep(0.0, 0.12, y) * night * uFlags.y;',
-    '    vec2 q = vec2(p.x*0.86 + p.y*0.5, p.y*0.86 - p.x*0.5 + 0.1);',                          // tilted galactic band
-    '    float band = exp(-pow(q.y*3.2 + 0.25*sin(q.x*2.0), 2.0));',
-    '    float neb = fbm(q*2.6 + vec2(t*0.003, 0.0)), dust = fbm(q*7.0 + 4.0);',
-    '    vec3 mw = mix(vec3(0.28,0.22,0.55), vec3(0.18,0.42,0.62), neb) * band * (0.25 + 0.55*neb);',
-    '    mw += vec3(0.9,0.75,0.95) * band * pow(neb, 3.0) * 0.5;',
-    '    mw *= 1.0 - band*smoothstep(0.5, 0.72, dust)*0.75;',
-    '    col += mw * sv * 0.9;',
-    '    vec2 g = floor(uv*uRes/1.6); float s = h21(g);',
-    '    float tw = 0.55 + 0.45*sin(t*(1.2 + s*4.0) + s*80.0);',
-    '    float st = step(0.9958 - band*0.004, s) * tw;',
-    '    vec2 g2 = floor(uv*uRes/7.0); float s2 = h21(g2 + 13.0); vec2 f2 = fract(uv*uRes/7.0) - 0.5;',
-    '    float big = step(0.993, s2) * (smoothstep(0.22, 0.0, length(f2)) + 0.35*smoothstep(0.5,0.0,abs(f2.x)*12.0+abs(f2.y)) + 0.35*smoothstep(0.5,0.0,abs(f2.y)*12.0+abs(f2.x))) * (0.7 + 0.3*sin(t*2.0 + s2*50.0));',
-    '    col += (vec3(st) + mix(vec3(0.75,0.85,1.0), vec3(1.0,0.85,0.7), fract(s2*7.0)) * big * 1.6) * sv;',
-    // shooting stars
-    '    if (uFlags.z > 0.5) { for (int k = 0; k < 2; k++) { float fk = float(k); float per = 7.0 + fk*4.0; float id = floor((t + fk*3.1)/per); float ph = fract((t + fk*3.1)/per);',
-    '      vec2 a = vec2(h21(vec2(id, 1.0+fk))*0.8 + 0.1, 0.62 + h21(vec2(id, 5.0+fk))*0.33); vec2 dir = normalize(vec2(-0.8 + h21(vec2(id,9.0))*0.4, -0.45));',
-    '      float L = ph / 0.18; if (L < 1.0) { vec2 head = a + dir*L*0.35; vec2 rel = (uv - head)*vec2(asp,1.0); vec2 dd = dir*vec2(asp,1.0); dd = normalize(dd);',
-    '        float along = dot(rel, -dd), across = length(rel + dd*along);',
-    '        float tail = step(0.0, along) * smoothstep(0.16, 0.0, along) * smoothstep(0.0025, 0.0, across);',
-    '        col += vec3(0.85,0.92,1.0) * (tail*2.2 + exp(-length(rel)*260.0)*2.5) * (1.0 - L) * sv; } } }',
+    '  float asp=uRes.x/uRes.y, e=uSun.x; gDay=smoothstep(-.1,.28,e); gGold=exp(-pow((e-.02)/.15,2.)); gNight=1.-smoothstep(-.22,.03,e);',
+    '  vec2 sunPos=vec2(mix(.06,.94,uSun.y), HZ+e*.5), moonPos=vec2(mix(.08,.92,uMoon.y), HZ+uMoon.x*.46);',
+    '  gSD=skyDir(sunPos,asp); gMD=skyDir(moonPos,asp); gMoon=smoothstep(-.05,.06,uMoon.x)*gNight; gSC=mix(vec3(1.,.42,.13), vec3(1.,.93,.82), smoothstep(0.,.4,e));',
+    '  vec3 d=skyDir(uv,asp); float y=clamp((uv.y-HZ)/(1.-HZ),0.,1.); vec2 ds=(uv-sunPos)*vec2(asp,1.), dm=(uv-moonPos)*vec2(asp,1.); float dsun=length(ds), dmo=length(dm), sunUp=smoothstep(-.12,.02,e);',
+    '  vec3 col;',
+    '  if(uv.y>=HZ){ col=air(d);',
+    '    if(gNight>.001){ float sv=smoothstep(0.,.12,y)*gNight*uFlags.y*(1.-uLife.z*.6);',
+    '      vec2 q=vec2(p.x*.86+p.y*.5, p.y*.86-p.x*.5+.1); float band=exp(-pow(q.y*3.0+.35*sin(q.x*2.0),2.)); float neb=fbm(q*2.6+vec2(t*.003,0.)), fine=fbm(q*11.+2.), dust=fbm(q*vec2(5.,9.)+4.);',
+    '      vec3 mw=mix(vec3(.20,.17,.42),vec3(.15,.32,.52),neb)*band*(.10+.55*neb*neb*2.); mw+=vec3(.92,.74,.72)*exp(-pow(q.y*7.+.8*sin(q.x*2.),2.))*pow(fine,2.)*.75; mw*=1.-band*smoothstep(.46,.68,dust)*.85; col+=mw*sv*.85;',
+    '      for(int i=0;i<3;i++){ float fi=float(i), cs=mix(3.2,11.,fi*.5); vec2 g=uv*uRes/cs+fi*31.; vec2 id=floor(g), f=fract(g)-.5; float s=h21(id); vec2 o=(vec2(h21(id+3.),h21(id+8.))-.5)*.6; float on=step(mix(.955,.990,fi*.5)-band*.02,s); float r=length(f-o); float tw=.62+.38*sin(t*(1.+h21(id+1.)*3.)+s*90.); vec3 sc=mix(vec3(.66,.80,1.),vec3(1.,.80,.60),h21(id+5.)); float core=smoothstep(mix(.42,.20,fi*.5),0.,r); core+=fi>1.5?(smoothstep(.5,0.,abs(f.x-o.x)*16.+abs(f.y-o.y))+smoothstep(.5,0.,abs(f.y-o.y)*16.+abs(f.x-o.x)))*.4:0.; col+=sc*core*on*tw*sv*mix(.45,1.5,fi*.5); }',
+    '      col+=aurora(d)*uLife.y*sv;',
+    '      if(uFlags.z>.5){ for(int k=0;k<2;k++){ float fk=float(k), per=7.+fk*4., id=floor((t+fk*3.1)/per), ph=fract((t+fk*3.1)/per); vec2 a=vec2(h21(vec2(id,1.+fk))*.8+.1, .62+h21(vec2(id,5.+fk))*.33); vec2 dir=normalize(vec2(-.8+h21(vec2(id,9.))*.4,-.45)); float L=ph/.18; if(L<1.){ vec2 rel=(uv-a-dir*L*.35)*vec2(asp,1.); vec2 dd=normalize(dir*vec2(asp,1.)); float al=dot(rel,-dd), ac=length(rel+dd*al); col+=vec3(.85,.92,1.)*(step(0.,al)*smoothstep(.16,0.,al)*smoothstep(.0025,0.,ac)*2.2+exp(-length(rel)*260.)*2.5)*(1.-L)*sv; } } }',
+    '    }',
+    '    float MR=.036; if(gMoon>.001){ float disk=smoothstep(MR,MR-.002,dmo); vec2 mq=dm/MR; vec3 n3=vec3(mq,sqrt(max(0.,1.-dot(mq,mq)))); float mr=smoothstep(.42,.66,fbm(dm*52.+3.)), cr=fbm(dm*190.); vec2 mg=mq*4.5; vec2 mi=floor(mg), mf=fract(mg)-.5; float rr=length(mf-(vec2(h21(mi),h21(mi+4.))-.5)*.4)/(.16+h21(mi+7.)*.22); float cra=smoothstep(1.25,1.,rr)*smoothstep(.72,1.,rr)*.35-smoothstep(1.,.4,rr)*.16; float lit=smoothstep(-.12,.45,dot(n3,normalize(vec3(-.55,.25,.72)))+cra*.25); vec3 mc=vec3(.95,.93,.88)*(.86-mr*.34+(cr-.5)*.30+cra)*(.05+1.15*lit); col=mix(col,mc*1.15,disk*gMoon); }',
+    '    col+=mix(gSC,vec3(1.),.6)*smoothstep(.040,.035,dsun)*2.6*sunUp*(1.-uLife.z*.6);',
+    '    if(uFlags.x>.5){ vec4 k=clouds(d,h21(uv*uRes+fract(t)*61.)); col=col*(1.-k.a)+k.rgb; float ci=smoothstep(.50,.82,fbm(d.xz/(d.y+.10)*vec2(.55,1.5)+vec2(t*.004,0.)))*smoothstep(.05,.3,y)*(1.-k.a); col=mix(col, mix(mix(vec3(1.),vec3(1.,.50,.36),gGold),vec3(.05,.07,.12),gNight), ci*.32); }',
+    '    if(uFlags.w>.5){ for(int i=0;i<3;i++){ float fi=float(i); float x=uv.x*asp*(2.2+fi*1.1)+11.+fi*23.; float r=fbm(vec2(x*1.4,fi)); float ih=HZ+(.075-.018*fi)*smoothstep(.42,.80,fbm(vec2(x*.55,3.+fi)))*(.45+.9*r)*smoothstep(0.,.16,abs(uv.x-.5)-.03*fi); if(uv.y<ih){ vec3 f=air(normalize(vec3(d.x,.02,d.z))); vec3 rk=f*mix(.18,.34,gDay)+vec3(.004,.006,.012); col=mix(f,rk,.88-fi*.22+.1*gNight); float w=step(.9925,h21(floor(vec2(uv.x*uRes.x/1.6,uv.y*uRes.y/1.6))+fi))*smoothstep(ih,HZ,uv.y)*gNight; col+=vec3(1.,.66,.32)*w*.8; } } }',
+    '    col=mix(col, air(normalize(vec3(d.x,.012,d.z)))*1.04, exp(-y*46.)*.55);',
+    '  } else {',
+    // the sea: real perspective, wave normals, the sky looked up along each reflection
+    '    vec3 r=normalize(vec3(d.x,min(d.y,-.0016),d.z)); float k=1./-r.y; vec2 w=r.xz*k; float dist=k; vec2 q=w*vec2(1.35,1.35)+vec2(0.,t*.10); float ep=.012+dist*.0035; int oc=dist>26.?4:7; float h=seaH(q,t,oc), amp=(.34+uLife.z*.30)*exp(-dist*.012); vec3 n=normalize(vec3((h-seaH(q+vec2(ep,0.),t,oc))*amp/ep*1., 1.6, (h-seaH(q+vec2(0.,ep),t,oc))*amp/ep));',
+    '    float fr=.02+.98*pow(1.-max(dot(n,-r),0.),5.); vec3 rf=reflect(r,n); rf.y=abs(rf.y)+.01; rf=normalize(rf); vec3 sk=air(rf);',
+    '    if(uFlags.x>.5){ float c2=smoothstep(.46-uLife.x*.10,.78,f31(vec3(rf.xz/(rf.y+.12)*.85+vec2(7.+t*.018,3.),1.))); sk=mix(sk, mix(mix(vec3(.95,.96,1.),vec3(1.,.48,.30),gGold),vec3(.03,.04,.07),gNight), c2*.45); }',
+    '    vec3 deep=mix(vec3(.002,.007,.018), vec3(.006,.075,.135), gDay); deep=mix(deep, vec3(.035,.022,.050), gGold*.7); vec3 sss=mix(vec3(.01,.16,.17)*gDay, vec3(.26,.10,.07), gGold)*pow(h,2.)*exp(-dist*.05)*.55;',
+    '    col=deep+sss; col=mix(col,sk,fr); col+=aurora(rf)*uLife.y*gNight*uFlags.y*fr*.8;',
+    '    float sg=max(dot(rf,gSD),0.), mg2=max(dot(rf,gMD),0.); col+=gSC*(pow(sg,900.)*9.+pow(sg,90.)*.55)*sunUp*smoothstep(.95,-.05,e); col+=vec3(.72,.80,1.)*(pow(mg2,700.)*3.2+pow(mg2,60.)*.10)*gMoon;',
+    '    float fo=smoothstep(.70,.95,h)*exp(-dist*.09)*(.25+uLife.z); col=mix(col, mix(vec3(.75,.82,.88),vec3(1.,.66,.52),gGold)*(.06+.94*max(gDay,gGold*.7)), clamp(fo,0.,.6));',
+    '    col=mix(col, air(normalize(vec3(d.x,.014,d.z))), 1.-exp(-dist*.010));',
     '  }',
-    // the moon
-    '  float moonUp = smoothstep(-0.05, 0.06, uMoon.x) * night;',
-    '  vec2 dm = (uv - moonPos)*vec2(asp, 1.0); float dmo = length(dm), MR = 0.036;',
-    '  if (moonUp > 0.001) {',
-    '    float disk = smoothstep(MR, MR - 0.0025, dmo);',
-    '    vec3 n3 = vec3(dm/MR, sqrt(max(0.0, 1.0 - dot(dm/MR, dm/MR))));',
-    '    float lit = smoothstep(-0.15, 0.25, dot(n3, normalize(vec3(-0.55, 0.25, 0.8))));',
-    '    float maria = smoothstep(0.45, 0.7, fbm(dm*55.0 + 3.0)), craters = fbm(dm*160.0);',
-    '    vec3 mc = vec3(0.96, 0.95, 0.9) * (0.82 - maria*0.28 + craters*0.18) * (0.08 + 1.25*lit);',
-    '    col = mix(col, mc*1.25, disk*moonUp);',
-    '    col += vec3(0.55,0.65,0.95) * (exp(-dmo*9.0)*0.22 + exp(-dmo*28.0)*0.25) * moonUp;',
-    '  }',
-    // the sun
-    '  col += sunCol * (0.32*exp(-dsun*2.6) + 0.55*exp(-dsun*12.0)) * sunUp;',
-    '  col += mix(sunCol, vec3(1.0), 0.5) * smoothstep(0.042, 0.036, dsun) * 2.4 * sunUp;',
-    '  col += vec3(1.0,0.5,0.22) * gold * exp(-abs(uv.y - hz)*8.0) * exp(-abs(uv.x - sunPos.x)*asp*1.6) * 0.75;',
-    // clouds
-    '  if (uFlags.x > 0.5) {',
-    '    float persp = 1.0/(y + 0.18);',
-    '    vec2 cq = vec2(p.x*persp*0.55 + t*0.012, persp*1.1);',
-    '    float c = fbm(cq*vec2(1.6, 2.4) + fbm(cq*2.2 + t*0.004)*0.8);',
-    '    c = smoothstep(0.48, 0.82, c) * smoothstep(0.0, 0.07, y) * (1.0 - smoothstep(0.55, 0.92, y));',
-    '    float thick = fbm(cq*4.0 + 7.0);',
-    '    vec3 dayCl = mix(vec3(1.0), vec3(0.72,0.76,0.84), thick*0.8);',
-    '    vec3 golCl = mix(vec3(1.0,0.62,0.4), vec3(0.6,0.28,0.42), thick) * (0.8 + 0.6*exp(-abs(uv.x - sunPos.x)*asp*1.2));',
-    '    vec3 nCl = vec3(0.05,0.07,0.13) + vec3(0.25,0.3,0.42)*exp(-dmo*4.0)*moonUp;',
-    '    vec3 cc = mix(nCl, dayCl, day); cc = mix(cc, golCl, gold*0.9);',
-    '    cc += sunCol * exp(-dsun*6.0) * 0.6 * sunUp;',                                             // silver lining
-    '    col = mix(col, cc, c * mix(0.55, 0.9, day));',
-    '  }',
-    // distant islands on the horizon
-    '  if (uFlags.w > 0.5) {',
-    '    float ih = hz + 0.045*smoothstep(0.35, 0.95, fbm(vec2(uv.x*asp*3.0 + 11.0, 1.0)))*smoothstep(0.0,0.1,abs(uv.x - 0.5)) + 0.004*noise(vec2(uv.x*400.0, 0.0));',
-    '    if (uv.y > hz && uv.y < ih) col = mix(col, horizonC*mix(0.25, 0.6, day) + vec3(0.02,0.02,0.04), 0.85);',
-    '  }',
-    // the sea
-    '  if (uv.y < hz) {',
-    '    float d = hz - uv.y, z = 1.0/(d + 0.012);',
-    '    vec2 wp = vec2((uv.x - 0.5)*asp*z*0.9, z*0.9 + t*0.35);',
-    '    float w1 = noise(wp*vec2(1.0, 0.6)), w2 = noise(wp*vec2(2.7, 1.5) - t*0.2);',
-    '    float waves = w1*0.6 + w2*0.4;',
-    '    vec3 deep = mix(vec3(0.004,0.01,0.03), vec3(0.02,0.14,0.3), day); deep = mix(deep, vec3(0.12,0.06,0.12), gold*0.6);',
-    '    float fres = exp(-d*9.0);',
-    '    vec3 sea = mix(deep, horizonC*0.85, fres*0.85 + waves*0.08);',
-    '    float sx = (uv.x - sunPos.x)*asp, path = exp(-pow(sx/(0.02 + d*0.55), 2.0));',
-    '    float spark = smoothstep(0.55, 0.85, waves + 0.2*noise(wp*6.0 + t));',
-    '    sea += sunCol * path * (0.25 + spark*1.8) * sunUp * smoothstep(0.75, -0.05, e) * 1.1;',
-    '    sea += sunCol * path * spark * sunUp * 0.5;',
-    '    float mx = (uv.x - moonPos.x)*asp, mpath = exp(-pow(mx/(0.012 + d*0.35), 2.0));',
-    '    sea += vec3(0.7,0.78,1.0) * mpath * (0.08 + spark*1.1) * moonUp;',
-    '    sea += vec3(1.0) * smoothstep(0.82, 0.95, w2) * 0.05 * day * (1.0 - fres);',
-    '    col = sea;',
-    '  }',
-    '  return col;',
+    '  if(uLife.z>.55){ float tk=t*.6, id=floor(tk); float fl=step(.90,h21(vec2(id,4.)))*exp(-fract(tk)*7.); col+=vec3(.5,.6,.85)*fl*(uLife.z-.4)*exp(-abs(uv.x-h21(vec2(id,8.)))*3.)*smoothstep(-.1,.4,uv.y-HZ)*.5; }',
+    '  col=1.-exp(-col*1.35); col=pow(max(col,0.),vec3(.72)); return mix(vec3(dot(col,vec3(.3,.55,.15))),col,1.12);',
     '}'
   ].join('\n');
 
@@ -202,7 +162,7 @@
     // wallpaper: a full-screen quad drawn first, without depth
     var wallMat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uMode: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uVel: { value: 0 }, uFade: { value: 1 },
-        uSun: { value: new THREE.Vector2(0.5, 0.5) }, uMoon: { value: new THREE.Vector2(-1, 0.5) }, uFlags: { value: new THREE.Vector4(1, 1, 1, 1) } },
+        uSun: { value: new THREE.Vector2(0.5, 0.5) }, uMoon: { value: new THREE.Vector2(-1, 0.5) }, uFlags: { value: new THREE.Vector4(1, 1, 1, 1) }, uLife: { value: new THREE.Vector4(0.35, 0.4, 0, 0) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.); }',
       fragmentShader: WALL_FRAG, depthTest: false, depthWrite: false
     });
@@ -262,6 +222,14 @@
       if (!skyCur) skyCur = Object.assign({}, skyGoal);
     }
     skyTarget(); setInterval(skyTarget, 5000);
+    /* the weather here is the weather out there: trouble in the worlds brings cloud, wonder brings the aurora */
+    var life = new THREE.Vector4(0.35, 0.4, 0, 0);
+    function lifeTarget() {
+      var U = OASIS.universe; if (!U) return; var w = 0, bad = 0, ids = U.IDS; ids.forEach(function (id) { w += U.world(id).wonder; });
+      U.events().forEach(function (e) { bad += e.good ? -0.12 : 0.2; }); bad = OASIS.util.clamp(bad, 0, 1); w /= ids.length;
+      life.set(OASIS.util.clamp(0.25 + bad * 0.7, 0, 1), OASIS.util.clamp((w - 50) / 26, 0, 1), OASIS.util.clamp(bad * 1.3 - 0.35, 0, 1), 0);
+    }
+    lifeTarget(); setInterval(lifeTarget, 60000); wallMat.uniforms.uLife.value.copy(life); OASIS.skyLife = life;
 
     var api = {
       bloomBoost: 0, _bb: 0,
@@ -306,6 +274,7 @@
         ['se', 'sp', 'me', 'mp'].forEach(function (k) { skyCur[k] = OASIS.util.damp(skyCur[k], skyGoal[k], 1.6, dt); });
         U2.uSun.value.set(skyCur.se, skyCur.sp); U2.uMoon.value.set(skyCur.me, skyCur.mp);
         U2.uFlags.value.set(S.get('skyClouds') ? 1 : 0, S.get('skyStars') ? 1 : 0, S.get('skyShooting') ? 1 : 0, S.get('skyIslands') ? 1 : 0);
+        U2.uLife.value.lerp(life, 1 - Math.exp(-0.5 * dt));
         var dayNow = isSky ? OASIS.util.clamp((skyCur.se + 0.1) / 0.38, 0, 1) : 0;
         if (Math.abs(dayNow - skyDay) > 0.01) { skyDay = dayNow; applyBloom(); document.documentElement.classList.toggle('sky-bright', skyDay > 0.45); }
       }

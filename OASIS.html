@@ -11,6 +11,15 @@
   <meta name="color-scheme" content="dark">
   <title>OASIS</title>
   <link rel="icon" href="assets/brand/mobius-logo.webp">
+  <script>
+    // the very first visit starts with the opening (os/opening). Once only: watch it again from Settings.
+    try {
+      if (!localStorage.getItem('oasis.opening.seen') && !sessionStorage.getItem('oasis.returning') && !location.hash && !location.search && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        localStorage.setItem('oasis.opening.try', String(+(localStorage.getItem('oasis.opening.try') || 0) + 1));
+        if (+localStorage.getItem('oasis.opening.try') < 3) location.replace('os/opening/index.html');
+      }
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="os/css/os.css">
   <link rel="stylesheet" href="os/shell/shell.css">
   <link rel="stylesheet" href="os/shell/store.css">
@@ -120,6 +129,7 @@
   <script src="apps/huddle/bridge.js"></script>
   <script src="os/universe/gateway.js"></script>
   <script src="os/universe/atlas.js"></script>
+  <script src="os/universe/home.js"></script>
   <script src="os/js/main.js"></script>
 </body>
 </html>

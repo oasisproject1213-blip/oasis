@@ -50,9 +50,13 @@
       return m;
     });
 
+    function roundPlane(w, h, r) {   // same corners as the card art, so the edge follows it all the way round
+      var s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+      var g = new THREE.ShapeGeometry(s, 10), p = g.attributes.position, u = g.attributes.uv; for (var i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5); return g;
+    }
     // thin holographic edge behind the focused card (kept slim and steady: it marks focus, nothing more)
     var frameMat = OASIS.makeHoloFrameMaterial();
-    var frame = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W * 1.04, CARD_H * 1.03, 1, 1), frameMat);
+    var frame = new THREE.Mesh(roundPlane(CARD_W * 1.035, CARD_H * 1.026, 0.075), frameMat);
     frame.renderOrder = 1; dockRoot.add(frame);
     // soft reflection pool under the dock
     var poolMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false });

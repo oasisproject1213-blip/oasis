@@ -1,0 +1,8 @@
+.o-mp{display:flex;flex-direction:column;gap:10px;width:100%;padding:4px 2px;min-height:0}
+.o-mp label{display:flex;flex-direction:column;gap:5px;font-size:12px;opacity:.9}
+.o-mp .o-row{display:flex;gap:8px;align-items:center}.o-mp .o-row .o-in{flex:1;min-width:0}
+.o-mp-list{display:flex;flex-wrap:wrap;gap:4px 12px;list-style:none;margin:0;padding:0;font-size:13px}.o-mp-list .me{color:var(--o-acc)}
+.o-mp-log{height:150px;min-height:80px;overflow:auto;border:1px solid var(--o-line2);border-radius:12px;padding:8px;font-size:13px;line-height:1.4;background:rgba(0,0,0,.25)}
+.o-mp-log .sys{opacity:.55;font-style:italic}.o-mp-log .mine b{color:var(--o-acc)}
+.o-mp-hint{font-size:11px;line-height:1.45;margin:0}
+.o-mp .o-btn:disabled{opacity:.4;cursor:default}

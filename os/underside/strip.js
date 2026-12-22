@@ -37,7 +37,8 @@ window.US = window.US || {};
     'crownlands':        { k: 3, lo: '#2c3f6b', hi: '#070b18', glow: '#ffc98a', warden: 'Grief-in-Armour',  line: 'The banners hang downward into a sky full of snow. Someone is still on watch.' },
     'pelagic-frontier':  { k: 4, lo: '#06363f', hi: '#02060c', glow: '#54f0dc', warden: 'The Drowned Bell', line: 'You can breathe. Do not think about why.' },
     'aetherreach':       { k: 5, lo: '#5f7ba6', hi: '#0a0f24', glow: '#ffd9a0', warden: 'The Unlanded',     line: 'There was never a bottom to the sky. This is the proof.' },
-    'farpoint':          { k: 6, lo: '#1c1440', hi: '#020208', glow: '#8fa8ff', warden: 'The Tenth Second', line: 'No air, no sound, and still you can hear it counting.' }
+    'farpoint':          { k: 6, lo: '#1c1440', hi: '#020208', glow: '#8fa8ff', warden: 'The Tenth Second', line: 'No air, no sound, and still you can hear it counting.' },
+    'balemarch':         { k: 7, lo: '#5a2410', hi: '#0c0709', glow: '#ff8a3a', warden: 'The First Forged',  line: 'The guns stopped a long time ago down here. Nobody told the ground.' }
   };
 
   US.GLSL = [
@@ -71,6 +72,7 @@ window.US = window.US || {};
     '#elif K==3', ' float t=tile(p+f2(p*.6)*.25,vec2(1.5,1.0),.10,id); return t*(.09+h21(id)*.07)+f2(p*6.)*.03;',
     '#elif K==4', ' return f2(p*.8+uT*.05)*.18+f2(p*2.4-uT*.09)*.07;',
     '#elif K==5', ' return f2(p*.55)*.4+pow(f2(p*2.2),2.)*.22;',
+    '#elif K==7', ' vec2 c=p/4.2; vec2 l=fract(c)-.5; float r=length(l)*2.2; return f2(p*1.1)*.30+f2(p*4.)*.06-smoothstep(1.,.1,r)*.35*step(.55,h21(floor(c)));',
     '#else', ' float t=tile(p,vec2(3.2,3.2),.06,id); float r=smoothstep(.10,.07,length(fract(p/.8)-.5))*step(.6,h21(id)); return t*.06+r*.02;', '#endif', '}',
     'void main(){ vec2 p=vSV; vec3 e=normalize(cameraPosition-vW); float dist=length(cameraPosition-vW);',
     ' float edge=abs(p.y)-(HWF-.9+(f2(vec2(p.x*.7,sign(p.y)*9.))-.5)*1.9); if(edge>0.) discard;',
@@ -82,6 +84,7 @@ window.US = window.US || {};
     '#elif K==3', ' vec2 q=p+f2(p*.6)*.25; float t=tile(q,vec2(1.5,1.0),.10,id); col=mix(vec3(.020,.022,.028),vec3(.105,.105,.118)*(.6+h21(id)*.65),t); float sn=smoothstep(.50,.68,f2(p*.5)+n.y*0.+mid*.18); col=mix(col,vec3(.50,.55,.66),sn*.85); gl=.28*(1.-sn); em=uGlow*step(.965,h21(id+2.))*(1.-t)*1.4;',
     '#elif K==4', ' col=mix(vec3(.004,.022,.030),vec3(.02,.10,.11),mid); float ca=pow(1.-abs(n2(p*1.3+vec2(uT*.3,-uT*.2))-n2(p*1.5-vec2(uT*.25,uT*.1))),14.); em=uA*ca*.38+uB*pow(n2(p*3.1),9.)*.7; gl=1.; mir=.55;',
     '#elif K==5', ' col=mix(vec3(.17,.23,.38),vec3(.62,.60,.62),smoothstep(.35,.68,f2(p*.55+vec2(uT*.02,0.)))); em=uGlow*pow(max(0.,1.-abs(p.y)/HWF),3.)*.03; gl=.12; float is=smoothstep(.60,.63,f2(p*.4+31.)); col=mix(col,mix(vec3(.05,.10,.035),vec3(.16,.13,.05),mid),is);',
+    '#elif K==7', ' col=mix(vec3(.070,.056,.045),vec3(.20,.155,.115),smoothstep(.3,.7,mid)); col=mix(col,vec3(.018,.016,.018),smoothstep(.52,.70,big)); float cr=smoothstep(.045,.0,abs(n2(p*.55+f2(p*.9)*1.6)-.5))*smoothstep(.40,.62,f2(p*.22+6.)); em=vec3(3.0,.72,.10)*cr*(.55+.5*n2(p*3.+vec2(uT*.4,0.))); col*=1.-.7*cr; gl=.12;',
     '#else', ' float t=tile(p,vec2(3.2,3.2),.06,id); float br=n2(vec2(p.x*60.,p.y*1.5)); col=vec3(.075,.078,.095)*(.55+h21(id)*.6)*(.85+br*.3)*mix(.25,1.,t); gl=.85; mir=.32; em=mix(uA,uB,step(.8,h21(id+6.)))*(1.-t)*step(.70,h21(id+1.))*(.8+.8*sin(uT*2.+id.x))*1.5;', '#endif',
     // contact shadows for everyone standing here
     ' float ao=1.; for(int i=0;i<16;i++){ vec4 c=uCap[i]; if(c.z<=0.) continue; vec2 d=p-c.xy; float r=c.z*(1.+c.w*.35); ao*=1.-.72*exp(-dot(d,d)/(r*r)*1.6)/(1.+c.w*1.3); vec2 l=vec2(-.75,.66); float al=clamp(dot(d,l),0.,c.z*5.5); ao*=1.-.42*exp(-dot(d-l*al,d-l*al)/(r*r)*2.4)*(1.-al/(c.z*5.5))/(1.+c.w); }',
@@ -155,8 +158,9 @@ window.US = window.US || {};
     else if (k === 3) { near = J([box(1.1, 2.3, 1.1, 1.15), box(1.4, .3, 1.4, 2.4), box(.34, .4, .34, 2.75).translate(.45, 0, .45), box(.34, .4, .34, 2.75).translate(-.45, 0, -.45), box(.12, .5, .02, 1.5, 1).translate(0, 0, .56)]); far = J([cone(1, .92, 7, 3.5, 12), cone(1.25, .02, 2.2, 8.4, 12), box(.16, .6, 2.02, 5, .9), box(2.02, .6, .16, 3.6, .9)]); }
     else if (k === 4) { var br = []; for (i = 0; i < 7; i++) { var b = cone(.16, .03, 1.7 + (i % 3) * .5, 1, 6); b.rotateZ((i % 3 - 1) * .5); b.rotateY(i * .9); b.translate(0, .1, 0); br.push(b); var tp = P(new THREE.SphereGeometry(.09, 8, 6), 1.1, .5); tp.translate(0, 1.85 + (i % 3) * .5, 0).translate(0, 0, 0); tp.rotateZ((i % 3 - 1) * .5); tp.rotateY(i * .9); br.push(tp); } near = J(br); far = J([rough(cone(1.3, .5, 8, 4, 8), .22), P(new THREE.TorusGeometry(1.3, .08, 6, 30).rotateX(1.4).translate(0, 5, 0), .8, .5)]); }
     else if (k === 5) { near = rough(P(new THREE.IcosahedronGeometry(1.05, 2), 0, .1), .22); near.scale(1, .85, 1); near.translate(0, .7, 0); near = J([near, box(.05, 1.4, .05, 2), box(.5, .3, .02, 2.5, .6).translate(.26, 0, 0)]); far = J([rough(cone(.05, 1.6, 4, 2, 8), .2), P(new THREE.CylinderGeometry(1.6, 1.6, .25, 10).translate(0, 4.1, 0), 0, .1), cone(.3, .02, 1.6, 5, 6)]); }
+    else if (k === 7) { var hh = []; [[1, 1], [-1, 1], [1, -1]].forEach(function (d, q) { var b = box(.2, 3.4, .2, 0, 0, .9); b.rotateZ(.82 * d[0]); b.rotateX(.5 * d[1]); b.rotateY(q * 2.1); b.translate(0, 1.0, 0); hh.push(b); }); hh.push(box(1.7, .5, .7, .2, 0, .5)); near = J(hh); far = J([box(3.2, 5.2, 2.4, 2.6, 0, .8), box(2.2, 3.4, 1.8, 6.6, 0, .8), box(3.26, .16, 1.2, 3.4, 1), box(2.26, .16, .9, 6.9, 1), cone(.34, .26, 4.2, 9.2, 10).translate(.7, 0, 0), cone(.34, .26, 3.2, 8.8, 10).translate(-.6, 0, .2), box(.36, .1, .36, 11.3, 1.1).translate(.7, 0, 0)]); }
     else { near = J([box(.18, 3, .18, 1.5, 0, .9), box(1.5, .9, .08, 2.6, 0, .9), box(1.4, .05, .1, 2.6, 1, .9), box(.8, .3, .8, .15, 0, .8)]); far = J([P(new THREE.TorusGeometry(1.7, .16, 8, 40).translate(0, 3, 0), 0, .9), P(new THREE.TorusGeometry(1.7, .03, 6, 40).translate(0, 3, .17), 1.1, .9), box(.14, 7, .14, 3, 0, .9), box(3.4, .1, .5, 3, 0, .9)]); }
-    var cols = ['#1b1824', '#231f18', '#3a2318', '#23252e', '#0d2329', '#4a5266', '#24262f'];
+    var cols = ['#1b1824', '#231f18', '#3a2318', '#23252e', '#0d2329', '#4a5266', '#24262f', '#1d1816'];
     var mat = US.inkMaterial(G, { col: cols[k], win: k === 0, ruin: k, emk: 1.7 }); mat.uniforms.uEm = G.uGlow;
     var stones = [], NEAR = 130, im = new THREE.InstancedMesh(near, mat, NEAR), o = new THREE.Object3D();
     for (i = 0; i < NEAR; i++) { var s = 16 + i * (LAP * 2 - 40) / NEAR + rnd() * 4, sd = rnd() < .5 ? -1 : 1, v = sd * (4.4 + rnd() * 3.6), sc = .75 + rnd() * .65; US.stand(o, s, v, -.08, rnd() * 6.28, (rnd() - .5) * .18); o.scale.setScalar(sc); o.updateMatrix(); im.setMatrixAt(i, o.matrix); stones.push({ s: s, v: v, r: (k === 1 ? .5 : k === 4 ? .5 : .72) * sc }); }

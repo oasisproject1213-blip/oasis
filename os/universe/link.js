@@ -87,13 +87,13 @@
   }
   U.openGateway = gatewayTo;
   /* a permanent gate a world places near its spawn; it leads wherever the news is, and changes with it */
-  function busiest() { var e = U.events().filter(function (x) { return x.world !== here && !U.WORLDS[x.world].sealed; })[0]; return e ? e.world : U.WORLDS[here].lanes.filter(function (x) { return !U.WORLDS[x].sealed; })[0]; }
+  function busiest() { var e = U.events().filter(function (x) { return x.world !== here && !U.WORLDS[x.world].sealed && U.open(x.world); })[0]; return e ? e.world : U.WORLDS[here].lanes.filter(function (x) { return !U.WORLDS[x].sealed && U.open(x); })[0]; }
   var wantStanding = null;
   U.gate = function (o) { wantStanding = o; if (ctx) stand(); };
   /* a hall of gates: [{to, x, y, z, yaw, radius}], each one always open to its own world (OASIS CITY's arrival hall) */
   var hall = [], wantHall = null;
   U.gates = function (list) { wantHall = list || []; if (ctx) buildHall(); };
-  function buildHall() { hall.forEach(function (g) { g.dispose(); }); hall = wantHall.filter(function (o) { return U.WORLDS[o.to] && o.to !== here; }).map(function (o) { var g = OASIS.Gateway(ctx.scene, { to: o.to, radius: o.radius || 1.9 }).place(o.x, o.y, o.z, o.yaw || 0).open(); g.at = new THREE.Vector3(o.x, o.y, o.z); return g; }); }
+  function buildHall() { hall.forEach(function (g) { g.dispose(); }); hall = wantHall.filter(function (o) { return U.open(o.to) && o.to !== here; }).map(function (o) { var g = OASIS.Gateway(ctx.scene, { to: o.to, radius: o.radius || 1.9 }).place(o.x, o.y, o.z, o.yaw || 0).open(); g.at = new THREE.Vector3(o.x, o.y, o.z); return g; }); }
   /* how you got here: 'opening' (first arrival, from the opening flight), a world id (you came through its gate), or null.
      Ready before the world's own scripts run, so a world can choose where you appear. */
   U.arrivedFrom = from ? from.from || null : null;

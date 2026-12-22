@@ -1,0 +1,2 @@
+{ "name": "oasis-server", "version": "0.3.0-dev", "private": true, "type": "module",
+  "scripts": { "start": "node oasis-server.mjs" }, "dependencies": { "ws": "^8.0.0" } }
