@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><title>look test</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head><body>
+<canvas id="view"></canvas>
+<script src="../../../lib/three-r128/three.min.js"></script>
+<script src="../../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+<script src="../../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../os/js/core.js"></script>
+<script src="../../../os/kit/kit.js"></script>
+<script src="../../../os/kit/look.js"></script>
+<script>
+var st = OASIS.Kit.Stage(document.getElementById('view'), { far: 3000, bloom: { strength: 0.3, threshold: 0.9 } });
+var sc = st.scene, cam = st.camera;
+cam.position.set(14, 5, 18); cam.lookAt(0, 2, 0);
+var Qp = new URLSearchParams(location.search); var NOLOOK = Qp.get('nolook');
+var look = NOLOOK ? null : OASIS.Kit.Look(st, { ao: Qp.get('ao') !== '0', autoExposure: Qp.get('ae') === '0' ? false : undefined, godrays: Qp.get('rays') !== '0', sky: Qp.get('sky') === '0' ? false : undefined, environment: Qp.get('env') === '0' ? false : undefined, sun: Qp.get('sun') === '0' ? false : { dir: [0.5, 0.45, -0.6], intensity: 3.2, range: 40 }, fog: Qp.get('fog') === '0' ? null : { color: 0xb8c8d8, density: 0.004, height: 0, falloff: 0.08 } });
+var g = new THREE.Mesh(new THREE.PlaneBufferGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x5f7a45, roughness: 0.95 })); g.rotation.x = -Math.PI / 2; sc.add(g);
+var stone = new THREE.MeshStandardMaterial({ color: 0xb8ae9c, roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: 0xd0d4da, roughness: 0.18, metalness: 1 }), red = new THREE.MeshStandardMaterial({ color: 0xa82a22, roughness: 0.45 });
+for (var i = 0; i < 6; i++) { var b = new THREE.Mesh(new THREE.BoxBufferGeometry(2, 2 + i, 2), stone); b.position.set(-8 + i * 3, (2 + i) / 2, -4 - i); sc.add(b); }
+var k = new THREE.Mesh(new THREE.TorusKnotBufferGeometry(1.6, 0.5, 160, 24), metal); k.position.set(2, 3, 3); sc.add(k);
+var s = new THREE.Mesh(new THREE.SphereBufferGeometry(1.5, 48, 32), red); s.position.set(-3, 1.5, 4); sc.add(s);
+for (i = 0; i < 40; i++) { var t = new THREE.Group(); var tr = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.15, 0.25, 2, 8), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 })); tr.position.y = 1; t.add(tr); var c = new THREE.Mesh(new THREE.ConeBufferGeometry(1.2, 3.5, 10), new THREE.MeshStandardMaterial({ color: 0x2f5a2a, roughness: 0.9 })); c.position.y = 3.2; t.add(c); var a = i * 2.4, r = 12 + (i % 7) * 6; t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r - 10); sc.add(t); }
+if (look) look.shadows(sc, { cast: true, receive: true }); else { sc.add(new THREE.HemisphereLight(0xbfd6ff, 0x3a3428, 0.6)); var dl = new THREE.DirectionalLight(0xffffff, 3); dl.position.set(5, 5, -6); sc.add(dl); }
+var last = performance.now();
+function loop(now) { requestAnimationFrame(loop); var dt = Math.min(0.1, (now - last) / 1000); last = now; k.rotation.y = now / 2000; st.render(dt, now / 1000); }
+requestAnimationFrame(loop);
+window.T = { st: st, look: look };
+</script></body></html>

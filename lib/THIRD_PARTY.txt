@@ -1,0 +1,30 @@
+OASIS third-party code (all permissive, all plain <script> files, no npm needed)
+Each folder keeps its own LICENSE file.
+
+three-r128/          three.js r128 core + examples/js add-ons            MIT     (c) three.js authors
+  Added 2026-11-29 from the same r128 release:
+  objects/  Water, Water2, Reflector, Refractor, Sky, Lensflare, LightningStorm
+  math/     Capsule, Octree, OBB, SimplexNoise, ImprovedNoise, MeshSurfaceSampler, ConvexHull
+  geometries/ LightningStrike, ConvexGeometry      misc/ GPUComputationRenderer, ConvexObjectBreaker
+  csm/      CSM, CSMShader, CSMHelper, Frustum     loaders/ GLTFLoader, RGBELoader
+  postprocessing/ Pass, SMAAPass, SSAARenderPass, TAARenderPass, BokehPass, LUTPass, OutlinePass
+  shaders/  SMAAShader, BokehShader, FXAAShader, VignetteShader
+  utils/    SkeletonUtils, BufferGeometryUtils
+  Load order notes: Capsule before Octree; Pass/EffectComposer before any *Pass; ConvexHull + ConvexGeometry
+  before ConvexObjectBreaker; LightningStrike before LightningStorm; Reflector + Refractor before Water2.
+yuka/yuka.min.js             Yuka 0.7.8 game AI (global YUKA)                MIT
+three-mesh-bvh/three-mesh-bvh.js  three-mesh-bvh 0.5.24 (global MeshBVHLib, three >= r123)  MIT
+three-pathfinding/three-pathfinding.js  three-pathfinding 1.2.0 (global threePathfinding)  MIT
+
+OASIS kit modules that build on these: os/kit/noise.js (OASIS.Noise), os/kit/water.js (OASIS.Kit.Water),
+os/kit/save.js (OASIS.Kit.Saves). Usage is documented at the top of each file.
+
+Added 2026-12-22 (nothing loads these until a world adds the script tags):
+motion/      249 human and 84 creature animations, Mesh2Motion (github.com/Mesh2Motion/mesh2motion-app)   CC0
+rapier/      Rapier 0.21.0 physics (github.com/dimforge/rapier.js)                      Apache-2.0
+inkjs/       inkjs 2.4.0 branching dialogue (github.com/y-lohse/inkjs)                  MIT
+ez-tree/     ez-tree dcf309b (github.com/dgreenheck/ez-tree), bark pictures ambientCG   MIT, pictures CC0
+sfx/         plinkfx, 274 sounds (npm plinkfx)                                          engine MIT, sounds CC0
+city-sim/    city-builder 3141c8f, simulation only (github.com/adrianeyre/city-builder) MIT
+licenses/    notices for the methods behind os/kit/grass.js (Quick_Grass, MIT) and os/kit/waves.js (dli/waves, jbouny/fft-ocean, MIT)
+Kit modules built on them: os/kit/{motion,physics,grass,forest,waves,citylife}.js. Usage is at the top of each file.

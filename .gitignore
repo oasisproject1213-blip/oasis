@@ -1,0 +1,9 @@
+# Working copies and developer-only files that stay out of this public repository
+/sync-*/
+/tools/
+/docs/ROADMAP.md
+# Never commit credentials
+.env
+.env.*
+*.pem
+*.key

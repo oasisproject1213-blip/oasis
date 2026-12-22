@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- PELAGIC FRONTIER (OASIS ocean world). No npm, no server: double-click OASIS.html and pick PELAGIC FRONTIER. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>PELAGIC FRONTIER · OASIS</title>
+<link rel="icon" href="../../assets/brand/mobius-logo.webp">
+<link rel="stylesheet" href="../../os/kit/kit.css">
+<link rel="stylesheet" href="../../os/css/world-loader.css">
+<link rel="stylesheet" href="pf/pf.css">
+<link rel="stylesheet" href="../../os/shell/shell.css">
+</head><body>
+<div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">pelagic frontier</div><div class="bar"><i></i></div><div class="tip"></div></div>
+<canvas id="view" tabindex="0" aria-label="PELAGIC FRONTIER"></canvas>
+<!-- engine -->
+<script src="../../lib/three-r128/three.min.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<!-- OASIS: identity, credits, loading screen, world kit -->
+<script src="../../os/js/core.js"></script>
+<script src="../../os/js/account.js"></script>
+<script src="../../os/js/wallet.js"></script>
+<script src="../../os/js/world-loader.js"></script>
+<script src="../../os/js/mobius.js"></script>
+<script src="../../os/kit/kit.js"></script>
+<script src="../../os/kit/look.js"></script>
+<script src="../../os/kit/surface.js"></script>
+<script src="../../os/kit/fx.js"></script>
+<!-- the world -->
+<!-- OASIS: the living universe (gateways, Atlas, events, your traveller) -->
+<script src="../../os/universe/load.js"></script>
+<script src="pf/tex.js"></script>
+<script src="pf/ocean.js"></script>
+<script src="pf/reef.js"></script>
+<script src="pf/life.js"></script>
+<script src="pf/expanse.js"></script>
+<script src="pf/craft.js"></script>
+<script src="pf/main.js"></script>
+<!-- the OASIS tray (toolbox, calendar, personalise; O-Store jumps back home) -->
+<script src="../../os/shell/shell.js"></script>
+<script src="../../os/shell/tools.js"></script>
+<script src="../../os/shell/calendar.js"></script>
+<script src="../../os/shell/personalise.js"></script>
+<script src="../../apps/huddle/bridge.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><title>surface test</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head><body>
+<canvas id="view"></canvas>
+<script src="../../../lib/three-r128/three.min.js"></script>
+<script src="../../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+<script src="../../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="../../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../os/js/core.js"></script>
+<script src="../../../os/kit/kit.js"></script>
+<script src="../../../os/kit/look.js"></script>
+<script src="../../../os/kit/surface.js"></script>
+<script>
+/* every surface kind on a box, a sphere and a ground tile. ?off=1 shows the same scene without surface detail */
+var Qp = new URLSearchParams(location.search);
+var st = OASIS.Kit.Stage(document.getElementById('view'), { far: 3000, bloom: { strength: 0.2, threshold: 0.95 } });
+var sc = st.scene, cam = st.camera;
+var look = OASIS.Kit.Look(st, { sun: { dir: [0.6, 0.5, 0.4], intensity: 3.2, range: 40 } });
+var kinds = OASIS.Kit.Surface.kinds, cols = 6;
+var tint = { stone: 0x9a9284, cobble: 0x8a8378, brick: 0x9c4a36, concrete: 0x9a9a96, plaster: 0xd8cfbf, metal: 0xc8ccd2, paint: 0x2f6aa8, wood: 0x8a5a34, bark: 0x5a4030, rock: 0x7a746a, ground: 0x6e5c44, soil: 0x5a4632, sand: 0xd8c39a, grass: 0x5c8a3a, fabric: 0xa03838, tiles: 0xd8d8d0, asphalt: 0x3a3a3c, hull: 0x9aa2ac, organic: 0xb86a7a, ice: 0xcfe6f2, gold: 0xd4a640, scales: 0x3e7a5a };
+kinds.forEach(function (k, i) {
+  var m = new THREE.MeshStandardMaterial({ color: tint[k] || 0x888888, roughness: k === 'metal' || k === 'gold' ? 0.35 : 0.75, metalness: k === 'metal' || k === 'gold' ? 1 : 0 });
+  if (!Qp.get('off')) OASIS.Kit.Surface.apply(m, { kind: k, scale: 0.35 });
+  var x = (i % cols) * 4.2 - 10.5, z = Math.floor(i / cols) * 4.2 - 6;
+  var b = new THREE.Mesh(new THREE.BoxBufferGeometry(1.8, 1.8, 1.8), m); b.position.set(x - 0.6, 0.9, z); sc.add(b);
+  var s = new THREE.Mesh(new THREE.SphereBufferGeometry(0.9, 48, 32), m); s.position.set(x + 1.3, 0.9, z + 0.6); sc.add(s);
+  var g = new THREE.Mesh(new THREE.PlaneBufferGeometry(4, 4), m); g.rotation.x = -Math.PI / 2; g.position.set(x, 0.001, z); sc.add(g);
+});
+look.shadows(sc);
+cam.position.set(0, 9, 14); cam.lookAt(0, 0, -1);
+var last = performance.now();
+function loop(now) { requestAnimationFrame(loop); var dt = Math.min(0.1, (now - last) / 1000); last = now; st.render(dt, now / 1000); }
+requestAnimationFrame(loop);
+window.T = { st: st, look: look };
+</script></body></html>

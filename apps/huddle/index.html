@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  HUDDLE · the OASIS chat app: friends, game invites, voice and video calls, screenshots.
+  Opens in its own window (from the Huddle icon in the OASIS tray) so calls keep going while
+  you play. Plain files, no npm, works from a double-click like the rest of OASIS.
+  Files: huddle.css (layout + 7 themes) · scenes.js (theme backgrounds) · net.js (links + WebRTC)
+         call.js (voice/video) · app.js (the UI) · bridge.js (loaded by OASIS pages, not here)
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Huddle · OASIS</title>
+  <link rel="icon" href="huddle-icon.svg">
+  <link rel="stylesheet" href="huddle.css">
+</head>
+<body data-theme="space">
+  <canvas id="h-scene" aria-hidden="true"></canvas>
+  <div id="h-app" class="h-app" aria-live="off"></div>
+  <div id="h-toasts" class="h-toasts" aria-live="polite"></div>
+  <audio id="h-remote-audio" autoplay playsinline></audio>
+
+  <!-- OASIS core: shared storage, O-Account, world list (for game invites) -->
+  <script src="../../os/js/core.js"></script>
+  <script src="../../os/js/account.js"></script>
+  <script src="../../os/js/worlds.js"></script>
+  <script src="../../os/js/icons.js"></script>
+  <!-- worlds you can invite friends to (same list as OASIS.html) -->
+  <script src="../../worlds/neon-city/world.js"></script>
+  <script src="../../worlds/neon-district/world.js"></script>
+  <script src="../../worlds/digital-wilds/world.js"></script>
+  <script src="../../worlds/shattered-expanse/world.js"></script>
+  <script src="../../worlds/crownlands/world.js"></script>
+  <script src="../../worlds/pelagic-frontier/world.js"></script>
+  <script src="../../worlds/aetherreach/world.js"></script>
+  <script src="../../worlds/farpoint/world.js"></script>
+  <script src="../../worlds/creator-worlds/world.js"></script>
+
+  <!-- Huddle -->
+  <script src="mobius-mini.js"></script>
+  <script src="scenes.js"></script>
+  <script src="net.js"></script>
+  <script src="call.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "//": "Build (cloud side only): tsc -p worlds/neon-district  ->  js/neon-district.js. The PC never needs npm or tsc.",
+  "compilerOptions": {
+    "target": "ES2018",
+    "lib": ["ES2018", "DOM"],
+    "module": "none",
+    "outFile": "js/neon-district.js",
+    "strict": true,
+    "noImplicitAny": true,
+    "noUnusedLocals": false,
+    "removeComments": false,
+    "sourceMap": false,
+    "ignoreDeprecations": "6.0",
+    "skipLibCheck": true,
+    "rootDir": "."
+  },
+  "files": ["types/three-global.d.ts"],
+  "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,176 @@
+<!doctype html>
+<!-- NEON DISTRICT (OASIS world). No npm, no server: double-click this file, or open OASIS.html and pick NEON DISTRICT.
+     Source: src/*.ts (TypeScript), compiled to js/neon-district.js. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>NEON DISTRICT · OASIS</title>
+<link rel="icon" href="../../assets/brand/mobius-logo.webp">
+<link rel="stylesheet" href="nd.css">
+</head><body>
+<canvas id="view" tabindex="0" aria-label="NEON DISTRICT"></canvas>
+
+<!-- loading -->
+<section id="loading" class="screen show">
+  <div class="load-box">
+    <div class="brand"><span class="b1">NEON</span><span class="b2">DISTRICT</span></div>
+    <div class="load-step" id="load-step">Starting the engine</div>
+    <div class="load-bar"><i id="load-bar"></i></div>
+    <div class="load-tip" id="load-tip"></div>
+  </div>
+</section>
+
+<!-- main menu -->
+<section id="menu" class="screen">
+  <div class="menu-col">
+    <div class="brand big"><span class="b1">NEON</span><span class="b2">DISTRICT</span></div>
+    <p class="sub">A rain-soaked megacity that never sleeps. Walk it, drive it, fly it.</p>
+    <button class="btn primary" id="btn-play">Explore the city</button>
+    <div class="seed-row">
+      <label for="seed-in">City seed</label>
+      <input id="seed-in" type="text" maxlength="24" spellcheck="false">
+      <button class="btn icon" id="btn-dice" title="Random seed" aria-label="Random seed"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/></svg></button>
+      <button class="btn" id="btn-gen">Generate</button>
+    </div>
+    <div class="menu-row">
+      <button class="btn ghost" id="btn-controls">Controls</button>
+      <button class="btn ghost" id="btn-settings">Settings</button>
+      <a class="btn ghost" id="btn-oasis" href="../../OASIS.html">Back to OASIS</a>
+    </div>
+    <p class="fine">All names, brands and designs in this city are original.</p>
+  </div>
+</section>
+
+<!-- HUD -->
+<section id="hud" class="hidden">
+  <div id="toast"></div>
+  <div id="cross"></div>
+  <div id="prompt"><kbd>E</kbd><span id="prompt-t"></span></div>
+  <div id="mini-wrap">
+    <canvas id="mini" width="360" height="360"></canvas>
+    <div id="mini-label"><span id="district">—</span><span id="mode-chip">WALK</span></div>
+  </div>
+  <div id="fps">— fps</div>
+  <canvas id="speedo" width="440" height="300"></canvas>
+  <div id="hint"></div>
+  <button id="dash-btn" class="btn icon" title="City controls (Tab)" aria-label="City controls"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+</section>
+
+<!-- paused (pointer released) -->
+<section id="paused" class="hidden">
+  <div class="pz">
+    <div class="pz-t">Mouse released</div>
+    <div class="pz-s">Click the city to look around again</div>
+    <div class="menu-row">
+      <button class="btn" id="pz-dash">City controls</button>
+      <button class="btn ghost" id="pz-settings">Settings</button>
+      <button class="btn ghost" id="pz-controls">Controls</button>
+      <button class="btn ghost" id="pz-menu">Main menu</button>
+    </div>
+  </div>
+</section>
+
+<!-- dashboard -->
+<aside id="dash" class="panel">
+  <header><span>City controls</span><button class="x" id="dash-x" aria-label="Close">×</button></header>
+  <div class="dash-body">
+    <h4>City</h4>
+    <div class="row"><input id="d-seed" type="text" maxlength="24"><button class="btn small" id="d-dice">Random</button><button class="btn small primary" id="d-regen">Regenerate</button></div>
+    <label class="sl">Building density <input type="range" id="d-dens" min="0.2" max="1" step="0.05"><b></b></label>
+    <label class="sl">Height variation <input type="range" id="d-hv" min="0" max="1" step="0.05"><b></b></label>
+    <label class="sl">Neon intensity <input type="range" id="d-neon" min="0" max="2" step="0.05"><b></b></label>
+    <label class="sl">Rain intensity <input type="range" id="d-rain" min="0" max="1" step="0.05"><b></b></label>
+    <label class="sl">Fog density <input type="range" id="d-fog" min="0" max="1" step="0.05"><b></b></label>
+    <label class="sl">Traffic density <input type="range" id="d-traf" min="0" max="1" step="0.05"><b></b></label>
+    <label class="sl">Pedestrian density <input type="range" id="d-peds" min="0" max="1" step="0.05"><b></b></label>
+    <div class="seg" id="d-day"><button data-v="night">Night</button><button data-v="day">Day</button></div>
+    <h4>Simulation</h4>
+    <label class="tg"><input type="checkbox" id="t-fly"><i></i>Flying vehicles</label>
+    <label class="tg"><input type="checkbox" id="t-traf"><i></i>Ground traffic</label>
+    <label class="tg"><input type="checkbox" id="t-peds"><i></i>Pedestrians</label>
+    <label class="tg"><input type="checkbox" id="t-rain"><i></i>Rain</label>
+    <label class="tg"><input type="checkbox" id="t-amb"><i></i>Ambient audio</label>
+    <h4>Camera</h4>
+    <div class="grid2">
+      <button class="btn small" data-cam="aerial">Aerial view</button>
+      <button class="btn small" data-cam="fp">First person</button>
+      <button class="btn small" data-cam="tp">Third person</button>
+      <button class="btn small" data-cam="cinematic">Cinematic</button>
+    </div>
+    <h4>Vehicle</h4>
+    <div class="grid2">
+      <button class="btn small" id="v-spawn">Spawn vehicle here</button>
+      <button class="btn small" id="v-reset">Reset vehicle</button>
+      <button class="btn small" id="v-hover">Toggle hover</button>
+      <button class="btn small" id="v-cam">Change camera</button>
+    </div>
+    <div class="swatches" id="v-paint"></div>
+    <div class="swatches accent" id="v-accent"></div>
+  </div>
+</aside>
+
+<!-- settings -->
+<section id="settings" class="modal hidden">
+  <div class="panel">
+    <header><span>Settings</span><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="dash-body">
+      <div class="seg" id="s-q"><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
+      <label class="sl">Mouse sensitivity <input type="range" id="s-sens" min="0.3" max="2.5" step="0.05"><b></b></label>
+      <label class="sl">Field of view <input type="range" id="s-fov" min="60" max="95" step="1"><b></b></label>
+      <label class="sl">Master volume <input type="range" id="s-vol" min="0" max="1" step="0.05"><b></b></label>
+      <label class="tg"><input type="checkbox" id="s-inv"><i></i>Invert mouse Y</label>
+      <label class="tg"><input type="checkbox" id="s-refl"><i></i>Street reflections</label>
+      <label class="tg"><input type="checkbox" id="s-music"><i></i>Synth music</label>
+      <label class="tg"><input type="checkbox" id="s-fps"><i></i>Show FPS counter</label>
+    </div>
+  </div>
+</section>
+
+<!-- controls -->
+<section id="controls" class="modal hidden">
+  <div class="panel wide">
+    <header><span>Controls</span><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="cols">
+      <div><h4>On foot</h4>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</p><p><kbd>Mouse</kbd> look</p><p><kbd>Shift</kbd> sprint</p><p><kbd>Space</kbd> jump</p><p><kbd>E</kbd> interact / enter car</p><p><kbd>V</kbd> first / third person</p></div>
+      <div><h4>Driving</h4>
+        <p><kbd>W</kbd> accelerate</p><p><kbd>S</kbd> brake / reverse</p><p><kbd>A</kbd><kbd>D</kbd> steer</p><p><kbd>Space</kbd> handbrake (drift)</p><p><kbd>Shift</kbd> nitro</p><p><kbd>C</kbd> switch camera</p><p><kbd>H</kbd> hover mode</p><p><kbd>L</kbd> headlights</p><p><kbd>E</kbd> get out</p></div>
+      <div><h4>Hover</h4>
+        <p><kbd>Space</kbd> climb</p><p><kbd>Ctrl</kbd> or <kbd>Q</kbd> descend</p><p><kbd>W</kbd><kbd>S</kbd> thrust</p><p><kbd>A</kbd><kbd>D</kbd> turn</p>
+        <h4>Anywhere</h4><p><kbd>Tab</kbd> city controls</p><p><kbd>M</kbd> minimap size</p><p><kbd>Esc</kbd> release mouse</p><p><kbd>F1</kbd> this guide</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- city guide (info kiosks) -->
+<section id="guide" class="modal hidden">
+  <div class="panel wide">
+    <header><span id="guide-t">City guide</span><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="guide-body"><canvas id="guide-map" width="420" height="420"></canvas><div id="guide-text"></div></div>
+  </div>
+</section>
+
+<!-- arcade -->
+<section id="arcade" class="modal hidden">
+  <div class="panel">
+    <header><span>NEON RUNNER</span><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="arc-body">
+      <p>Hit <kbd>Space</kbd> (or click) when the runner is inside the glowing gate. Five gates, faster each time.</p>
+      <div class="arc-track"><div class="arc-gate" id="arc-gate"></div><div class="arc-run" id="arc-run"></div></div>
+      <div class="arc-score"><span id="arc-score">0</span><span id="arc-best"></span></div>
+      <button class="btn primary" id="arc-go">Start</button>
+    </div>
+  </div>
+</section>
+
+<!-- engine (vendored three.js r128 + post-processing, classic scripts, works from file://) -->
+<script src="../../lib/three-r128/three.min.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+<script src="../../lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<!-- the world (compiled from src/*.ts) -->
+<script src="js/neon-district.js"></script>
+</body></html>

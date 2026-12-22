@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- NEON CITY · district picker. One NEON CITY card on the OASIS dock opens this page; each district is its own
+     game folder, so nothing here can break them. Classic NEON DRIVE (play.html) is linked, never modified.
+     No npm, no server: works straight from a double-click. Keys: 1 2 3 or arrows + Enter, Esc = back to OASIS. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>NEON CITY · choose a district</title>
+<link rel="icon" href="../../assets/brand/mobius-logo.webp">
+<style>
+@font-face { font-family: 'Pixelify Sans'; src: url('../../assets/fonts/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Pixelify Sans'; src: url('../../assets/fonts/pixelify-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('../../assets/fonts/space-grotesk-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('../../assets/fonts/space-grotesk-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+:root { --bg: #07050f; --ink: #eef1f8; --dim: rgba(238,241,248,.62); --line: rgba(255,255,255,.1); --cyan: #38f2ff; --pink: #ff3fd2; --amber: #ffc46a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: 'Space Grotesk', system-ui, sans-serif; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+#bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; filter: blur(28px) saturate(1.2) brightness(.55); transform: scale(1.1); transition: opacity .6s; }
+.veil { position: fixed; inset: 0; z-index: 1; background: radial-gradient(120% 90% at 50% 10%, rgba(7,5,15,.2), rgba(7,5,15,.88) 70%); }
+header { position: relative; z-index: 2; padding: clamp(18px, 4vh, 44px) clamp(16px, 4vw, 56px) 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+h1 { margin: 0; font-family: 'Pixelify Sans', monospace; font-weight: 700; font-size: clamp(30px, 5vw, 60px); letter-spacing: .12em; line-height: 1; }
+h1 small { display: block; font-size: .3em; letter-spacing: .34em; color: var(--dim); font-weight: 500; margin-bottom: 10px; }
+.back { font: 600 13px 'Space Grotesk', sans-serif; letter-spacing: .08em; color: var(--ink); text-decoration: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); transition: background .2s, border-color .2s; white-space: nowrap; }
+.back:hover, .back:focus-visible { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); outline: none; }
+main { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: clamp(16px, 3.5vh, 40px) clamp(16px, 4vw, 56px) clamp(16px, 4vh, 44px); min-height: 0; }
+.card { position: relative; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; cursor: pointer; text-align: left; color: inherit; font: inherit; padding: 0; min-height: 0;
+  border: 1px solid var(--line); background: rgba(14,10,28,.72); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  transform: translateY(0) scale(1); transition: transform .45s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .45s; will-change: transform; }
+.card .art { position: relative; flex: 1 1 auto; min-height: 120px; overflow: hidden; }
+.card canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(1.02); transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
+.card .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,5,15,0) 45%, rgba(14,10,28,.95)); }
+.card .tag { position: absolute; top: 14px; left: 14px; z-index: 1; font: 600 11px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; background: rgba(7,5,15,.6); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+.card .key { position: absolute; top: 14px; right: 14px; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; font: 700 13px 'Pixelify Sans', monospace; background: rgba(7,5,15,.6); border: 1px solid var(--line); }
+.card .body { padding: 18px 20px 20px; flex: 0 0 auto; }
+.card h2 { margin: 0 0 6px; font: 700 clamp(20px, 2.2vw, 28px) 'Pixelify Sans', monospace; letter-spacing: .08em; }
+.card p { margin: 0 0 12px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+.card ul { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: rgba(238,241,248,.8); }
+.card li { padding-left: 16px; position: relative; } .card li::before { content: ''; position: absolute; left: 2px; top: .55em; width: 6px; height: 6px; border-radius: 2px; background: var(--accent); }
+.card .go { display: inline-flex; align-items: center; gap: 8px; font: 600 13px 'Space Grotesk', sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #07050f; }
+.card .last { margin-left: 10px; font-size: 12px; color: var(--dim); }
+.card:hover, .card.sel { transform: translateY(-6px) scale(1.012); border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 26px 80px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 60px color-mix(in srgb, var(--accent) 18%, transparent); }
+.card:hover canvas, .card.sel canvas { transform: scale(1.07); }
+.card:focus-visible { outline: none; }
+.card.classic .safe { font-size: 12px; color: var(--dim); margin: -6px 0 14px; }
+#fade { position: fixed; inset: 0; z-index: 10; background: #000; opacity: 1; pointer-events: none; transition: opacity .7s cubic-bezier(.2,.8,.2,1); display: grid; place-items: center; }
+#fade.off { opacity: 0; } #fade img { width: min(220px, 40vw); mix-blend-mode: screen; opacity: .9; }
+html.reduced .card, html.reduced .card canvas { transition: none; }
+@media (max-width: 860px) {
+  html, body { overflow: auto; height: auto; } body { min-height: 100%; }
+  main { grid-template-columns: 1fr; } .card .art { min-height: 160px; flex-basis: 160px; }
+  header { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head><body>
+<canvas id="bg" aria-hidden="true"></canvas><div class="veil"></div>
+<header>
+  <h1><small>OASIS · NEON CITY</small>CHOOSE A DISTRICT</h1>
+  <a class="back" href="../../OASIS.html" id="back">← Back to OASIS <span style="opacity:.5">(Esc)</span></a>
+</header>
+<main id="cards"></main>
+<div id="fade"><img src="../../assets/brand/mobius-logo.webp" alt=""></div>
+
+<script src="../../os/js/core.js"></script>
+<script src="../../os/js/worlds.js"></script>
+<script src="../../os/js/icons.js"></script>
+<script src="../../worlds/neon-district/world.js"></script>
+<script>
+(function (OASIS) {
+  'use strict';
+  var store = OASIS.store, S = OASIS.settings;
+  if (S && S.get('reducedMotion')) document.documentElement.classList.add('reduced');
+
+  // Classic NEON DRIVE card art: a low-poly sunset grid road (painted here, nothing to download)
+  function classicArt(ctx, w, h) {
+    var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#120726'); g.addColorStop(0.42, '#5a1660'); g.addColorStop(0.6, '#ff7a59'); g.addColorStop(0.61, '#1a0a2a'); g.addColorStop(1, '#07050f');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    var hy = h * 0.6, sr = Math.min(w, h) * 0.22;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, hy); ctx.clip();
+    var sg = ctx.createLinearGradient(0, hy - sr * 2, 0, hy); sg.addColorStop(0, '#ffe08a'); sg.addColorStop(1, '#ff3f8e'); ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(w / 2, hy, sr, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#5a1660'; for (var b = 0; b < 6; b++) ctx.fillRect(w / 2 - sr, hy - sr * (0.12 + b * 0.13), sr * 2, 2 + b * 0.8);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(56,242,255,.55)'; ctx.lineWidth = 1.2;
+    for (var i = -12; i <= 12; i++) { ctx.beginPath(); ctx.moveTo(w / 2 + i * 6, hy); ctx.lineTo(w / 2 + i * w * 0.12, h); ctx.stroke(); }
+    for (var j = 1; j < 12; j++) { var y = hy + (h - hy) * Math.pow(j / 12, 1.8); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.fillStyle = '#ff3fd2'; ctx.shadowColor = '#ff3fd2'; ctx.shadowBlur = 14; ctx.fillRect(w / 2 - 22, h * 0.8, 44, 10); ctx.shadowBlur = 0;
+  }
+
+  var D = [
+    { id: 'ward', name: 'HALCYON WARD', tag: 'Story district', accent: '#38f2ff', href: 'index.html', art: OASIS.art.neonCity,
+      line: 'Rain, neon and a city that remembers you. Walk, drive, take jobs and make friends.',
+      feats: ['Characters who remember your name and your favours', 'Jobs, races and deliveries that pay OC', 'Seamless walk and drive, rain and lightning'] },
+    { id: 'mega', name: 'THE MEGACITY', tag: 'Open district', accent: '#ff3fd2', href: '../neon-district/index.html', art: OASIS.art.neonDistrict,
+      line: 'An endless procedural megacity. Every seed is a new skyline to drift, hover and explore.',
+      feats: ['The VEYRA R: drift, nitro, hover mode, four cameras', 'Traffic, umbrella crowds, flying cars, sky rail', 'Live city controls: rain, fog, neon, day and night'] },
+    { id: 'classic', name: 'NEON DRIVE', tag: 'Classic · original', accent: '#ffc46a', href: 'play.html', art: classicArt, classic: true,
+      line: 'The original NEON DRIVE that started OASIS, exactly as it was.',
+      feats: ['The first OASIS game, kept untouched', 'Arcade driving, cash converts to OC'] }
+  ];
+
+  var last = store.get('neonCity.lastDistrict', 'ward'), sel = Math.max(0, D.findIndex(function (d) { return d.id === last; }));
+  var cards = document.getElementById('cards'), fade = document.getElementById('fade'), leaving = false;
+
+  function paint(canvas, fn) {
+    var r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(64, Math.round(r.width)), h = Math.max(64, Math.round(r.height));
+    canvas.width = w * dpr; canvas.height = h * dpr; var ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    try { (fn || classicArt)(ctx, w, h, 0); } catch (e) { ctx.fillStyle = '#1a0f33'; ctx.fillRect(0, 0, w, h); }
+  }
+
+  D.forEach(function (d, i) {
+    var b = document.createElement('button');
+    b.className = 'card' + (d.classic ? ' classic' : ''); b.style.setProperty('--accent', d.accent); b.dataset.i = i;
+    b.setAttribute('aria-label', 'Enter ' + d.name);
+    b.innerHTML = '<div class="art"><canvas></canvas><span class="tag">' + d.tag + '</span><span class="key">' + (i + 1) + '</span></div>' +
+      '<div class="body"><h2>' + d.name + '</h2><p>' + d.line + '</p>' + (d.classic ? '<p class="safe">Kept separate and safe: this is the original file, never changed.</p>' : '') +
+      '<ul>' + d.feats.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' +
+      '<span class="go">Enter ›</span>' + (d.id === last ? '<span class="last">Last visited</span>' : '') + '</div>';
+    b.addEventListener('mouseenter', function () { select(i, true); });
+    b.addEventListener('focus', function () { select(i, false); });
+    b.addEventListener('click', function () { enter(i); });
+    cards.appendChild(b);
+  });
+
+  var bg = document.getElementById('bg');
+  function select(i, fromHover) {
+    if (i === sel && cards.children[i].classList.contains('sel')) return;
+    sel = i;
+    Array.prototype.forEach.call(cards.children, function (c, k) { c.classList.toggle('sel', k === i); });
+    paint(bg, D[i].art);
+    if (fromHover && OASIS.sound && OASIS.sound.hover) try { OASIS.sound.hover(); } catch (e) {}
+  }
+  function paintAll() { Array.prototype.forEach.call(cards.children, function (c, k) { paint(c.querySelector('canvas'), D[k].art); }); paint(bg, D[sel].art); }
+
+  function enter(i) {
+    if (leaving) return; leaving = true;
+    var d = D[i]; store.set('neonCity.lastDistrict', d.id);
+    try { sessionStorage.setItem('oasis.returning', '1'); } catch (e) {}
+    fade.classList.remove('off');
+    setTimeout(function () { location.href = d.href; }, 450);
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (leaving) return;
+    if (e.key === 'Escape') { leaving = true; fade.classList.remove('off'); setTimeout(function () { location.href = '../../OASIS.html'; }, 350); }
+    else if (e.key >= '1' && e.key <= String(D.length)) enter(+e.key - 1);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { select((sel + 1) % D.length, false); cards.children[sel].focus(); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { select((sel + D.length - 1) % D.length, false); cards.children[sel].focus(); e.preventDefault(); }
+    else if (e.key === 'Enter' && document.activeElement === document.body) enter(sel);
+  });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(paintAll, 120); });
+  // coming back with the browser's Back button: undo the fade
+  window.addEventListener('pageshow', function () { leaving = false; requestAnimationFrame(function () { fade.classList.add('off'); }); });
+
+  paintAll(); select(sel, false);
+  requestAnimationFrame(function () { fade.classList.add('off'); });
+  window.NC_DISTRICTS = { list: D, enter: enter, select: select, selected: function () { return D[sel].id; } };
+})(window.OASIS);
+</script>
+</body></html>

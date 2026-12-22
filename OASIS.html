@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  OASIS OS · double-click this file to start (Chrome or Edge recommended).
+  No npm, no install, no server: everything is in these folders.
+  For the full-screen "OS" feel, use "Launch OASIS.bat" or press F11.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>OASIS</title>
+  <link rel="icon" href="assets/brand/mobius-logo.webp">
+  <link rel="stylesheet" href="os/css/os.css">
+  <link rel="stylesheet" href="os/shell/shell.css">
+  <link rel="stylesheet" href="os/shell/store.css">
+  <link rel="stylesheet" href="os/universe/universe.css">
+</head>
+<body>
+  <canvas id="stage" tabindex="0" aria-label="OASIS world dock. Use the arrow keys to choose a world and Enter to open it."></canvas>
+
+  <!-- top bar -->
+  <header class="bar">
+    <div class="brand"><img src="assets/brand/mobius-logo.webp" alt=""><span>oasis</span></div>
+    <div class="clock"></div>
+    <div class="right">
+      <button class="chip" id="oc-chip" title="OASIS Credits" aria-label="OASIS Credits"><span class="coin" aria-hidden="true"></span><span class="oc-amount">0</span><span class="oc-unit">OC</span></button>
+      <button class="chip" id="who-chip" title="O-Account" aria-label="O-Account"><span class="avatar">G</span><span class="who">Guest</span></button>
+      <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="icon-btn" id="fs-btn" title="Full screen (F11)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </header>
+
+  <!-- focused world -->
+  <section class="info" aria-live="polite">
+    <div class="title"></div>
+    <div class="tag"></div>
+    <div class="row">
+      <button class="arrow prev" aria-label="Previous world"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="dots"></div>
+      <button class="arrow next" aria-label="Next world"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="hint">Scroll or use ← → to browse · Enter to open</div>
+  </section>
+
+  <!-- panels -->
+  <aside class="panel" id="panel-wallet" aria-label="OASIS Credits"></aside>
+  <aside class="panel" id="panel-settings" aria-label="Settings"></aside>
+
+  <!-- full-screen reveal -->
+  <div class="reveal" role="dialog" aria-modal="true">
+    <div class="bg"></div><div class="shade"></div>
+    <div class="content"><div class="world"></div><div class="headline"></div><div class="sub"></div><div class="meta"></div></div>
+    <div class="close-hint"><kbd>Esc</kbd>Back to home</div>
+  </div>
+
+  <div class="toasts"></div>
+
+  <!-- boot -->
+  <div id="boot">
+    <div class="cover"></div>
+    <div class="lines"><div class="small"></div><div class="big"></div></div>
+    <div class="word"></div>
+    <div class="press">Press any key to start</div>
+    <div class="progress"><i></i></div>
+    <div class="skip">Engineered by the Oasis Brothers</div>
+  </div>
+
+  <div id="fatal" hidden style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:99;background:#000">
+    <div><img src="assets/brand/mobius-logo.webp" alt="" style="width:220px;mix-blend-mode:screen"><h1>OASIS can't start</h1><p style="max-width:520px;color:#aab"></p></div>
+  </div>
+
+  <!-- engine: Three.js r128 (local copy, MIT) + bloom -->
+  <script src="lib/three-r128/three.min.js"></script>
+  <script src="lib/three-r128/examples/js/shaders/CopyShader.js"></script>
+  <script src="lib/three-r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="lib/three-r128/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="lib/three-r128/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="lib/three-r128/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+  <!-- OASIS core -->
+  <script src="os/js/core.js"></script>
+  <script src="os/js/account.js"></script>
+  <script src="os/js/wallet.js"></script>
+  <script src="os/js/audio.js"></script>
+  <script src="os/js/worlds.js"></script>
+  <script src="os/js/icons.js"></script>
+
+  <!-- the living universe: shared simulation and your traveller (os/universe/README.md) -->
+  <script src="os/universe/universe.js"></script>
+  <script src="os/universe/traveller.js"></script>
+
+  <!-- worlds: add a new world by adding one line here (see worlds/_template/world.js) -->
+  <script src="worlds/neon-city/world.js"></script>
+  <script src="worlds/neon-district/world.js"></script>
+  <script src="worlds/digital-wilds/world.js"></script>
+  <script src="worlds/shattered-expanse/world.js"></script>
+  <script src="worlds/crownlands/world.js"></script>
+  <script src="worlds/pelagic-frontier/world.js"></script>
+  <script src="worlds/aetherreach/world.js"></script>
+  <script src="worlds/farpoint/world.js"></script>
+  <script src="worlds/land-of-the-gods/world.js"></script>
+  <script src="worlds/creator-worlds/world.js"></script>
+
+  <!-- shell -->
+  <script src="os/js/mobius.js"></script>
+  <script src="os/js/scene.js"></script>
+  <script src="os/js/dock.js"></script>
+  <script src="os/js/ui.js"></script>
+  <script src="os/js/boot.js"></script>
+
+  <!-- OS shell: tray, toolbox, calendar, personalise, O-Store, O-Account (also loaded inside worlds) -->
+  <script src="os/shell/shell.js"></script>
+  <script src="os/shell/tools.js"></script>
+  <script src="os/shell/calendar.js"></script>
+  <script src="os/shell/personalise.js"></script>
+  <script src="os/shell/store.js"></script>
+  <script src="os/shell/account-ui.js"></script>
+  <script src="apps/huddle/bridge.js"></script>
+  <script src="os/universe/gateway.js"></script>
+  <script src="os/universe/atlas.js"></script>
+  <script src="os/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+/* NEON CITY HUD accents. The kit provides the base HUD; this only recolours it and adds the speed readout. */
+:root { --acc: #38f2ff; --acc2: #ff3fd2; }
+#nc-speed { position: fixed; z-index: 21; right: 30px; bottom: 26px; text-align: right; pointer-events: none; opacity: 0; transform: translateY(6px); transition: all .4s cubic-bezier(.2,.8,.2,1); }
+#nc-speed.on { opacity: 1; transform: none; }
+#nc-speed b { display: block; font: 700 54px/1 'Pixelify Sans', monospace; color: #f2f5fb; text-shadow: 0 0 24px rgba(56,242,255,.45); letter-spacing: .02em; }
+#nc-speed small { font: 500 10px 'Pixelify Sans', monospace; letter-spacing: .3em; color: rgba(242,245,251,.55); }
+#nc-speed i { display: block; height: 2px; margin-top: 6px; background: linear-gradient(90deg, #38f2ff, #ff3fd2); transform-origin: right; box-shadow: 0 0 12px #38f2ff; }
+#nc-drift { position: fixed; z-index: 21; left: 50%; top: 17%; transform: translate(-50%, -8px) scale(.96); text-align: center; pointer-events: none; opacity: 0; transition: all .35s cubic-bezier(.2,.8,.2,1); }
+#nc-drift.on { opacity: 1; transform: translate(-50%, 0); }
+#nc-drift small { display: block; font: 500 10px 'Pixelify Sans', monospace; letter-spacing: .4em; color: rgba(255,211,110,.75); }
+#nc-drift b { display: block; font: 700 40px/1.05 'Pixelify Sans', monospace; color: #fff3d6; text-shadow: 0 0 22px rgba(255,160,60,.55); }
+#nc-drift i { font: 700 15px 'Pixelify Sans', monospace; font-style: normal; color: #ff3fd2; text-shadow: 0 0 12px rgba(255,63,210,.6); }
+@media (max-width: 600px) { #nc-drift b { font-size: 30px; } }
