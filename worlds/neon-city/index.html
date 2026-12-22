@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- CYBER CITY doorway. Classic NEON DRIVE (play.html) is the city now. The opening flight and world gates arrive here and go
+<!-- CYBER CITY doorway. Classic NEON DRIVE (cyber-city.html) is the city now. The opening flight and world gates arrive here and go
      straight in; the game's own OPEN WORLD button also points here and gets the district picker. -->
 <html lang="en" style="background:#fff"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>CYBER CITY</title>
 <script>
@@ -7,6 +7,6 @@
   var g = null; try { g = JSON.parse(sessionStorage.getItem('oasis.gate') || 'null'); sessionStorage.removeItem('oasis.gate'); } catch (e) {}
   var arriving = g && g.to === 'neon-city' && Date.now() - g.at < 60000;
   if (!arriving) document.documentElement.style.background = '#07050f';
-  location.replace(arriving ? 'play.html' : 'districts.html');
+  location.replace(arriving ? 'cyber-city.html' : 'districts.html');
 })();
 </script></head><body></body></html>

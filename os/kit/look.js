@@ -441,7 +441,7 @@
 
     /* ---- TAA (+ optional camera motion blur), right after the look pass while the image is still HDR */
     var hist = [new THREE.WebGLRenderTarget(4, 4, half), new THREE.WebGLRenderTarget(4, 4, half)], hi = 0;
-    var taaMat = null, blurMat = null, copyMat = null, prevVP = new THREE.Matrix4(), curVP = new THREE.Matrix4(), unjit = new THREE.Matrix4(), histOK = false, lastCamPos = new THREE.Vector3(1e9, 0, 0);
+    var taaMat = null, blurMat = null, blurRT = null, copyMat = null, prevVP = new THREE.Matrix4(), curVP = new THREE.Matrix4(), unjit = new THREE.Matrix4(), histOK = false, lastCamPos = new THREE.Vector3(1e9, 0, 0);
     look.taaOn = false; look.motionBlur = 0;
     var taaPass = new THREE.Pass(); taaPass.needsSwap = true;
     taaPass.render = function (r, writeBuffer, readBuffer) {
@@ -462,7 +462,12 @@
         if (!blurMat) blurMat = blurMaterial();
         var bu = blurMat.uniforms; bu.tDiffuse.value = src.texture; bu.tDepth.value = depth; bu.uInvProj.value.copy(camera.projectionMatrixInverse); bu.uCamWorld.value.copy(camera.matrixWorld);
         bu.uPrevVP.value.copy(prevVP); bu.uRes.value.set(w, h); bu.uAmount.value = look.motionBlur; bu.uFrame.value = frame % 64;
-        quad.render(r, out, blurMat);
+        // `out` owns the depth texture this pass reads: drawing straight into it is a feedback loop, which the browser refuses
+        // (the whole view goes black for as long as you move fast). Blur into a target of its own, then copy it across.
+        if (!copyMat) copyMat = copyMaterial();
+        if (!blurRT) blurRT = new THREE.WebGLRenderTarget(4, 4, half);
+        if (blurRT.width !== w || blurRT.height !== h) blurRT.setSize(w, h);
+        quad.render(r, blurRT, blurMat); copyMat.uniforms.tDiffuse.value = blurRT.texture; quad.render(r, out, copyMat);
       } else if (src !== readBuffer) { if (!copyMat) copyMat = copyMaterial(); copyMat.uniforms.tDiffuse.value = src.texture; quad.render(r, out, copyMat); }
       else { if (!copyMat) copyMat = copyMaterial(); copyMat.uniforms.tDiffuse.value = readBuffer.texture; quad.render(r, out, copyMat); }
       // this frame's un-jittered view-projection becomes next frame's history camera
