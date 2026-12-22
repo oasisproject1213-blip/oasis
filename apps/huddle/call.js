@@ -1,12 +1,11 @@
 /* =====================================================================================
-   HUDDLE CALLS · voice and video with one friend at a time (Google-Meet-style screen)
-   - Ring -> accept -> both sides add their microphone (and camera) to the existing
-     peer connection; renegotiation happens over the encrypted data channel.
-   - Voice is tuned for talking while playing: echo cancellation, noise suppression and
-     auto gain are on, mono Opus at up to 64 kbit/s.
-   - Mic, camera and screen share can be toggled mid-call; the other side is told so the
-     screen shows your picture or your avatar.
-   - Speaking rings come from a tiny analyser on each stream (no extra libraries).
+   HUDDLE CALLS · voice and video with one friend at a time
+   - Ring and answer travel through the OASIS server, which checks you are friends. Nothing of
+     your network is shared before you accept.
+   - After accepting, sound and picture go directly between the two of you (net.js), encrypted.
+   - Voice is tuned for talking while playing: echo cancellation, noise suppression, auto gain.
+   - Mic, camera and screen share can be toggled mid-call; the other side is told so the screen
+     shows your picture or your avatar.
    ===================================================================================== */
 (function (global) {
   'use strict';
@@ -93,7 +92,8 @@
 
   /* ---------------------------------------------------------------- the call */
   function setPhase(ph) { if (!cur) return; cur.phase = ph; E.emit('change', cur); }
-  function send(o) { if (cur) { o.cid = cur.cid; peers.send(cur.peer, o); } }
+  function wire(h, o) { H.data.signal(h, { k: 'call', m: o }); }          // through the server, which checks we are friends
+  function send(o) { if (cur) { o.cid = cur.cid; wire(cur.peer, o); } }
   function shareState() { if (cur) send({ t: 'cstate', mic: cur.mic, cam: cur.cam, screen: cur.screen }); }
 
   function attachLocal(stream) {
@@ -101,7 +101,7 @@
     meter('me', stream);
   }
   function addTracks() {
-    var p = peers.get(cur.peer); if (!p) return;
+    var p = peers.connect(cur.peer); if (!p) return;
     cur.senders = cur.senders || {};
     cur.local.getAudioTracks().forEach(function (t) { cur.senders.audio = p.pc.addTrack(t, cur.local); });
     cur.local.getVideoTracks().forEach(function (t) { cur.senders.video = p.pc.addTrack(t, cur.local); });
@@ -139,7 +139,6 @@
     /* ring a friend */
     start: function (h, kind) {
       if (cur) return Promise.reject(new Error('You are already in a call.'));
-      if (!peers.isOpen(h)) return Promise.reject(new Error('They are not online right now.'));
       cur = { peer: h, kind: kind, dir: 'out', cid: H.rid(8), phase: 'starting', mic: true, cam: false, screen: false, remoteState: { mic: true, cam: kind === 'video', screen: false } };
       E.emit('change', cur);
       return getMedia(kind === 'video').then(function (s) {
@@ -153,15 +152,15 @@
       stopRing(); setPhase('connecting');
       return getMedia(cur.kind === 'video').then(function (s) {
         if (!cur) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-        attachLocal(s); addTracks(); send({ t: 'accept' }); goLive();
+        attachLocal(s); clearTimeout(cur.timer); send({ t: 'accept' }); wire(H.me().id, { t: 'taken', cid: cur.cid }); addTracks(); goLive();
       }, function (e) { send({ t: 'decline', reason: 'nomic' }); call.hangup('nomic'); throw new Error(why(e)); });
     },
-    decline: function () { if (cur && cur.dir === 'in') { send({ t: 'decline' }); call.hangup('declined-by-me'); } },
+    decline: function () { if (cur && cur.dir === 'in') { send({ t: 'decline' }); wire(H.me().id, { t: 'taken', cid: cur.cid }); call.hangup('declined-by-me'); } },
     hangup: function (reason) {
       if (!cur) return; var c = cur; cur = null; stopRing(); clearTimeout(c.timer);
-      if (reason !== 'remote' && reason !== 'lost' && reason !== 'declined' && reason !== 'cancelled' && reason !== 'busy') try { c.cid && peers.send(c.peer, { t: 'end', cid: c.cid }); } catch (e) {}
+      if (reason !== 'remote' && reason !== 'lost' && reason !== 'declined' && reason !== 'missed' && reason !== 'busy' && reason !== 'elsewhere' && reason !== 'declined-by-me' && reason !== 'noanswer') try { c.cid && wire(c.peer, { t: 'end', cid: c.cid }); } catch (e) {}
       var p = peers.get(c.peer);
-      if (p && c.senders) Object.keys(c.senders).forEach(function (k) { try { p.pc.removeTrack(c.senders[k]); } catch (e) {} });
+      if (p) peers.drop(c.peer);
       if (c.local) c.local.getTracks().forEach(function (t) { t.stop(); });
       if (c.screenStream) c.screenStream.getTracks().forEach(function (t) { t.stop(); });
       unmeter('me'); unmeter('them');
@@ -206,17 +205,19 @@
         t.onended = stopScreen; shareState(); E.emit('change', cur);
       });
     },
-    /* data from the friend about the call */
+    /* another window or computer of mine answered or declined */
+    onMine: function (m) { if (cur && m.t === 'taken' && m.cid === cur.cid && cur.phase === 'incoming') call.hangup('elsewhere'); },
+    /* news from the friend about the call */
     onData: function (h, m) {
       if (m.t === 'ring') {
         if (cur && cur.peer === h && cur.dir === 'out' && cur.phase === 'ringing') {   // we called each other at once
-          if (h < H.me().handle) return;                                                // they will accept ours
+          if (h < H.me().id) return;                                                // they will accept ours
           stopRing(); clearTimeout(cur.timer); cur.dir = 'in'; cur.cid = m.cid; cur.phase = 'incoming'; return call.accept();
         }
-        if (cur) { peers.send(h, { t: 'busy', cid: m.cid }); E.emit('missed', h, m.kind, 'busy'); return; }
+        if (cur) { wire(h, { t: 'busy', cid: m.cid }); return; }
         cur = { peer: h, kind: m.kind === 'video' ? 'video' : 'voice', dir: 'in', cid: m.cid, phase: 'incoming', mic: true, cam: false, screen: false, remoteState: { mic: true, cam: m.kind === 'video', screen: false } };
         startRing('ring'); E.emit('change', cur);
-        cur.timer = setTimeout(function () { if (cur && cur.phase === 'incoming') { var k = cur.kind; call.hangup('cancelled'); E.emit('missed', h, k, 'timeout'); } }, RING_TIMEOUT + 2000);
+        cur.timer = setTimeout(function () { if (cur && cur.phase === 'incoming') { call.hangup('missed'); } }, RING_TIMEOUT + 2000);
         return;
       }
       if (!cur || cur.peer !== h || (m.cid && m.cid !== cur.cid)) return;
@@ -224,8 +225,8 @@
         case 'accept': if (cur.dir === 'out' && cur.phase === 'ringing') { clearTimeout(cur.timer); addTracks(); goLive(); } break;
         case 'decline': call.hangup('declined'); break;
         case 'busy': call.hangup('busy'); break;
-        case 'cancel': { var k = cur.kind; call.hangup('cancelled'); E.emit('missed', h, k, 'cancel'); } break;
-        case 'end': call.hangup('remote'); break;
+        case 'cancel': call.hangup('missed'); break;
+        case 'end': call.hangup(cur.phase === 'incoming' ? 'missed' : 'remote'); break;
         case 'cstate': cur.remoteState = { mic: !!m.mic, cam: !!m.cam, screen: !!m.screen }; E.emit('change', cur); break;
       }
     },

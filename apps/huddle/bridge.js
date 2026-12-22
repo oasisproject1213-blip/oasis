@@ -14,7 +14,7 @@
   var doc = document, shell = OASIS.shell, g = window, S = OASIS.settings;
   var BASE = shell.base || '';
   var URL_ = BASE + 'apps/huddle/index.html';
-  var ID = Math.random().toString(36).slice(2, 10), active = Date.now(), status = {};
+  var ID = Math.random().toString(36).slice(2, 10), active = Date.now(), status = {}, lastFrom = '', want = '';
   var bc = null; try { bc = new BroadcastChannel('oasis-huddle-bridge'); } catch (e) { return; }
   function post(m) { try { bc.postMessage(m); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -29,7 +29,7 @@
   css.textContent =
     '#huddle-layer{position:fixed;z-index:69;left:14px;top:14px;right:14px;bottom:calc(var(--s,54px) + 34px);border-radius:26px;overflow:hidden;' +
     'box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);opacity:0;transform:translateY(26px) scale(.965);transform-origin:85% 100%;pointer-events:none;visibility:hidden;' +
-    'transition:opacity .34s cubic-bezier(.2,.9,.25,1),transform .5s cubic-bezier(.2,1.25,.3,1),visibility 0s linear .5s;background:#05060f}' +
+    'transition:opacity .34s cubic-bezier(.2,.9,.25,1),transform .5s cubic-bezier(.2,1.25,.3,1),visibility 0s linear .5s;background:#1a1412}' +
     '#huddle-layer.open{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .3s cubic-bezier(.2,.9,.25,1),transform .55s cubic-bezier(.2,1.3,.3,1),visibility 0s}' +
     '#huddle-layer iframe{width:100%;height:100%;border:0;display:block;background:transparent}' +
     '.o-reduced #huddle-layer{transition:none}' +
@@ -47,17 +47,20 @@
     frame.src = URL_ + '?embed' + (hash || '');
     layer.appendChild(frame); doc.body.appendChild(layer);
   }
+  /* let Huddle know when it can be seen, so it only marks messages read when you really see them */
+  function tell(what) { try { frame.contentWindow.postMessage({ huddle: what }, '*'); } catch (e) {} }
   function openHuddle(hash) {
     if (shell.isOpen()) shell.close(true);
-    ensureLayer(hash);
-    isOpen = true; layer.classList.add('open'); if (btn) btn.classList.add('on');
-    if (hash === '#chat' && status.lastFrom) post({ cmd: 'open-chat', handle: status.lastFrom });
+    ensureLayer('#open');
+    isOpen = true; tell('shown'); layer.classList.add('open'); if (btn) btn.classList.add('on');
+    if (hash === '#chat' && lastFrom) post({ cmd: 'open-chat', handle: lastFrom });
+    if (hash === '#friends') post({ cmd: 'open-chat', handle: '' });
     requestAnimationFrame(function () { try { frame.contentWindow.focus(); } catch (e) {} });
     shell.sfx && shell.sfx.open && shell.sfx.open();
     OASIS.emit('shell-modal', true);
   }
   function closeHuddle(quiet) {
-    if (!isOpen) return; isOpen = false;
+    if (!isOpen) return; isOpen = false; tell('hidden');
     layer.classList.remove('open'); if (btn) btn.classList.remove('on');
     if (!quiet) { shell.sfx && shell.sfx.close && shell.sfx.close(); OASIS.emit('shell-modal', false); }
     try { window.focus(); } catch (e) {}
@@ -67,6 +70,9 @@
   window.addEventListener('message', function (e) {
     var d = e.data; if (!d || !frame || e.source !== frame.contentWindow) return;
     if (d.huddle === 'close') closeHuddle();
+    if (d.huddle === 'ready') { if (isOpen) tell('shown'); if (want) { post({ cmd: 'open-chat', handle: want }); want = ''; } }
+    if (d.huddle === 'show' && !isOpen) openHuddle();
+    if (d.huddle === 'account-changed') { try { sessionStorage.setItem('oasis.huddle.reopen', '1'); sessionStorage.setItem('oasis.returning', '1'); } catch (er) {} location.reload(); }
     if (d.huddle === 'home') { closeHuddle(); goHome(); }
   });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen) { e.preventDefault(); e.stopImmediatePropagation(); closeHuddle(); } }, true);
@@ -131,15 +137,24 @@
       case 'status': status = m; badge(); break;
       case 'notify':
         if (doc.visibilityState !== 'visible') break;
-        status.lastFrom = m.from;
+        lastFrom = m.from;
         if (m.kind === 'invite') {
           shell.toast('<b>🎮 ' + esc(m.name) + ' invited you to ' + esc(m.wname) + '</b><br>' + (m.note ? '“' + esc(m.note) + '” · ' : '') + 'click to join', { life: 12, onClick: function () { post({ cmd: 'invite-joined', from: m.from, id: m.id }); goWorld(m.entry); } });
           shell.sfx && shell.sfx.chime && shell.sfx.chime();
         } else {
-          shell.toast('<b>' + esc(m.name) + '</b> on Huddle<br>' + esc(m.text), { life: 5, onClick: function () { openHuddle('#chat'); } });
+          shell.toast('<b>' + esc(m.name) + '</b> on Huddle<br>' + esc(m.text), { life: 5, onClick: function () { lastFrom = m.from; openHuddle(m.from ? '#chat' : '#friends'); } });
         }
         break;
     }
   };
   post({ cmd: 'who' });
+
+  /* ---------------------------------------------------------------- after a sign-in that switched O-Account: come back to Huddle */
+  try { if (sessionStorage.getItem('oasis.huddle.reopen')) { sessionStorage.removeItem('oasis.huddle.reopen'); setTimeout(function () { openHuddle(); }, 600); } } catch (e) {}
+  /* on the home screen, keep Huddle running quietly once you are signed in, so messages and calls reach you */
+  function warm() {
+    if (layer || !shell.home || !OASIS.cloud || !OASIS.cloud.configured() || !OASIS.cloud.link() || (OASIS.account && OASIS.account.locked())) return;
+    ensureLayer('');
+  }
+  setTimeout(function () { if (g.requestIdleCallback) g.requestIdleCallback(warm, { timeout: 6000 }); else warm(); }, 8000);
 })(window.OASIS);

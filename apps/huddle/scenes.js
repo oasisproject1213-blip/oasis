@@ -1,7 +1,7 @@
 /* =====================================================================================
-   HUDDLE SCENES · the seven theme backgrounds, painted in code (original art, no downloads)
+   HUDDLE SCENES · the eight theme backgrounds, painted in code (original art, no downloads)
    Each scene = paint(ctx, w, h) for the still picture (drawn ONCE per resize into a cached
-   canvas) + a small particle layer (rain, leaves, snow, petals, sand, stars). Kept light on
+   canvas) + a small particle layer (embers, rain, leaves, snow, petals, sand, stars). Kept light on
    purpose: <= 90 particles, capped resolution, pauses when the window is hidden.
    The art only shows around the panels; content always sits on solid surfaces.
    ===================================================================================== */
@@ -26,8 +26,23 @@
   function tree(ctx, x, base, s, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, base - s * 2.4); ctx.lineTo(x + s * .7, base - s * .2); ctx.lineTo(x - s * .7, base - s * .2); ctx.closePath(); ctx.fill(); ctx.fillRect(x - s * .08, base - s * .25, s * .16, s * .3); }
   function roundTree(ctx, x, base, s, c, trunk) { ctx.fillStyle = trunk; ctx.fillRect(x - s * .08, base - s * 1.2, s * .16, s * 1.2); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, base - s * 1.55, s * .75, s * .6, 0, 0, 7); ctx.fill(); }
 
-  /* ------------------------------------------------------------------ the seven scenes */
+  /* ------------------------------------------------------------------ the scenes */
   var S = {};
+
+  S.hearth = {
+    name: 'Hearth', note: 'Lamplight on a quiet evening',
+    paint: function (ctx, w, h) {
+      ctx.fillStyle = lin(ctx, 0, 0, 0, h, [[0, '#1c1513'], [.6, '#2a1d18'], [1, '#3a2419']]); ctx.fillRect(0, 0, w, h);
+      blob(ctx, w * .16, h * 1.02, Math.max(w, h) * .62, 'rgba(255,140,66,.34)');      // the fire, out of sight below
+      blob(ctx, w * .9, h * .12, Math.max(w, h) * .42, 'rgba(255,196,128,.17)');       // a lamp in the corner
+      blob(ctx, w * .6, h * .7, Math.max(w, h) * .3, 'rgba(150,64,44,.2)');
+      var r = rng(17); for (var i = 0; i < 16; i++) { var s = h * (.02 + r() * .05); blob(ctx, r() * w, h * (.1 + r() * .8), s, 'rgba(255,205,150,' + (.05 + r() * .09) + ')'); }   // out-of-focus lights
+      ctx.globalAlpha = .035; for (i = 0; i < 1400; i++) { ctx.fillStyle = r() < .5 ? '#fff' : '#000'; ctx.fillRect(r() * w, r() * h, 1.5, 1.5); } ctx.globalAlpha = 1;   // a little grain, so the glow never bands
+    },
+    particles: { n: 22, make: function (r, w, h) { return { x: r() * w, y: r() * h, s: .8 + r() * 1.5, v: 7 + r() * 13, p: r() * 6 }; },
+      step: function (p, dt, w, h, r, t) { p.y -= p.v * dt; p.x += Math.sin(t * .5 + p.p) * 7 * dt; if (p.y < -4) { p.y = h + 4; p.x = r() * w; } },
+      draw: function (ctx, p, t) { ctx.globalAlpha = .22 + .4 * Math.abs(Math.sin(t * .7 + p.p)); ctx.fillStyle = '#ffc78a'; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.fill(); } }
+  };
 
   S.summer = {
     name: 'Summer', note: 'Warm sun, calm sea',
@@ -156,11 +171,11 @@
     ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
-  var ORDER = ['summer', 'monsoon', 'autumn', 'winter', 'spring', 'desert', 'space'];
+  var ORDER = ['hearth', 'summer', 'monsoon', 'autumn', 'winter', 'spring', 'desert', 'space'];
 
   /* ------------------------------------------------------------------ the live background */
-  var canvas, ctx, still = null, theme = 'space', parts = [], W = 0, Hh = 0, dpr = 1, raf = 0, last = 0, t0 = performance.now();
-  var calm = false;
+  var canvas, ctx, still = null, theme = 'hearth', parts = [], W = 0, Hh = 0, dpr = 1, raf = 0, last = 0, t0 = performance.now();
+  var calm = false, paused = false;
   function resize() {
     if (!canvas) return;
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -181,16 +196,17 @@
     ctx.globalAlpha = 1;
   }
   function loop(ts) {
-    raf = 0; if (document.hidden || calm) return;
+    raf = 0; if (document.hidden || calm || paused) return;
     var dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts;
     draw(dt); raf = requestAnimationFrame(loop);
   }
-  function kick() { if (!raf && !calm && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } }
+  function kick() { if (!raf && !calm && !paused && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } }
 
   H.scenes = {
     order: ORDER, info: S,
     mount: function (el) { canvas = el; ctx = el.getContext('2d'); window.addEventListener('resize', function () { clearTimeout(resize._t); resize._t = setTimeout(resize, 120); }); document.addEventListener('visibilitychange', kick); },
-    set: function (id, isCalm) { theme = S[id] ? id : 'space'; calm = !!isCalm; resize(); kick(); },
+    set: function (id, isCalm) { var was = theme + calm; theme = S[id] ? id : 'hearth'; calm = !!isCalm; if (!still || was !== theme + calm) resize(); kick(); },
+    pause: function (on) { paused = !!on; kick(); },
     thumb: function (cv, id) { var w = cv.width = 300, h = cv.height = 170, c = cv.getContext('2d'); S[id].paint(c, w, h); var pd = S[id].particles; if (pd) { var r = rng(5); for (var i = 0; i < Math.min(pd.n, 40); i++) { var p = pd.make(r, w, h); pd.draw(c, p, 1.3); } c.globalAlpha = 1; } }
   };
 })(window);

@@ -1,19 +1,19 @@
 /* =====================================================================================
-   HUDDLE APP · the interface and the rules
-   Friends only: you can only chat with, invite or call people who accepted your friend
-   request. Block works instantly (they can't reach you at all). Report blocks and keeps a
-   record on this computer (OASIS has no moderation server yet).
-   Nothing is stored on any server: chats, pictures and friends live in this browser.
+   HUDDLE APP · the interface
+   An O-Account signed in to the OASIS server is required: without one this file shows only the
+   sign-in screen. That screen is a courtesy; the real gate is the server, which answers nobody
+   without a live session and decides who may see each chat and file (see data.js and the
+   database rules). Nothing here grants access.
+   Friends only: people can message, call, invite or add you to a group only after you accept.
    ===================================================================================== */
 (function (global) {
   'use strict';
-  var H = global.HUDDLE, OASIS = global.OASIS, doc = document;
+  var H = global.HUDDLE, OASIS = global.OASIS, doc = document, D = H.data, S = D.S, cloud = OASIS.cloud, A = OASIS.account;
   var $ = function (s, r) { return (r || doc).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-  var ROOT = '../../';                       // OASIS folder, seen from apps/huddle/
-  var INVITE_LIFE = 30 * 60 * 1000;          // invites expire after 30 minutes
-  var HUES = (OASIS.account && OASIS.account.HUES) || ['#ff6ad5', '#ffd36e', '#7dffb2', '#6fd6ff', '#9a7dff', '#ff8a5c', '#5cffe9', '#e8f0ff'];
+  var ROOT = '../../', HUES = A.HUES, EMBED = /[?&]embed/.test(location.search) && global.parent !== global;
+  var COARSE = !!(global.matchMedia && matchMedia('(pointer: coarse)').matches);
 
   /* ================================================================ icons */
   var P = {
@@ -50,114 +50,114 @@
     out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>',
     smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><circle cx="9.2" cy="10" r=".7"/><circle cx="14.8" cy="10" r=".7"/>',
     mobius: '<path d="M12 12c-1.6-2.4-3.2-4-5.3-4A4 4 0 0 0 2.8 12a4 4 0 0 0 3.9 4c2.1 0 3.7-1.6 5.3-4s3.2-4 5.3-4a4 4 0 0 1 3.9 4 4 4 0 0 1-3.9 4c-2.1 0-3.7-1.6-5.3-4z"/>',
-    speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
+    speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', /* added for chats, files and groups */
+    clip: '<path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.3-7.3"/>',
+    file: '<path d="M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13.5 3.5V8.5h5"/>',
+    down: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
+    reply: '<path d="M9.5 6L4 11.5 9.5 17M4.5 11.5H14a6 6 0 0 1 6 6V19"/>',
+    edit: '<path d="M4.5 19.5l1-4L16 5a2 2 0 0 1 3 3L8.5 18.5z"/><path d="M14.5 6.5l3 3"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10.3 10.5v5.2M13.7 10.5v5.2"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/>',
+    bellOff: '<path d="M4 4l16 16M8.2 6A5.5 5.5 0 0 1 17.5 10c0 2.2.4 3.8.9 4.9M6.6 9.2c-.1 5.6-2.1 7.3-2.1 7.3h12"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M13.5 9.5l1.500 1.500"/>',
+    cloudOff: '<path d="M4 4l16 16M8.5 7.2A5.5 5.5 0 0 1 17 10.5a4 4 0 0 1 2.7 6.5M16 18.5H7.5a4.5 4.5 0 0 1-1.3-8.8"/>'
   };
   function ic(n, cls) { return '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
   H.icon = ic;
 
-  /* ================================================================ storage (per O-Account, or per demo tab) */
-  var demo = /#demo/.test(location.hash) || (function () { try { return !!sessionStorage.getItem('huddle.demo'); } catch (e) { return false; } })();
-  var NS;
-  if (demo) {
-    try { NS = sessionStorage.getItem('huddle.demo') || ('demo' + H.rid(6)); sessionStorage.setItem('huddle.demo', NS); } catch (e) { NS = 'demo' + H.rid(6); }
-  } else NS = (OASIS.account ? OASIS.account.current().id : 'guest');
-  var mem = {};
-  var DB = {
-    get: function (k, d) {
-      if (demo) { try { var v = sessionStorage.getItem('huddle.' + NS + '.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } }
-      return OASIS.store.get('huddle.' + NS + '.' + k, d);
-    },
-    set: function (k, v) {
-      if (demo) { mem[k] = v; try { sessionStorage.setItem('huddle.' + NS + '.' + k, JSON.stringify(v)); } catch (e) {} return; }
-      if (!OASIS.store.set('huddle.' + NS + '.' + k, v)) toast('Storage is full', 'Older pictures may not be saved. Clear old chats in Settings.');
-    }
-  };
-  /* pictures live in IndexedDB (big), with a memory fallback */
-  var IMG = (function () {
-    var dbp = null, cache = {};
-    function db() {
-      if (dbp) return dbp;
-      dbp = new Promise(function (res) { try { var r = indexedDB.open('oasis-huddle', 1); r.onupgradeneeded = function () { r.result.createObjectStore('img'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; } catch (e) { res(null); } });
-      return dbp;
-    }
-    return {
-      put: function (id, data) { cache[id] = data; db().then(function (d) { if (d) try { d.transaction('img', 'readwrite').objectStore('img').put(data, NS + ':' + id); } catch (e) {} }); },
-      get: function (id) {
-        if (cache[id]) return Promise.resolve(cache[id]);
-        return db().then(function (d) { return d ? new Promise(function (res) { try { var r = d.transaction('img').objectStore('img').get(NS + ':' + id); r.onsuccess = function () { if (r.result) cache[id] = r.result; res(r.result || null); }; r.onerror = function () { res(null); }; } catch (e) { res(null); } }) : null; });
-      }
-    };
-  })();
-
-  /* ================================================================ preferences */
-  var EMBED = /[?&]embed/.test(location.search) && global.parent !== global;
+  /* ================================================================ preferences (per O-Account, on this computer) */
+  var NS = A.current().id, PKEY = 'huddle.' + NS + '.prefs', saved = OASIS.store.get(PKEY, null);
   function toOS(what) { try { global.parent.postMessage({ huddle: what }, '*'); } catch (e) {} }
-  var PDEF = { theme: 'space', calm: false, bigText: false, sounds: true, notify: false, mode: demo ? 'local' : 'cloud', server: '', mic: '', cam: '', speaker: '', noise: true, requests: 'everyone' };
-  var prefs = Object.assign({}, PDEF, DB.get('prefs', {}));
-  if (OASIS.settings && OASIS.settings.get('reducedMotion') && DB.get('prefs', null) === null) prefs.calm = true;
-  if (!prefs.v2) { prefs.v2 = 1; if (!demo) prefs.mode = 'cloud'; DB.set('prefs', prefs); }   // 2026-11-29: Online (worldwide) is the default
-  H.prefs = { get: function (k) { return prefs[k]; }, set: function (k, v) { prefs[k] = v; DB.set('prefs', prefs); applyLook(); } };
+  var prefs = Object.assign({ theme: 'hearth', calm: false, bigText: false, sounds: true, notify: false, mic: '', cam: '', speaker: '', noise: true, locale: '', clock: 'auto' }, saved || {});
+  if (!saved && (OASIS.settings && OASIS.settings.get('reducedMotion') || global.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) prefs.calm = true;
+  H.prefs = { get: function (k) { return prefs[k]; }, set: function (k, v) { prefs[k] = v; OASIS.store.set(PKEY, prefs); applyLook(); } };
   function applyLook() {
     doc.body.dataset.theme = prefs.theme;
-    doc.body.classList.toggle('h-calm', !!prefs.calm);
-    doc.body.classList.toggle('h-big-text', !!prefs.bigText);
+    doc.body.classList.toggle('h-calm', !!prefs.calm); doc.body.classList.toggle('h-big-text', !!prefs.bigText);
     H.scenes.set(prefs.theme, prefs.calm);
     var ra = $('#h-remote-audio'); if (ra && prefs.speaker && ra.setSinkId) ra.setSinkId(prefs.speaker).catch(function () {});
   }
 
-  /* ================================================================ state */
-  var profile = DB.get('profile', null);            // {handle, name, hue, created, pub, priv}
-  var friends = DB.get('friends', {});              // handle -> {handle, name, hue, state: friend|out|in, key, since, seen}
-  var blocked = DB.get('blocked', {});              // handle -> {at, reported, reason, note}
-  var chats = DB.get('chats', {});                  // handle -> [messages]
-  var unread = DB.get('unread', {});
-  var reports = DB.get('reports', []);
-  var ui = { view: 'chats', open: null, conn: 'off', typing: {}, verify: {}, mismatch: {}, rate: {} };
-  var link = null, peers = new H.Peers();
-  H.me = function () { return profile || {}; };
-  function saveFriends() { DB.set('friends', friends); }
-  function saveChats() {
-    Object.keys(chats).forEach(function (h) { if (chats[h].length > 300) chats[h] = chats[h].slice(-300); });
-    DB.set('chats', chats);
+  /* ================================================================ dates, times and sizes, written the way the reader's part of the world writes them */
+  var fmtCache = {};
+  function F(kind, opts) {
+    var k = kind + '|' + prefs.locale + '|' + JSON.stringify(opts);
+    if (!fmtCache[k]) { try { fmtCache[k] = new Intl[kind](prefs.locale || undefined, opts); } catch (e) { fmtCache[k] = new Intl[kind](undefined, opts); } }
+    return fmtCache[k];
   }
-  function isFriend(h) { return friends[h] && friends[h].state === 'friend'; }
-  function online(h) { return peers.isOpen(h); }
-  function nameOf(h) { return (friends[h] && friends[h].name) || h; }
-  function hueOf(h) { return HUES[((friends[h] && friends[h].hue) || 0) % HUES.length]; }
-  function av(h, cls, dot) {
-    var f = h === (profile && profile.handle) ? profile : friends[h] || { name: h, hue: 0 };
-    return '<span class="h-av ' + (cls || '') + '" data-av="' + esc(h) + '" style="--c:' + HUES[(f.hue || 0) % HUES.length] + '">' + esc((f.name || h || '?').charAt(0).toUpperCase()) +
-      (dot ? '<i class="dot' + (online(h) ? ' on' : '') + '"></i>' : '') + '</span>';
-  }
-  function fmtTime(ts) { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-  function fmtDay(ts) {
-    var d = new Date(ts), t = new Date(); var y = new Date(); y.setDate(t.getDate() - 1);
-    if (d.toDateString() === t.toDateString()) return 'Today';
-    if (d.toDateString() === y.toDateString()) return 'Yesterday';
-    return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
-  }
-  function fmtDur(ms) { var s = Math.round(ms / 1000), m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
+  function clock(o) { if (prefs.clock === '12') o.hour12 = true; if (prefs.clock === '24') o.hourCycle = 'h23'; return o; }
+  function day0(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function daysAgo(t) { return Math.round((day0(D.now()) - day0(t)) / 864e5); }
+  var U = {
+    time: function (t) { return F('DateTimeFormat', clock({ hour: 'numeric', minute: '2-digit' })).format(t); },
+    full: function (t) { return F('DateTimeFormat', clock({ dateStyle: 'full', timeStyle: 'short' })).format(t); },
+    day: function (t) {
+      var n = daysAgo(t);
+      if (n >= 0 && n < 2) { return n ? 'Yesterday' : 'Today'; }
+      return F('DateTimeFormat', n >= 0 && n < 7 ? { weekday: 'long' } : n < 300 ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' }).format(t);
+    },
+    short: function (t) { var n = daysAgo(t); return n <= 0 ? U.time(t) : F('DateTimeFormat', n < 7 ? { weekday: 'short' } : n < 300 ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: '2-digit' }).format(t); },
+    ago: function (t) {
+      var m = Math.round((D.now() - t) / 60000), f = REL;
+      return m < 2 ? 'just now' : m < 60 ? f.format(-m, 'minute') : m < 1440 ? f.format(-Math.round(m / 60), 'hour') : f.format(-Math.max(1, daysAgo(t)), 'day');
+    },
+    dur: function (ms) { var s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = function (n) { return (n < 10 ? '0' : '') + n; }; return (h ? h + ':' + p(m) : m) + ':' + p(s % 60); },
+    size: function (b) { var u = b < 1000 ? ['byte', b, 0] : b < 1e6 ? ['kilobyte', b / 1e3, 0] : ['megabyte', b / 1e6, 1]; return F('NumberFormat', { style: 'unit', unit: u[0], unitDisplay: 'short', maximumFractionDigits: u[2] }).format(u[1]); }
+  };
+  var REL = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });      // these words belong to Huddle's own language
+  function T(m) { return m._t || (m._t = Date.parse(m.at)); }
 
-  /* ================================================================ sounds + toasts + notifications */
-  function chime(kind) {
-    if (!prefs.sounds) return; var t = H.tones; if (!t) return;
-    var c; try { c = new (global.AudioContext || global.webkitAudioContext)(); } catch (e) { return; }
-    var seq = kind === 'invite' ? [[784, 0], [987.8, .09], [1318.5, .18], [1568, .27]] : kind === 'friend' ? [[659.3, 0], [880, .1]] : [[880, 0], [1174.7, .08]];
-    seq.forEach(function (s) { var o = c.createOscillator(), g = c.createGain(), at = c.currentTime + s[1]; o.type = 'sine'; o.frequency.value = s[0]; g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.05, at + .01); g.gain.exponentialRampToValueAtTime(.0001, at + .35); o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + .4); });
-    setTimeout(function () { c.close(); }, 1200);
+  /* ================================================================ state and small helpers */
+  var ui = { gate: 'loading', view: 'chats', open: null, q: '', typing: {}, staged: {}, reply: null, edit: null, newFrom: null, newId: null, away: 0, shown: !EMBED || /#open/.test(location.hash) };
+  H.me = function () { return S.me || {}; };
+  function person(id) { return D.person(id) || { id: id, name: 'Deleted account', handle: 'deleted', hue: 7 }; }
+  function nameOf(id) { return person(id).name; }
+  function iso(n) { return '\u2068' + n + '\u2069'; }      // keeps a right-to-left name from flipping the sentence around it
+  function first(id) { return id === S.me.id ? 'You' : nameOf(id); }
+  function friendIds(st) { return Object.keys(S.friends).filter(function (id) { return S.friends[id].state === (st || 'friend'); }); }
+  function isFriend(id) { return !!S.friends[id] && S.friends[id].state === 'friend'; }
+  function byPresence(a, b) { return D.online(b) - D.online(a) || nameOf(a).localeCompare(nameOf(b)); }
+  function other(c) { var m = c.members.filter(function (x) { return x.id !== S.me.id; })[0]; return m ? m.id : null; }
+  function convList() { return Object.keys(S.convs).map(function (k) { return S.convs[k]; }); }
+  function dmOf(id) { return convList().filter(function (c) { return c.kind === 'dm' && other(c) === id; })[0]; }
+  function title(c) { return c.kind === 'group' ? c.title : other(c) ? nameOf(other(c)) : 'Deleted account'; }
+  function openPeer() { var c = ui.view === 'chats' && S.convs[ui.open]; return c && c.kind === 'dm' ? other(c) : null; }
+  function letter(s) { return esc((Array.from(s || '?')[0] || '?').toLocaleUpperCase()); }
+  function av(id, cls, dot) {
+    var p = S.me && id === S.me.id ? S.me : person(id);
+    return '<span class="h-av ' + (cls || '') + '" data-av="' + esc(id) + '" style="--c:' + HUES[(p.hue || 0) % 8] + '" aria-hidden="true">' + letter(p.name) + (dot ? '<i class="dot' + (D.online(id) ? ' on' : '') + '" data-dot="' + esc(id) + '"></i>' : '') + '</span>';
   }
-  function toast(title, text, opts) {
-    opts = opts || {};
-    var t = doc.createElement('div'); t.className = 'h-toast';
-    t.innerHTML = (opts.av ? av(opts.av, 's') : '') + '<div class="t"><b>' + esc(title) + '</b>' + esc(text || '') + '</div>' + (opts.btn ? '<button class="h-btn sm pri">' + esc(opts.btn) + '</button>' : '');
-    $('#h-toasts').appendChild(t);
-    var kill = function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 300); };
-    t.addEventListener('click', function (e) { if (opts.onClick) opts.onClick(e); kill(); });
-    setTimeout(kill, opts.life || 4500);
+  function cav(c, cls) { return c.kind === 'dm' ? av(other(c) || '', cls, isFriend(other(c))) : '<span class="h-av grp ' + (cls || '') + '" style="--c:' + HUES[(c.hue || 0) % 8] + '" aria-hidden="true">' + letter(c.title) + '</span>'; }
+  function why(e) { return e && e.message || 'Something went wrong. Try again.'; }
+  function oops(t) { return function (e) { toast(t, why(e), { bad: 1 }); }; }
+  function busy(btn, on) { if (btn) { btn.disabled = on; btn.classList.toggle('busy', on); } }
+
+  /* ================================================================ sounds, toasts, notifications */
+  var snd = null;
+  function chime(kind) {                                                     // soft wooden taps and warm bells, never sharp
+    if (!prefs.sounds) return;
+    try { snd = snd || new (global.AudioContext || global.webkitAudioContext)(); if (snd.state === 'suspended') snd.resume(); } catch (e) { return; }
+    var seq = { invite: [[523, 0], [659, .09], [784, .18], [1047, .27]], friend: [[523, 0], [784, .1]], msg: [[659, 0], [880, .075]], send: [[440, 0, .03, .09]], react: [[988, 0, .02, .12]] }[kind] || [];
+    seq.forEach(function (s) {
+      var o = snd.createOscillator(), g = snd.createGain(), f = snd.createBiquadFilter(), at = snd.currentTime + s[1], v = s[2] || .05, d = s[3] || .38;
+      o.type = 'triangle'; o.frequency.setValueAtTime(s[0], at); if (kind === 'send') o.frequency.exponentialRampToValueAtTime(s[0] * 1.5, at + .06);
+      f.type = 'lowpass'; f.frequency.value = 2200;
+      g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(v, at + .008); g.gain.exponentialRampToValueAtTime(.0001, at + d);
+      o.connect(f); f.connect(g); g.connect(snd.destination); o.start(at); o.stop(at + d + .05);
+    });
   }
-  function desktopNote(title, body) {
-    if (!prefs.notify || doc.hasFocus() || !global.Notification || Notification.permission !== 'granted') return;
-    try { var n = new Notification(title, { body: body, icon: 'huddle-icon.svg', silent: true }); n.onclick = function () { global.focus(); n.close(); }; } catch (e) {}
+  function toast(t, text, o) {
+    o = o || {}; var el = doc.createElement(o.onClick ? 'button' : 'div'), box = $('#h-toasts'); el.className = 'h-toast' + (o.bad ? ' bad' : '');
+    el.innerHTML = (o.av ? av(o.av, 's') : o.bad ? ic('warn') : '') + '<span class="t"><b dir="auto">' + esc(t) + '</b>' + (text ? '<span dir="auto">' + esc(text) + '</span>' : '') + '</span>' + (o.btn ? '<span class="h-btn sm pri">' + esc(o.btn) + '</span>' : '');
+    while (box.children.length > 2) box.firstChild.remove(); box.appendChild(el);
+    var kill = function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 260); };
+    el.addEventListener('click', function () { if (o.onClick) o.onClick(); kill(); }); setTimeout(kill, o.life || (o.bad ? 6500 : 4200));
+  }
+  function active() { return ui.shown && !doc.hidden && doc.hasFocus(); }
+  function desktopNote(t, body, then) {
+    if (!prefs.notify || active() || !global.Notification || Notification.permission !== 'granted') return;
+    try { var n = new Notification(t, { body: body, icon: 'huddle-icon.svg', silent: true, tag: 'huddle-' + t }); n.onclick = function () { global.focus(); toOS('show'); if (then) then(); n.close(); }; } catch (e) {}
   }
 
   /* ================================================================ bridge to OASIS windows (join worlds, capture, toasts) */
@@ -170,8 +170,8 @@
       if (m.cmd === 'here') { homes[m.id] = { at: Date.now(), active: m.active || 0, page: m.page }; return; }
       if (m.cmd === 'capture-result' && waits[m.rid]) { waits[m.rid](m.data); delete waits[m.rid]; return; }
       if (m.cmd === 'focus') { try { global.focus(); } catch (er) {} return; }
-      if (m.cmd === 'open-chat' && m.handle && isFriend(m.handle)) { try { global.focus(); } catch (er) {} openChat(m.handle); return; }
-      if (m.cmd === 'invite-joined' && m.from && m.id) { setInviteState(m.from, m.id, 'accepted', true); return; }
+      if (m.cmd === 'open-chat') { if (S.convs[m.handle]) openChat(m.handle); else if (S.me && !m.handle) go('friends'); return; }
+      if (m.cmd === 'invite-joined' && m.id && S.me) { D.call('hud_invite_reply', { p_id: m.id, p_yes: true }).catch(function () {}); return; }
       if (m.cmd === 'who') pushStatus();
     };
     function find() {
@@ -195,458 +195,380 @@
       }
     };
   })();
-  function pushStatus() {
-    var n = 0; Object.keys(unread).forEach(function (h) { n += unread[h] || 0; });
-    BR.post({ cmd: 'status', unread: n, invites: openInvites().length, inCall: !!H.call.current(), signedIn: !!profile, handle: profile && profile.handle });
-  }
-
-  /* ================================================================ identity keys (stop someone else using a friend's name) */
-  var subtle = global.crypto && global.crypto.subtle && global.isSecureContext !== false ? global.crypto.subtle : null;
-  var keys = null;
-  function ensureKeys() {
-    if (!subtle || !profile) return Promise.resolve(null);
-    if (profile.pub && profile.priv) {
-      return subtle.importKey('jwk', profile.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']).then(function (k) { keys = { priv: k, pub: profile.pub }; return keys; }).catch(function () { return null; });
-    }
-    return subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']).then(function (kp) {
-      return Promise.all([subtle.exportKey('jwk', kp.publicKey), subtle.exportKey('jwk', kp.privateKey)]).then(function (j) {
-        profile.pub = { kty: j[0].kty, crv: j[0].crv, x: j[0].x, y: j[0].y }; profile.priv = j[1]; DB.set('profile', profile);
-        keys = { priv: kp.privateKey, pub: profile.pub }; return keys;
-      });
-    }).catch(function () { return null; });
-  }
-  var enc = new TextEncoder();
-  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
-  function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
-  function sign(text) { return keys ? subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.priv, enc.encode(text)).then(b64) : Promise.resolve(null); }
-  function verify(jwk, sig, text) {
-    if (!subtle || !jwk || !sig) return Promise.resolve(false);
-    return subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
-      .then(function (k) { return subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64(sig), enc.encode(text)); }).catch(function () { return false; });
-  }
-  function sameKey(a, b) { return a && b && a.x === b.x && a.y === b.y; }
-
-  /* ================================================================ connection */
-  function startLink() {
-    if (!profile) return Promise.resolve('none');
-    if (link) { link.stop(); peers.closeAll(); }
-    link = prefs.mode === 'cloud' ? new H.CloudLink(prefs.server || H.DEFAULT_SERVER) : new H.LocalLink();
-    link.on('status', function (s) { ui.conn = s; renderConn(); if (s === 'on') pingAll(); });
-    link.on('expire', function () {});
-    peers.attach(link, profile.handle);
-    ui.conn = 'busy'; renderConn();
-    return link.start(profile.handle).then(function (r) {
-      if (r !== 'ok') { ui.conn = r === 'taken' ? 'taken' : 'error'; ui.connErr = r; renderConn(); }
-      return r;
-    });
-  }
-  function pingAll() {
-    Object.keys(friends).forEach(function (h) {
-      var f = friends[h]; if (blocked[h]) return;
-      if (f.state === 'friend' && !online(h)) peers.signal(h, { k: 'ping', name: profile.name, hue: profile.hue });
-      if (f.state === 'out') peers.signal(h, { k: 'req', name: profile.name, hue: profile.hue });
-    });
-  }
-  setInterval(function () { if (ui.conn === 'on') pingAll(); }, 45000);
-
-  peers.allow = function (h) { return isFriend(h) && !blocked[h]; };
-  peers.on('signal', function (h, d) {
-    if (!d || !profile || h === profile.handle || blocked[h]) return;
-    if (!/^[a-z0-9_]{3,16}$/.test(h)) return;
-    var f = friends[h];
-    var nm = String(d.name || h).slice(0, 24), hue = (d.hue | 0) % HUES.length;
-    switch (d.k) {
-      case 'ping': if (isFriend(h)) { f.name = nm; f.hue = hue; peers.signal(h, { k: 'pong', name: profile.name, hue: profile.hue }); } break;
-      case 'pong': if (isFriend(h)) { f.name = nm; f.hue = hue; peers.connect(h); } break;
-      case 'req':
-        if (isFriend(h)) { peers.signal(h, { k: 'acc', name: profile.name, hue: profile.hue }); peers.connect(h); break; }
-        if (f && f.state === 'out') { acceptFriend(h, nm, hue); break; }            // we asked each other
-        if (prefs.requests === 'nobody') break;
-        if (f && f.state === 'in') break;
-        friends[h] = { handle: h, name: nm, hue: hue, state: 'in', since: Date.now() }; saveFriends();
-        chime('friend'); toast('Friend request', '@' + h + ' wants to be friends', { av: h, btn: 'View', onClick: function () { go('friends'); } });
-        desktopNote('Huddle friend request', '@' + h + ' wants to be friends');
-        render(); break;
-      case 'acc':
-        if (f && f.state === 'out') { f.state = 'friend'; f.name = nm; f.hue = hue; f.since = Date.now(); saveFriends(); sys(h, 'You are now friends. Say hi, or send a game invite!'); toast('Request accepted', '@' + h + ' is now your friend', { av: h }); chime('friend'); peers.connect(h); render(); }
-        break;
-      case 'unf':
-        if (f) { delete friends[h]; saveFriends(); peers.drop(h); if (ui.open === h) ui.open = null; render(); }
-        break;
-    }
-  });
-
-  peers.on('open', function (h) {
-    if (!isFriend(h)) { peers.drop(h); return; }
-    ui.verify[h] = 'checking';
-    ui.nonce = ui.nonce || {}; ui.nonce[h] = H.rid(16);
-    peers.send(h, { t: 'hi', name: profile.name, hue: profile.hue, pub: profile.pub || null, nonce: ui.nonce[h] });
-    friends[h].seen = Date.now(); saveFriends();
-    flush(h); render();
-  });
-  peers.on('close', function (h) { delete ui.verify[h]; if (friends[h]) { friends[h].seen = Date.now(); saveFriends(); } ui.typing[h] = 0; render(); });
-
-  peers.on('data', function (h, m) {
-    if (!isFriend(h) || blocked[h] || !m || typeof m.t !== 'string') return;
-    var r = ui.rate[h] = ui.rate[h] || { n: 0, t: Date.now() };                  // spam guard: 25 messages per 5 s
-    if (Date.now() - r.t > 5000) { r.n = 0; r.t = Date.now(); }
-    if (++r.n > 25 && m.t === 'msg') return;
-    switch (m.t) {
-      case 'hi': onHi(h, m); break;
-      case 'proof': onProof(h, m); break;
-      case 'msg': if (!ui.mismatch[h]) onMsg(h, m.m); break;
-      case 'ack': setStatus(h, m.id, 'delivered'); break;
-      case 'typing': ui.typing[h] = Date.now(); renderTyping(); setTimeout(renderTyping, 3200); break;
-      case 'inv': setInviteState(h, m.id, m.state, false); break;
-      case 'react': if (typeof m.id === 'string' && typeof m.e === 'string') react(h, m.id, m.e, h, !!m.on); break;
-      default: if (!ui.mismatch[h]) H.call.onData(h, m);
-    }
-  });
-  function onHi(h, m) {
-    var f = friends[h]; f.name = String(m.name || h).slice(0, 24); f.hue = (m.hue | 0) % HUES.length; saveFriends();
-    ui.peerKey = ui.peerKey || {}; ui.peerKey[h] = m.pub;
-    sign(m.nonce + '|' + profile.handle).then(function (sig) { peers.send(h, { t: 'proof', sig: sig }); });
-    render();
-  }
-  function onProof(h, m) {
-    var f = friends[h], pub = ui.peerKey && ui.peerKey[h];
-    if (!pub || !m.sig || !subtle) { ui.verify[h] = 'unverified'; render(); return; }
-    verify(pub, m.sig, ui.nonce[h] + '|' + h).then(function (ok) {
-      if (!ok) { ui.verify[h] = 'unverified'; render(); return; }
-      if (!f.key) { f.key = pub; saveFriends(); ui.verify[h] = 'verified'; }
-      else if (sameKey(f.key, pub)) ui.verify[h] = 'verified';
-      else { ui.verify[h] = 'changed'; ui.mismatch[h] = pub; }
-      render();
-    });
-  }
-
-  /* ================================================================ friends */
-  function addFriend(handle) {
-    handle = String(handle || '').trim().replace(/^@/, '').toLowerCase();
-    if (!/^[a-z0-9_]{3,16}$/.test(handle)) return 'Usernames are 3 to 16 letters, numbers or _';
-    if (handle === profile.handle) return 'That is you!';
-    if (blocked[handle]) return 'You blocked @' + handle + '. Unblock them in Settings first.';
-    if (isFriend(handle)) return '@' + handle + ' is already your friend';
-    if (ui.conn !== 'on') return 'Huddle is not connected. Check the connection in Settings.';
-    if (friends[handle] && friends[handle].state === 'in') { acceptFriend(handle); return ''; }
-    friends[handle] = { handle: handle, name: handle, hue: 0, state: 'out', since: Date.now() }; saveFriends();
-    peers.signal(handle, { k: 'req', name: profile.name, hue: profile.hue });
-    render(); return '';
-  }
-  function acceptFriend(h, nm, hue) {
-    var f = friends[h] = friends[h] || { handle: h, name: nm || h, hue: hue || 0 };
-    if (nm) f.name = nm; if (hue != null) f.hue = hue;
-    f.state = 'friend'; f.since = Date.now(); saveFriends();
-    peers.signal(h, { k: 'acc', name: profile.name, hue: profile.hue });
-    sys(h, 'You are now friends. Say hi, or send a game invite!');
-    peers.connect(h); render();
-  }
-  function removeFriend(h, quiet) {
-    if (!quiet) peers.signal(h, { k: 'unf' });
-    delete friends[h]; saveFriends(); peers.drop(h);
-    if (ui.open === h) ui.open = null; render();
-  }
-  function block(h, reason, note) {
-    var cur = H.call.current(); if (cur && cur.peer === h) H.call.hangup();
-    blocked[h] = { at: Date.now(), name: nameOf(h), reported: !!reason, reason: reason || '', note: note || '' };
-    DB.set('blocked', blocked);
-    if (reason) { reports.push({ handle: h, reason: reason, note: note || '', at: Date.now(), recent: (chats[h] || []).slice(-10).map(function (m) { return { from: m.from, ts: m.ts, type: m.type, text: m.text || m.wname || '' }; }) }); DB.set('reports', reports); }
-    if (friends[h]) { delete friends[h]; saveFriends(); }
-    peers.drop(h); if (ui.open === h) ui.open = null; render();
-  }
-
-  /* ================================================================ messages */
-  function chat(h) { return chats[h] = chats[h] || []; }
-  function sys(h, text) { chat(h).push({ id: H.rid(8), type: 'sys', ts: Date.now(), text: text }); saveChats(); if (ui.open === h) renderMsgs(); }
-  function push(h, m) {
-    chat(h).push(m); saveChats();
-    if (ui.open === h) appendMsg(m); renderSide();
-  }
-  function sendMsg(h, m) {
-    m.id = m.id || H.rid(10); m.from = profile.handle; m.ts = m.ts || Date.now();
-    var wire = Object.assign({}, m); delete wire.status;
-    m.status = peers.send(h, { t: 'msg', m: wire }) ? 'sent' : 'waiting';
-    if (m.type === 'img') { IMG.put(m.id, m.data); delete m.data; }
-    push(h, m);
-  }
-  function flush(h) {
-    chat(h).forEach(function (m) {
-      if (m.from !== profile.handle || m.status !== 'waiting') return;
-      var wire = Object.assign({}, m); delete wire.status;
-      var go2 = function () { if (peers.send(h, { t: 'msg', m: wire })) { m.status = 'sent'; updateMsg(h, m); saveChats(); } };
-      if (m.type === 'img') IMG.get(m.id).then(function (d) { wire.data = d; go2(); }); else go2();
-    });
-  }
-  function setStatus(h, id, st) { var m = chat(h).find(function (x) { return x.id === id; }); if (m && m.status !== 'delivered') { m.status = st; saveChats(); updateMsg(h, m); } }
-  function onMsg(h, m) {
-    if (!m || typeof m.id !== 'string' || chat(h).some(function (x) { return x.id === m.id; })) { if (m && m.id) peers.send(h, { t: 'ack', id: m.id }); return; }
-    var clean = { id: m.id.slice(0, 24), from: h, ts: Math.min(Date.now(), +m.ts || Date.now()), type: m.type };
-    if (m.type === 'text') clean.text = String(m.text || '').slice(0, 4000);
-    else if (m.type === 'img') { if (typeof m.data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(m.data) || m.data.length > 3e6) return; IMG.put(clean.id, m.data); clean.w = m.w | 0; clean.h = m.h | 0; clean.text = String(m.text || '').slice(0, 300); }
-    else if (m.type === 'invite') { var w = OASIS.worlds.get(m.world); if (!w) return; clean.world = w.id; clean.wname = w.name; clean.note = String(m.note || '').slice(0, 200); clean.exp = clean.ts + INVITE_LIFE; clean.party = m.party ? String(m.party).slice(0, 16) : ''; clean.istate = 'open'; }
-    else return;
-    ui.typing[h] = 0; renderTyping();
-    push(h, clean);
-    peers.send(h, { t: 'ack', id: clean.id });
-    var viewing = ui.open === h && ui.view === 'chats' && doc.hasFocus();
-    if (!viewing) { unread[h] = (unread[h] || 0) + 1; DB.set('unread', unread); }
-    var who = nameOf(h);
-    if (clean.type === 'invite') {
-      chime('invite');
-      toast(who + ' invited you to play', clean.wname + (clean.note ? ' · ' + clean.note : ''), { av: h, btn: 'Join', life: 9000, onClick: function () { joinInvite(h, clean.id); } });
-      desktopNote(who + ' invited you to ' + clean.wname, clean.note || 'Open Huddle to join');
-      if (!doc.hasFocus()) BR.post({ cmd: 'notify', kind: 'invite', from: h, name: who, world: clean.world, wname: clean.wname, entry: (OASIS.worlds.get(clean.world) || {}).entry, note: clean.note, id: clean.id });
-    } else if (!viewing) {
-      chime('msg');
-      var pv = clean.type === 'img' ? 'sent a screenshot' : clean.text.slice(0, 90);
-      if (doc.hasFocus()) toast(who, pv, { av: h, onClick: function () { openChat(h); } });
-      desktopNote(who, pv);
-      if (!doc.hasFocus()) BR.post({ cmd: 'notify', kind: 'msg', from: h, name: who, text: pv });
-    }
-    render(); pushStatus();
-  }
-
-  /* ================================================================ game invites (the main feature) */
-  function worldsForInvite() { return OASIS.worlds.all().filter(function (w) { return w.status === 'playable'; }); }
-  var artCache = {};
-  function worldArt(w) {
-    if (artCache[w.id]) return artCache[w.id];
-    var c = doc.createElement('canvas'); c.width = 480; c.height = 200; var x = c.getContext('2d');
-    try { if (w.art) w.art(x, 480, 200, 0); else throw 0; } catch (e) { var g = x.createLinearGradient(0, 0, 480, 200); g.addColorStop(0, w.palette[0]); g.addColorStop(1, w.palette[1]); x.fillStyle = g; x.fillRect(0, 0, 480, 200); }
-    try { artCache[w.id] = c.toDataURL('image/jpeg', .82); } catch (e) { artCache[w.id] = ''; }
-    return artCache[w.id];
-  }
-  function inviteState(m) { if (m.istate === 'open' && Date.now() > m.exp) return 'expired'; return m.istate || 'open'; }
   function openInvites() {
-    var out = []; Object.keys(chats).forEach(function (h) { if (!isFriend(h)) return; chats[h].forEach(function (m) { if (m.type === 'invite' && m.from === h && inviteState(m) === 'open') out.push({ h: h, m: m }); }); });
-    return out.sort(function (a, b) { return b.m.ts - a.m.ts; });
-  }
-  function sendInvite(handles, worldId, note) {
-    var w = OASIS.worlds.get(worldId); if (!w) return;
-    var party = handles.length > 1 ? H.rid(6) : '';
-    handles.forEach(function (h) { sendMsg(h, { type: 'invite', world: w.id, wname: w.name, note: note || '', party: party, exp: Date.now() + INVITE_LIFE, istate: 'open' }); });
-    chime('invite'); burst($('[data-act="invite"]') || $('[data-act="send-party"]') || $('.h-head'), ['🎮', '✨', '🎉', '⭐'], 18);
-    toast('Invite sent', w.name + ' · ' + handles.map(function (h) { return '@' + h; }).join(', '), { btn: 'Launch ' + w.name, life: 8000, onClick: function () { launch(w); } });
-  }
-  function launch(w) {
-    BR.openWorld(w).then(function (r) {
-      if (r === 'blocked') toast('Pop-up blocked', 'Allow pop-ups for OASIS, or open ' + w.name + ' from the OASIS home screen.');
-      else toast('Opening ' + w.name, r === 'oasis' ? 'in your OASIS window' : 'in a new window');
+    var out = {};
+    convList().forEach(function (c) {
+      c.msgs.concat(c.last || []).forEach(function (m) { if (m.kind === 'invite' && !m.deleted && m.from !== S.me.id && !(S.me.id in (m.meta.replies || {})) && Date.parse(m.meta.exp) > D.now()) out[m.id] = m; });
     });
+    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return T(b) - T(a); });
   }
-  function joinInvite(h, id) {
-    var m = chat(h).find(function (x) { return x.id === id; }); if (!m) return;
-    var w = OASIS.worlds.get(m.world); if (!w) return;
-    if (inviteState(m) === 'expired') { toast('This invite has expired', 'Ask ' + nameOf(h) + ' for a new one.'); return; }
-    setInviteState(h, id, 'accepted', true); launch(w);
-  }
-  function setInviteState(h, id, st, mine) {
-    var m = chat(h).find(function (x) { return x.id === id; }); if (!m || m.type !== 'invite') return;
-    if (st !== 'accepted' && st !== 'declined') return;
-    m.istate = st; saveChats(); updateMsg(h, m);
-    if (mine) { if (unread[h]) { unread[h] = 0; DB.set('unread', unread); } peers.send(h, { t: 'inv', id: id, state: st }); }
-    else if (m.from === profile.handle) { toast(nameOf(h) + (st === 'accepted' ? ' is joining!' : ' can\'t play right now'), m.wname, { av: h, btn: st === 'accepted' ? 'Launch' : null, onClick: st === 'accepted' ? function () { launch(OASIS.worlds.get(m.world)); } : null }); if (st === 'accepted') chime('invite'); }
-    render(); pushStatus();
+  function unreadTotal() { return convList().reduce(function (n, c) { return n + (c.muted ? 0 : c.unread || 0); }, 0); }
+  function pushStatus() {
+    var n = S.me && ui.gate === 'open' ? unreadTotal() + friendIds('in').length : 0;
+    BR.post({ cmd: 'status', unread: n, invites: 0, inCall: !!H.call.current(), signedIn: ui.gate === 'open' });
+    doc.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + 'Huddle · OASIS';
   }
 
-  /* ================================================================ screenshots */
-  function shrink(dataUrl, max) {
-    return new Promise(function (res, rej) {
-      var im = new Image(); im.onload = function () {
-        var s = Math.min(1, (max || 1600) / Math.max(im.width, im.height)), w = Math.round(im.width * s), h = Math.round(im.height * s);
-        var c = doc.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
-        var q = .85, out = c.toDataURL('image/jpeg', q); while (out.length > 900000 && q > .4) { q -= .1; out = c.toDataURL('image/jpeg', q); }
-        res({ data: out, w: w, h: h });
-      }; im.onerror = function () { rej(new Error('That picture could not be read.')); }; im.src = dataUrl;
-    });
-  }
-  function fileToData(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(f); }); }
-  function grabScreen() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return Promise.reject(new Error('Screen capture is not available in this browser.'));
-    return navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }).then(function (s) {
-      var v = doc.createElement('video'); v.muted = true; v.srcObject = s;
-      return v.play().then(function () { return new Promise(function (r) { setTimeout(r, 350); }); }).then(function () {
-        var c = doc.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-        s.getTracks().forEach(function (t) { t.stop(); }); return c.toDataURL('image/png');
-      });
-    });
-  }
-  function shotPreview(h, dataUrl) {
-    shrink(dataUrl).then(function (r) {
-      modal('<h3>Send screenshot</h3><p class="sub">to ' + esc(nameOf(h)) + '</p><img src="' + r.data + '" style="width:100%;border-radius:14px;display:block;margin-bottom:12px" alt="Screenshot preview"><input class="h-input" id="h-cap" maxlength="300" placeholder="Add a caption (optional)">' +
-        '<div class="foot"><button class="h-btn" data-close>Cancel</button><button class="h-btn pri" id="h-sendshot">' + ic('send') + ' Send</button></div>', function (box, close) {
-        $('#h-cap', box).focus();
-        var go2 = function () { sendMsg(h, { type: 'img', data: r.data, w: r.w, h: r.h, text: $('#h-cap', box).value.trim() }); close(); };
-        $('#h-sendshot', box).onclick = go2; $('#h-cap', box).onkeydown = function (e) { if (e.key === 'Enter') go2(); };
-      });
-    }).catch(function (e) { toast('Could not send', e.message); });
-  }
-
-  /* ================================================================ rendering */
+  /* ================================================================ the gate: O-Account sign-in */
   var app = $('#h-app');
-  function go(view) { ui.view = view; if (view !== 'chats') ui.open = ui.view === 'chats' ? ui.open : ui.open; render(); }
-  function openChat(h) { ui.view = 'chats'; ui.open = h; if (unread[h]) { unread[h] = 0; DB.set('unread', unread); } render(); pushStatus(); setTimeout(function () { var t = $('#h-text'); if (t) t.focus(); }, 30); }
-
-  function render() {
-    if (!profile) { renderWelcome(); return; }
-    if (!$('.h-rail', app)) {
-      app.innerHTML = '<nav class="h-panel h-rail" aria-label="Huddle"></nav><aside class="h-panel h-side"></aside><main class="h-panel h-main"></main>';
+  function gate(kind, info) { ui.gate = kind; ui.info = info || {}; ui.touched = false; renderGate(); pushStatus(); }
+  function homeBtn() { return EMBED ? '<button class="h-homebtn" data-act="os-home" title="Back to OASIS home (Esc)" aria-label="Back to OASIS home"><canvas class="h-mob"></canvas><span>Home</span></button>' : ''; }
+  function field(id, label, type, o) {
+    o = o || {};
+    return '<label class="h-field"><span>' + label + '</span>' + (o.at ? '<span class="h-at">' : '') + '<input class="h-input' + (o.at ? ' at' : '') + '" id="' + id + '" type="' + type + '" value="' + esc(o.value || '') + '" ' + (o.attr || '') + (o.ro ? ' readonly' : '') + (o.help ? ' aria-describedby="' + id + '-h"' : '') + '>' + (o.at ? '</span>' : '') + (o.help ? '<small class="h-help" id="' + id + '-h">' + o.help + '</small>' : '') + '</label>';
+  }
+  var HANDLE_HELP = '3 to 16 lowercase letters, numbers or _. It can’t be changed later.', HATTR = 'maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false"';
+  function submitRow(label) { return '<p class="h-help bad" id="g-err" role="alert">' + esc(ui.info.why || '') + '</p><button class="h-btn pri lg wide">' + label + '</button></form>'; }
+  function screenFor(mode, cur, link) {
+    var i = ui.info, h = link ? link.handle : cur.guest ? '' : cur.handle;
+    switch (mode) {
+      case 'loading': return '<div class="h-gate-wait" role="status"><span class="h-dots"><i></i><i></i><i></i></span><p>Opening Huddle…</p></div>';
+      case 'none': return '<div class="h-gate-ic">' + ic('cloudOff') + '</div><h2>Huddle is almost ready</h2><p class="lead">It needs the OASIS server, which hasn’t been switched on for this copy yet. Once it is, you sign in with your O-Account and carry on from here.</p>';
+      case 'offline': return '<div class="h-gate-ic">' + ic('cloudOff') + '</div><h2>No connection</h2><p class="lead">Huddle couldn’t reach the OASIS server. Check your internet and try again.</p><button class="h-btn pri lg wide" data-g="retry">Try again</button>';
+      case 'locked': return '<div class="h-gate-ic">' + ic('lock') + '</div><h2>Hi, ' + esc(cur.name) + '</h2><p class="lead">Your O-Account is locked. Enter its PIN to open Huddle.</p><form data-f="pin">' + field('g-pin', 'PIN', 'password', { attr: 'inputmode="numeric" maxlength="6" autocomplete="off"' }) + submitRow('Unlock');
+      case 'up': return '<h2>' + (cur.guest ? 'Create your O-Account' : 'Take @' + esc(cur.handle) + ' online') + '</h2><p class="lead">' + (cur.guest ? 'One name across every OASIS world, and your key to Huddle.' : 'Add a password so friends anywhere can reach you, and only you can sign in.') + '</p><form data-f="up">' +
+        (cur.guest ? field('g-name', 'Your name', 'text', { attr: 'maxlength="20" autocomplete="nickname" dir="auto" placeholder="What friends call you"' }) : '') +
+        field('g-handle', 'O-Account name', 'text', { at: 1, value: h, attr: HATTR + ' placeholder="your_name"', help: HANDLE_HELP }) +
+        field('g-pw', 'Password', 'password', { attr: 'autocomplete="new-password" maxlength="72"', help: 'At least 8 characters. A few unrelated words work well.' }) + '<div class="h-strength" id="g-str"><i></i></div>' +
+        (cur.guest && hasGuest() ? '<label class="h-check"><input type="checkbox" id="g-adopt" checked> Bring my guest credits and saves along</label>' : '') +
+        submitRow('Create and open Huddle') + '<p class="h-switchline">Already have one? <button data-g="in">Sign in</button></p>';
+      case 'in': return '<h2>Welcome back</h2><p class="lead">Sign in with your O-Account to open Huddle.</p><form data-f="in">' + field('g-handle', 'O-Account name', 'text', { at: 1, value: h, ro: !!link, attr: HATTR }) +
+        field('g-pw', 'Password', 'password', { attr: 'autocomplete="current-password" maxlength="72"' }) + submitRow('Sign in') + '<p class="h-switchline"><button data-g="fix">Forgot your password?</button>' + (link ? '' : ' New here? <button data-g="up">Create one</button>') + '</p>';
+      case 'fix': return '<h2>Use your recovery code</h2><p class="lead">Enter the code you saved when you made your O-Account, and choose a new password. You’ll be signed out everywhere else.</p><form data-f="fix">' + field('g-handle', 'O-Account name', 'text', { at: 1, value: h, ro: !!link, attr: HATTR }) +
+        field('g-code', 'Recovery code', 'text', { attr: 'maxlength="30" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"' }) + field('g-pw', 'New password', 'password', { attr: 'autocomplete="new-password" maxlength="72"', help: 'At least 8 characters.' }) + submitRow('Set password') + '<p class="h-switchline"><button data-g="in">Back to sign in</button></p>';
+      case 'code': return '<div class="h-gate-ic ok">' + ic('key') + '</div><h2>Save your recovery code</h2><p class="lead">It’s the only way back in if you forget your password. We can’t show it again.</p><output class="h-code" id="g-codeout">' + esc(i.code) + '</output><div class="h-pair"><button class="h-btn lg" data-g="copy">' + ic('copy') + ' Copy</button><button class="h-btn lg" data-g="save">' + ic('down') + ' Save as file</button></div><button class="h-btn pri lg wide" data-g="enter">I’ve saved it</button>';
     }
-    renderRail(); renderSide(); renderMain(); pushStatus(); swirlHome();
+  }
+  function renderGate() {
+    var cur = A.current(), link = cloud.link(), mode = ui.gate === 'sign' ? ui.info.mode || (link ? 'in' : 'up') : ui.gate;
+    app.className = 'h-app gate';
+    app.innerHTML = homeBtn() + '<main class="h-panel h-gate"><div class="h-gate-top"><span class="h-logo">' + ic('logo') + '</span><b>Huddle</b></div><div class="h-gate-body" data-m="' + mode + '">' + screenFor(mode, cur, link) + '</div>' + (/^(up|in|fix|locked)$/.test(mode) ? '<p class="h-gate-foot">' + ic('shield') + ' Only friends you accept can reach you.</p>' : '') + '</main>';
+    swirlHome();
+    var f = $('input:not([readonly])', app); if (f && f.id === 'g-handle' && f.value) f = $('#g-pw') || f; if (f && !COARSE && ui.shown) f.focus();
+  }
+  function hasGuest() { try { return !!localStorage.getItem('oasis.wallet.v1'); } catch (e) { return false; } }
+  app.addEventListener('submit', function (e) {
+    var f = e.target.dataset.f; if (!f) return; e.preventDefault();
+    var er = $('#g-err'), b = $('button.pri', e.target), v = function (id) { var x = $('#' + id); return x ? x.value : ''; }; er.textContent = '';
+    if (f === 'pin') { if (A.unlock(v('g-pin'))) boot(); else { er.textContent = 'That PIN isn’t right.'; $('#g-pin').value = ''; shake(e.target); } return; }
+    var guest = A.isGuest(), o = { handle: v('g-handle').trim().toLowerCase(), password: v('g-pw'), code: v('g-code'), name: v('g-name').trim() || (guest ? '' : A.current().name), hue: guest ? Math.floor(Math.random() * 7) : A.current().hue, adopt: !!($('#g-adopt') && $('#g-adopt').checked) };
+    if (!/^[a-z0-9_]{3,16}$/.test(o.handle) || o.handle === 'guest') { er.textContent = 'Use 3 to 16 lowercase letters, numbers or _ for your O-Account name.'; shake(e.target); return; }
+    if (f !== 'in' && o.password.length < 8) { er.textContent = 'Your password needs at least 8 characters.'; shake(e.target); return; }
+    busy(b, true);
+    (f === 'up' ? cloud.signUp(o) : f === 'fix' ? cloud.recover(o) : cloud.signIn(o)).then(function (r) {
+      if (r && r.recovery) gate('code', { code: r.recovery, handle: o.handle, switched: r.switched }); else entered(r && r.switched);
+    }, function (x) {
+      if (x && x.recovery) { gate('code', { code: x.recovery, handle: o.handle, retry: 1 }); return; }
+      busy(b, false); er.textContent = why(x); shake(e.target);
+    });
+  });
+  /* the O-Account on this computer changed: every open part of OASIS has to load it again */
+  function entered(switched) { if (!switched) boot(); else if (EMBED) toOS('account-changed'); else location.reload(); }
+  function shake(el) { if (!prefs.calm) el.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 320 }); }
+  function codeFile(handle, code) { saveAs(new Blob(['OASIS O-Account recovery code\r\n\r\nAccount: @' + handle + '\r\nCode: ' + code + '\r\n\r\nKeep this private. Anyone with this code can reset your password.\r\n'], { type: 'text/plain' }), 'O-Account recovery code (' + handle + ').txt'); }
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-g]'); if (!b) return; var g = b.dataset.g, i = ui.info;
+    if (g === 'up' || g === 'in' || g === 'fix') gate('sign', { mode: g });
+    if (g === 'retry') boot();
+    if (g === 'enter') { if (i.retry) gate('sign', { mode: 'in' }); else entered(i.switched); }
+    if (g === 'copy') navigator.clipboard.writeText(i.code).then(function () { b.innerHTML = ic('check') + ' Copied'; }, function () { var r = doc.createRange(); r.selectNodeContents($('#g-codeout')); getSelection().removeAllRanges(); getSelection().addRange(r); });
+    if (g === 'save') { codeFile(i.handle, i.code); b.innerHTML = ic('check') + ' Saved'; }
+  });
+  var freeT = 0;
+  app.addEventListener('input', function (e) {
+    var id = e.target.id, v = e.target.value, h = $('#g-handle');
+    if (id === 'g-name' && !ui.touched) { h.value = v.normalize('NFKD').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 16); checkFree(); }
+    if (id === 'g-handle') { ui.touched = !!v; var c = v.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (c !== v) e.target.value = c; checkFree(); }
+    if (id === 'g-pw' && $('#g-str')) $('#g-str').dataset.s = v.length < 8 || new Set(v).size < 5 ? (v ? 1 : 0) : v.length < 11 ? 2 : v.length < 15 ? 3 : 4;
+  });
+  function checkFree() {
+    var el = $('#g-handle-h'), h = $('#g-handle').value; clearTimeout(freeT); if (!el || !$('[data-f="up"]')) return;
+    el.className = 'h-help'; el.textContent = HANDLE_HELP; if (h.length < 3) return;
+    freeT = setTimeout(function () {
+      cloud.nameFree(h).then(function (ok) { var x = $('#g-handle-h'); if (!x || $('#g-handle').value !== h) return; x.className = 'h-help ' + (ok ? 'good' : 'bad'); x.textContent = ok ? '@' + h + ' is free.' : '@' + h + ' is taken. If it’s yours, sign in instead.'; }, function () {});
+    }, 450);
+  }
+  function boot() {
+    if (!cloud.configured()) { gate('none'); return; }
+    if (A.locked()) { gate('locked'); return; }
+    gate('loading'); clearTimeout(ui.slow); ui.slow = setTimeout(function () { if (ui.gate === 'loading') gate('offline'); }, 15000);
+    cloud.start().then(function (s) { if (!s) { gate('sign'); return; } return D.start(s); }).catch(function (e) { gate(e && e.code === 'locked' ? 'locked' : e && e.code === 'not_configured' ? 'none' : 'offline'); });
+  }
+
+  /* ================================================================ layout */
+  function render() {
+    if (ui.gate !== 'open') { renderGate(); return; }
+    if (!$('.h-rail', app)) app.innerHTML = '<nav class="h-panel h-rail" aria-label="Huddle sections"></nav><aside class="h-panel h-side" aria-label="Chats"></aside><main class="h-panel h-main"></main>';
+    app.className = 'h-app ' + (ui.view === 'chats' ? (ui.open ? 'inchat' : 'inlist') : 'inpage');
+    renderRail(); renderSide(); renderMain(); pushStatus();
+  }
+  function small() { return innerWidth <= 760; }
+  function go(v) {
+    stashDraft(); D.view(null); ui.view = v; if (v !== 'chats' || small()) ui.open = v === 'chats' ? null : ui.open;
+    render(); var m = $('.h-page h2'); if (m) m.focus({ preventScroll: true }); if (v === 'chats') viewNow();
   }
   function renderRail() {
-    var nU = 0; Object.keys(unread).forEach(function (h) { if (isFriend(h)) nU += unread[h] || 0; });
-    var nI = openInvites().length, nR = Object.keys(friends).filter(function (h) { return friends[h].state === 'in'; }).length;
-    function nav(v, icon, label, n) { return '<button class="h-nav' + (ui.view === v ? ' on' : '') + '" data-go="' + v + '" aria-label="' + label + '">' + ic(icon) + '<span class="lbl">' + label + '</span><span class="n' + (n ? ' on' : '') + '">' + (n || '') + '</span></button>'; }
-    $('.h-rail', app).innerHTML = (EMBED ? '<button class="h-homebtn" data-act="os-home" title="Back to OASIS home (Esc)" aria-label="Back to OASIS home"><canvas class="h-mob"></canvas><span>Home</span></button>' : '') + '<div class="h-logo" title="Huddle">' + ic('logo') + '</div>' +
-      nav('chats', 'chat', 'Chats', nU) + nav('invites', 'game', 'Game invites', nI) + nav('friends', 'friends', 'Friends', nR) + nav('settings', 'gear', 'Settings & themes', 0) +
-      '<div class="sp"></div><button class="h-nav h-me" data-go="settings" aria-label="Your profile">' + av(profile.handle, 's') + '<span class="lbl">@' + esc(profile.handle) + '</span></button>';
+    function nav(v, icon, label, n) { return '<button class="h-nav' + (ui.view === v ? ' on' : '') + '" data-go="' + v + '"' + (ui.view === v ? ' aria-current="page"' : '') + ' aria-label="' + label + (n ? ', ' + n + ' new' : '') + '">' + ic(icon) + '<span class="lbl">' + label + '</span><span class="n' + (n ? ' on' : '') + '">' + (n > 99 ? '99+' : n || '') + '</span></button>'; }
+    var r = $('.h-rail', app), html = homeBtn() + nav('chats', 'chat', 'Chats', unreadTotal()) + nav('friends', 'friends', 'Friends', friendIds('in').length) + nav('invites', 'game', 'Play', openInvites().length) + nav('settings', 'gear', 'Settings', 0) +
+      '<span class="sp"></span><button class="h-nav h-me" data-go="settings" aria-label="Your profile, @' + esc(S.me.handle) + '">' + av(S.me.id, 's') + '<span class="lbl">@' + esc(S.me.handle) + '</span></button>';
+    if (r && r._h !== html) { r._h = html; r.innerHTML = html; swirlHome(); }
   }
-  function connChip() {
-    var s = ui.conn, mode = prefs.mode === 'cloud' ? 'Online' : 'This PC';
-    var txt = s === 'on' ? mode : s === 'busy' ? 'Connecting…' : s === 'taken' ? 'Name in use' : s === 'error' ? 'Offline' : 'Off';
-    return '<button class="h-conn ' + (s === 'on' ? 'on' : s === 'busy' ? 'busy' : '') + '" data-go="settings" title="Connection: ' + esc(txt) + '"><i></i>' + esc(txt) + '</button>';
+  function swirlHome() { $$('canvas.h-mob').forEach(function (c) { if (!c._m && global.OASISMobiusMini) c._m = global.OASISMobiusMini(c, { size: 34, still: prefs.calm }); }); }
+  var CONN = { on: ['on', 'Connected'], busy: ['busy', 'Connecting…'], slow: ['busy', 'Slow connection'], offline: ['', 'Offline'], off: ['', 'Off'] };
+  function renderConn() {
+    var s = CONN[S.conn] || CONN.off, c = $('.h-conn', app), b = $('#h-net'), end = atEnd(); if (c) { c.className = 'h-conn ' + s[0]; c.innerHTML = '<i></i><span>' + s[1] + '</span>'; }
+    if (b) b.innerHTML = S.conn === 'offline' ? '<div class="h-net">' + ic('cloudOff') + '<span>You’re offline. Keep writing; messages send when you’re back.</span></div>' : S.conn === 'slow' ? '<div class="h-net">' + ic('clock') + '<span>Live updates are blocked on this network, so new messages can take a few seconds.</span></div>' : ''; if (b && end) toEnd();
   }
-  function renderConn() { var c = $('.h-conn', app); if (c) c.outerHTML = connChip(); var b = $('#h-connmsg'); if (b) b.innerHTML = connMsg(); }
-  function connMsg() {
-    if (ui.conn === 'taken') return '<span class="h-help bad">Someone is already online as @' + esc(profile.handle) + (prefs.mode === 'cloud' ? '. Usernames are first come, first served while online.' : ' in another Huddle window on this PC.') + '</span>';
-    if (ui.conn === 'error') return '<span class="h-help bad">' + esc(String(ui.connErr || '').replace(/^error:/, '')) + '</span>';
-    if (ui.conn === 'on') return '<span class="h-help good">Connected' + (prefs.mode === 'cloud' ? ' to the online Huddle network.' : ' on this computer.') + '</span>';
-    return '<span class="h-help">Connecting…</span>';
+  function isPic(f) { return /^image\/(jpeg|png|webp|gif|avif)$/.test(f.mime); }
+  function fileWord(fs) { var pics = fs.every(isPic); return fs.length === 1 ? (pics ? 'Photo' : fs[0].name) : fs.length + (pics ? ' photos' : ' files'); }
+  function callText(m) { var v = m.meta.video ? 'Video call' : 'Voice call'; return m.meta.secs ? v + ', ' + U.dur(m.meta.secs * 1000) : m.from === S.me.id ? v + ', no answer' : 'Missed ' + v.toLowerCase(); }
+  function sysText(m) {
+    var w = m.from === S.me.id ? 'You' : m.who ? m.who.name : 'Someone', who = (m.meta.who || []).join(', ');
+    return { created: w + ' started the group', added: w + ' added ' + who, removed: w + ' removed ' + who, left: w + ' left', renamed: w + ' named the group “' + m.meta.title + '”' }[m.meta.ev] || '';
   }
-
-  function sideItems() {
-    var q = (ui.q || '').toLowerCase();
-    var list = Object.keys(friends).filter(function (h) { return isFriend(h) && (!q || h.indexOf(q) >= 0 || nameOf(h).toLowerCase().indexOf(q) >= 0); });
-    function last(h) { var c = chats[h]; return c && c.length ? c[c.length - 1] : null; }
-    list.sort(function (a, b) { var la = last(a), lb = last(b); return ((lb && lb.ts) || friends[b].since || 0) - ((la && la.ts) || friends[a].since || 0); });
-    return list.map(function (h, i) {
-      var l = last(h), pv = '';
-      if (ui.typing[h] && Date.now() - ui.typing[h] < 3000) pv = 'typing…';
-      else if (l) pv = (l.from === profile.handle ? 'You: ' : '') + (l.type === 'img' ? '📷 Screenshot' : l.type === 'invite' ? '🎮 Invite to ' + l.wname : l.type === 'call' ? (l.kind === 'video' ? 'Video call' : 'Voice call') : l.text || '');
-      else pv = online(h) ? 'Online now' : 'Say hi!';
-      return '<button class="h-item' + (ui.open === h && ui.view === 'chats' ? ' on' : '') + (unread[h] ? ' unread' : '') + '" style="--i:' + Math.min(i, 12) + '" data-chat="' + esc(h) + '">' + av(h, '', true) +
-        '<span class="t"><span class="nm">' + esc(nameOf(h)) + ' <small>@' + esc(h) + '</small></span><span class="pv">' + esc(pv) + '</span></span>' +
-        '<span class="meta">' + (l ? fmtTime(l.ts) : '') + (unread[h] ? '<span class="h-unread">' + unread[h] + '</span>' : '') + '</span></button>';
-    }).join('');
+  function preview(m) {
+    if (!m) return ''; if (m.deleted) return 'Message deleted'; if (m.kind === 'sys') return sysText(m);
+    var t = m.kind === 'file' ? fileWord(m.files) + (m.body ? ': ' + m.body : '') : m.kind === 'invite' ? 'Invite to ' + (m.meta.wname || 'play') : m.kind === 'call' ? callText(m) : m.body;
+    return t.replace(/\s+/g, ' ').slice(0, 140);
   }
-  function activeNow() {
-    var on = Object.keys(friends).filter(function (h) { return isFriend(h) && online(h); });
-    if (!on.length) return '';
-    return '<div class="h-sec">Active now · ' + on.length + '</div><div class="h-stories">' + on.slice(0, 12).map(function (h) { return '<button class="h-story" data-chat="' + esc(h) + '" title="' + esc(nameOf(h)) + '"><span class="ring">' + av(h) + '</span><small>' + esc(nameOf(h)) + '</small></button>'; }).join('') + '</div>';
+  function lastOut(id) { return S.outbox.filter(function (x) { return x.conv === id; }).pop(); }
+  function lastAt(c) { var o = lastOut(c.id); return Math.max(Date.parse(c.last_at), o ? Date.parse(o.at) : 0); }
+  function sorted() { return convList().sort(function (a, b) { return lastAt(b) - lastAt(a); }); }
+  function typingIn(c) { var t = ui.typing[c.id] || {}; return Object.keys(t).filter(function (u) { return Date.now() - t[u] < 5000 && c.members.some(function (m) { return m.id === u; }); }); }
+  function item(attrs, pic, name, time, sub, tail, cls) { return '<button class="h-item ' + (cls || '') + '" ' + attrs + '>' + pic + '<span class="t"><span class="r1"><span class="nm" dir="auto">' + name + '</span>' + (time || '') + '</span><span class="r2"><span class="pv" dir="auto">' + sub + '</span>' + (tail || '') + '</span></span></button>'; }
+  function chatItem(c, i) {
+    var o = lastOut(c.id), l = c.last, pv, tick = '', on = ui.open === c.id && ui.view === 'chats';
+    if (typingIn(c).length) pv = '<em>typing…</em>';
+    else if (c.draft && !on) pv = '<em>Draft:</em> ' + esc(c.draft.slice(0, 80));
+    else if (o) pv = (o.state === 'failed' ? '<em class="bad">Not sent:</em> ' : 'You: ') + esc(o.body || (o.files.length ? fileWord(o.files) : 'Invite'));
+    else if (l) pv = (/^(sys|call)$/.test(l.kind) || l.deleted ? '' : l.from === S.me.id ? 'You: ' : c.kind === 'group' && l.who ? esc(l.who.name) + ': ' : '') + esc(preview(l));
+    else pv = 'Say hi!';
+    if (o) tick = ic(o.state === 'failed' ? 'warn' : 'clock'); else if (l && l.from === S.me.id && !/^(sys|call)$/.test(l.kind) && !l.deleted) tick = tickIcon(c, l);
+    return item('style="--i:' + Math.min(i, 10) + '" data-chat="' + c.id + '"' + (on ? ' aria-current="true"' : ''), cav(c), esc(title(c)), (c.muted ? ic('bellOff', 'mut') : '') + '<time>' + (l || o ? U.short(lastAt(c)) : '') + '</time>', pv,
+      c.unread ? '<span class="h-unread' + (c.muted ? ' quiet' : '') + '" aria-label="' + c.unread + ' unread">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '<span class="tick">' + tick + '</span>', (on ? 'on ' : '') + (c.unread ? 'unread' : ''));
   }
-  function swirlHome() { $$('canvas.h-mob').forEach(function (c) { if (c._m) return; if (global.OASISMobiusMini) c._m = global.OASISMobiusMini(c, { size: 34, still: prefs.calm }); }); }
   function renderSide() {
     var s = $('.h-side', app); if (!s) return;
-    var focused = doc.activeElement && doc.activeElement.id === 'h-q';
-    var items = sideItems();
-    var reqs = Object.keys(friends).filter(function (h) { return friends[h].state === 'in'; }).length;
-    s.innerHTML = '<div class="h-side-head"><h1 class="h-brand">Huddle</h1>' + connChip() + '</div>' +
-      '<label class="h-search">' + ic('search') + '<input id="h-q" placeholder="Search friends" value="' + esc(ui.q || '') + '" aria-label="Search friends"></label>' +
-      '<div class="h-list">' + activeNow() +
-      (reqs ? '<button class="h-item" data-go="friends"><span class="h-av" style="--c:var(--accent)">' + reqs + '</span><span class="t"><span class="nm">Friend requests</span><span class="pv">' + reqs + ' waiting for you</span></span></button>' : '') +
-      (items || '<div class="h-empty"><b>No friends yet</b>Add a friend by their Huddle username to start chatting and inviting them to games.<br><br><button class="h-btn pri" data-go="friends">' + ic('plus') + ' Add a friend</button></div>') +
-      '</div>';
-    if (focused) { var q = $('#h-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    if (!$('.h-list', s)) {
+      s.innerHTML = '<div class="h-side-head"><h1>Huddle</h1><button class="h-conn" data-act="reconnect" aria-live="polite"></button><button class="h-btn icon ghost" data-act="new" title="New chat (Ctrl+Shift+O)" aria-label="New chat or group">' + ic('plus') + '</button></div><label class="h-search">' + ic('search') + '<input id="h-q" type="search" placeholder="Search" aria-label="Search people and messages" autocomplete="off"><kbd>Ctrl K</kbd></label><div class="h-list"></div>';
+      renderConn();
+    }
+    var L = $('.h-list', s), q = ui.q.trim().toLowerCase(), html = '', list = sorted(), req = friendIds('in');
+    if (q) {
+      list = list.filter(function (c) { return title(c).toLowerCase().indexOf(q) >= 0 || c.members.some(function (m) { return m.id !== S.me.id && (m.handle.indexOf(q) >= 0 || m.name.toLowerCase().indexOf(q) >= 0); }); });
+      html = list.map(chatItem).join('');
+      var ppl = friendIds().filter(function (id) { return !dmOf(id) && (nameOf(id).toLowerCase().indexOf(q) >= 0 || person(id).handle.indexOf(q) >= 0); });
+      if (ppl.length) html += '<div class="h-sec">Friends</div>' + ppl.map(function (id) { return item('data-dm="' + id + '"', av(id, '', true), esc(nameOf(id)), '', '@' + esc(person(id).handle)); }).join('');
+      if (q.length > 1) html += '<div class="h-sec">Messages</div>' + (ui.found && ui.found.q === q ? ui.found.list.filter(function (m) { return S.convs[m.c]; }).map(function (m) { return item('data-chat="' + m.c + '" data-at="' + m.id + '"', cav(S.convs[m.c], 's'), esc(title(S.convs[m.c])), '<time>' + U.short(T(m)) + '</time>', hit(preview(m), q)); }).join('') || '<p class="h-none">Nothing matches “' + esc(q) + '”.</p>' : ui.found && ui.found.fail === q ? '<p class="h-none">Searching messages needs a connection.</p>' : skeleton(2));
+    } else {
+      if (req.length) html = item('data-go="friends"', av(req[0]), req.length > 1 ? req.length + ' friend requests' : 'Friend request', '', esc(req.slice(0, 3).map(first).join(', ')) + (req.length > 1 ? ' want to be friends' : ' wants to be friends'), '', 'req');
+      html += list.map(chatItem).join('');
+      if (!list.length) html += !S.ready ? skeleton(6) : friendIds().length ? '<div class="h-empty"><b>Your chats live here</b><p>Pick a friend and say something nice.</p><button class="h-btn pri" data-act="new">' + ic('plus') + ' Start a chat</button></div>' : '<div class="h-empty"><b>Cozy, but quiet</b><p>Add a friend by their O-Account name to start talking.</p><button class="h-btn pri" data-go="friends">' + ic('plus') + ' Add a friend</button></div>';
+    }
+    if (L._h === html) return;
+    var top = L.scrollTop, f = doc.activeElement && L.contains(doc.activeElement) ? doc.activeElement.dataset.chat : null;
+    L._h = html; L.classList.toggle('settled', !!ui.settled); L.innerHTML = html; L.scrollTop = top; if (S.ready && list.length) ui.settled = true;
+    if (f) { var x = $('.h-item[data-chat="' + f + '"]', L); if (x) x.focus({ preventScroll: true }); }
   }
-
+  function hit(t, q) { var i = t.toLowerCase().indexOf(q); if (i < 0) return esc(t); var a = Math.max(0, i - 18); return (a ? '…' : '') + esc(t.slice(a, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); }
+  function skeleton(n) { var s = ''; for (var i = 0; i < n; i++) s += '<div class="h-skel" style="--w:' + (45 + (i * 37) % 45) + '%"><i></i><span><b></b><u></u></span></div>'; return '<div role="status" aria-label="Loading">' + s + '</div>'; }
   function renderMain() {
-    var main = $('.h-main', app); if (!main) return;
-    if (ui.view === 'chats' && ui.open && isFriend(ui.open)) return renderChat(main);
-    if (ui.view === 'invites') return renderInvites(main);
-    if (ui.view === 'friends') return renderFriends(main);
-    if (ui.view === 'settings') return renderSettings(main);
-    renderHome(main);
+    var main = $('.h-main', app); if (!main) return; stopMicTest(); if (ui.pop) ui.pop(); main._chat = null;
+    if (ui.view === 'chats' && S.convs[ui.open]) { renderChat(main); return; }
+    ({ friends: renderFriends, invites: renderInvites, settings: renderSettings }[ui.view] || renderHome)(main); paintCall();
   }
-  function callOverlay() { return '<div id="h-callslot"></div>'; }
-
+  var SLOT = '<div id="h-callslot"></div><div id="h-callbar"></div>';
+  function greet() { var h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
   function renderHome(main) {
-    var inv = openInvites();
-    var nOn = Object.keys(friends).filter(function (h) { return isFriend(h) && online(h); }).length;
-    main.innerHTML = callOverlay() + '<div class="h-page"><div class="h-hero"><div class="h-orb"><i></i><i></i><i></i>' + av(profile.handle, 'xl') + '</div>' +
-      '<h2 class="h-grad">Hi, ' + esc(profile.name) + '</h2><div class="h-stats"><span><b>' + Object.keys(friends).filter(isFriend).length + '</b> friends</span><span><b>' + nOn + '</b> online</span><span><b>' + inv.length + '</b> invites</span></div><p>You are <b>@' + esc(profile.handle) + '</b>. Pick a friend to chat, call, or invite them into an OASIS world.</p>' +
-      '<div class="ctas"><button class="h-btn pri lg" data-act="invite-any">' + ic('game') + ' Invite friends to play</button><button class="h-btn lg" data-go="friends">' + ic('plus') + ' Add a friend</button></div>' +
-      (inv.length ? '<p style="margin-top:22px"><b>' + inv.length + ' game invite' + (inv.length > 1 ? 's' : '') + ' waiting</b> · <a href="#" data-go="invites" style="color:var(--accent)">see them</a></p>' : '') +
-      (prefs.mode === 'local' ? '<div class="h-steps"><div><b class="n">1</b><span>Huddle is set to <b>This PC</b> (testing). To try it, <a href="#" data-act="demo" style="color:var(--accent)">open a test friend in a new tab</a>, give it another username, and add each other.</span></div><div><b class="n">2</b><span>To talk to friends on other computers, switch to <a href="#" data-mode="cloud" style="color:var(--accent);font-weight:600">Online</a> (one click).</span></div></div>' : '') +
-      '</div></div>';
-    paintCall();
+    var on = friendIds().filter(D.online), inv = openInvites(), any = friendIds().length;
+    main.innerHTML = SLOT + '<div class="h-page h-home"><div class="h-hero">' + av(S.me.id, 'xl') + '<h2 tabindex="-1">' + greet() + ', <span dir="auto">' + esc(S.me.name) + '</span></h2><p>' + (on.length ? (on.length === 1 ? esc(nameOf(on[0])) + ' is' : on.length + ' friends are') + ' around right now.' : any ? 'Nobody’s around just now. Leave a message and they’ll see it.' : 'Huddle is better with friends. Add someone you know.') + '</p>' +
+      (on.length ? '<div class="h-around">' + on.slice(0, 8).map(function (id) { return '<button data-dm="' + id + '">' + av(id, 'm', true) + '<small dir="auto">' + esc(nameOf(id)) + '</small></button>'; }).join('') + '</div>' : '') +
+      '<div class="ctas">' + (any ? '<button class="h-btn pri lg" data-act="new">' + ic('chat') + ' New chat</button><button class="h-btn lg" data-act="invite-any">' + ic('game') + ' Play together</button>' : '<button class="h-btn pri lg" data-go="friends">' + ic('friends') + ' Add a friend</button>') + '</div>' +
+      (inv.length ? '<button class="h-note" data-go="invites">' + ic('game') + '<span><b>' + inv.length + (inv.length > 1 ? ' invites' : ' invite') + '</b> waiting to play</span></button>' : '') + '</div></div>';
   }
 
-  function verifyTag(h) {
-    var v = ui.verify[h];
-    if (!online(h)) return '';
-    if (v === 'verified') return '<span class="h-tag ok" title="Their identity key matches the one you saw first">' + ic('shield') + ' verified</span>';
-    if (v === 'changed') return '<span class="h-tag warn">' + ic('warn') + ' new key</span>';
-    return '';
+  /* ================================================================ one chat */
+  function pseudo(o) { return { id: o.id, c: o.conv, from: S.me.id, kind: o.kind, body: o.body, meta: o.meta, re: o.reply, at: o.at, files: o.files.map(function (f) { return { name: f.name, mime: f.mime, size: f.size, w: f.w, h: f.h, local: f }; }), reacts: {}, pend: o }; }
+  function rowsOf(c) { return c.msgs.concat(S.outbox.filter(function (o) { return o.conv === c.id; }).map(pseudo)); }
+  function openChat(id, at) {
+    stashDraft(); var c = S.convs[id]; if (!c) return;
+    if (ui.open !== id || ui.view !== 'chats') { ui.newFrom = c.unread ? c.read_at : null; ui.newId = null; ui.away = 0; }
+    ui.view = 'chats'; ui.open = id; ui.reply = ui.edit = null; ui.jump = at || null; render(); if (!COARSE) focusText();
+    if (!c.fresh) D.history(id, false).then(function () { if (ui.open === id && ui.view === 'chats') { renderMsgs(true); viewNow(); } }, function (e) {
+      var b = $('#h-msgs'); if (ui.open === id && b && !c.msgs.length) b.innerHTML = '<div class="h-empty"><b>Couldn’t load this chat</b><p>' + esc(why(e)) + '</p><button class="h-btn" data-act="reload">Try again</button></div>';
+    });
+    viewNow();
+  }
+  function openDm(uid) {
+    var c = dmOf(uid); if (c) { openChat(c.id); return Promise.resolve(c); }
+    return D.call('hud_dm', { p_user: uid }).then(function (x) { x = D.setConv(x); D.save(); openChat(x.id); return x; }).catch(oops('Couldn’t open the chat'));
+  }
+  function viewNow() { D.view(ui.gate === 'open' && ui.view === 'chats' && ui.open && active() && atEnd() ? ui.open : null); }
+  function stashDraft() { var t = $('#h-text'), c = S.convs[ui.open]; if (t && c && !ui.edit) { c.draft = t.value; D.save(); } }
+  function atEnd() { var b = $('#h-msgs'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 90; }
+  function toEnd(smooth) { var b = $('#h-msgs'); if (!b) return; b.scrollTo({ top: b.scrollHeight, behavior: smooth && !prefs.calm ? 'smooth' : 'auto' }); ui.away = 0; jumpBtn(); }
+  function jumpBtn() { var j = $('#h-jump'), b = $('#h-msgs'); if (!j || !b) return; j.classList.toggle('on', b.scrollHeight - b.scrollTop - b.clientHeight > 240 || (!!ui.away && !atEnd()));   // only once you are properly scrolled up
+    j.innerHTML = ic('down') + (ui.away ? '<b>' + ui.away + ' new</b>' : ''); }
+  function statusLine(c) {
+    if (c.kind === 'group') { var on = c.members.filter(function (m) { return m.id !== S.me.id && D.online(m.id); }).length; return c.members.length + (c.members.length === 1 ? ' person' : ' people') + (on ? ', ' + on + ' around' : ''); }
+    var o = other(c); if (!o) return 'This account was deleted'; if (!isFriend(o)) return '@' + esc(person(o).handle);
+    return D.online(o) ? 'Around now' : S.friends[o].seen ? 'Last here ' + U.ago(Date.parse(S.friends[o].seen)) : 'Away';
   }
   function renderChat(main) {
-    var h = ui.open, f = friends[h];
-    var st = online(h) ? 'Online' : (f.seen ? 'Last seen ' + fmtDay(f.seen).toLowerCase() + ' at ' + fmtTime(f.seen) : 'Offline');
-    main.innerHTML = callOverlay() + '<div id="h-callbar"></div><header class="h-head">' +
-      '<button class="h-btn icon ghost h-back-btn" data-act="back" aria-label="Back" style="display:none">' + ic('back') + '</button>' + av(h, '', true) +
-      '<div class="t"><div class="nm">' + esc(f.name) + ' ' + verifyTag(h) + '</div><div class="st">@' + esc(h) + ' · ' + esc(st) + '</div></div>' +
-      '<div class="acts"><button class="h-btn h-invite-btn pri" data-act="invite" title="Invite to a game">' + ic('game') + ' <span>Invite to play</span></button>' +
-      '<button class="h-btn icon" data-act="voice" title="Voice call" aria-label="Voice call">' + ic('phone') + '</button>' +
-      '<button class="h-btn icon" data-act="video" title="Video call" aria-label="Video call">' + ic('video') + '</button>' +
-      '<button class="h-btn icon ghost" data-act="more" title="More" aria-label="More options">' + ic('more') + '</button></div></header>' +
-      (ui.mismatch[h] ? '<div class="h-card" style="margin:12px 16px 0;border-color:var(--warn)"><b style="color:var(--warn)">' + ic('warn') + ' This might not be ' + esc(f.name) + '.</b><p class="h-help" style="margin:6px 0 10px">The person online as @' + esc(h) + ' has a different identity key from before. That happens if they reset Huddle or use a new computer, but it can also mean someone else took their name. Messages from them are paused. Check with them in person or by voice first.</p><button class="h-btn sm" data-act="trust">I checked, trust the new key</button> <button class="h-btn sm bad" data-act="block">Block</button></div>' : '') +
-      '<div class="h-msgs" id="h-msgs" role="log" aria-label="Messages"></div><div class="h-typing" id="h-typing"></div>' +
-      '<div class="h-pending" id="h-pending"></div>' +
-      '<div class="h-compose"><button class="h-btn icon ghost" data-act="shot" title="Share a screenshot" aria-label="Share a screenshot">' + ic('camera') + '</button>' +
-      '<div class="box"><button class="h-btn icon sm ghost" data-act="emoji" title="Emoji" aria-label="Emoji">' + ic('smile') + '</button><textarea id="h-text" rows="1" maxlength="4000" placeholder="Message ' + esc(f.name) + '" aria-label="Message"></textarea>' +
-      '<button class="h-btn icon sm pri" data-act="send" aria-label="Send">' + ic('send') + '</button></div>' +
-      '<input type="file" id="h-file" accept="image/*" hidden></div>';
-    renderMsgs(); renderTyping(); paintCall();
+    var c = S.convs[ui.open], dm = c.kind === 'dm', o = dm ? other(c) : null, can = !dm || isFriend(o), n = esc(title(c));
+    main.innerHTML = SLOT + '<header class="h-head"><button class="h-btn icon ghost h-back" data-act="back" aria-label="Back to chats">' + ic('back') + '</button><button class="h-who" data-act="info" aria-label="' + n + ', details">' + cav(c) + '<span class="t"><span class="nm" dir="auto">' + n + '</span><span class="st" id="h-st">' + statusLine(c) + '</span></span></button><div class="acts">' +
+      (dm && can ? '<button class="h-btn icon ghost" data-act="voice" title="Voice call" aria-label="Voice call">' + ic('phone') + '</button><button class="h-btn icon ghost" data-act="video" title="Video call" aria-label="Video call">' + ic('video') + '</button>' : '') + (can ? '<button class="h-btn h-play" data-act="invite" title="Invite to play">' + ic('game') + '<span>Play</span></button>' : '') + '<button class="h-btn icon ghost h-info" data-act="info" title="Details" aria-label="Details">' + ic('more') + '</button></div></header><div id="h-net"></div>' +
+      '<div class="h-msgwrap"><div class="h-msgs" id="h-msgs" role="log" aria-label="Messages in ' + n + '" tabindex="0"></div><button id="h-jump" class="h-jump" data-act="end" aria-label="Go to the newest message"></button><div class="h-drop" aria-hidden="true"><div>' + ic('clip') + '<b>Drop to share with ' + n + '</b></div></div></div><div class="h-typing" id="h-typing" aria-live="polite"></div>' +
+      (can ? '<div class="h-compose"><div id="h-ctx"></div><div class="h-tray" id="h-tray"></div><div class="h-bar"><button class="h-btn icon ghost" data-act="attach" title="Add a photo, file or screenshot" aria-label="Add a photo, file or screenshot" aria-haspopup="menu">' + ic('plus') + '</button><textarea id="h-text" rows="1" maxlength="8000" dir="auto" placeholder="Message ' + n + '" aria-label="Message ' + n + '"></textarea><button class="h-btn icon ghost" data-act="emoji" title="Emoji" aria-label="Emoji" aria-haspopup="menu">' + ic('smile') + '</button><button class="h-btn icon pri h-send" data-act="send" title="Send" aria-label="Send">' + ic('send') + '</button></div><input type="file" id="h-file" multiple hidden></div>'
+        : '<div class="h-closed">' + (!o ? 'This account was deleted. You can still read the chat.' : S.blocked[o] ? 'You blocked ' + n + '. <button data-unblock="' + o + '">Unblock</button>' : 'You and ' + n + ' aren’t friends any more, so this chat is read-only.') + '</div>');
+    main._chat = c.id; var t = $('#h-text'), b = $('#h-msgs'); if (t) { t.value = c.draft || ''; grow(t); }
+    renderMsgs(true); renderTyping(); renderTray(); renderCtx(); renderConn(); paintCall();
+    b.addEventListener('scroll', function () { if (b.scrollTop < 240) older(); if (atEnd()) { ui.away = 0; viewNow(); } jumpBtn(); }, { passive: true });
   }
-  function renderMsgs() {
-    var box = $('#h-msgs'); if (!box) return;
-    box.innerHTML = ''; ui.lastDay = ''; ui.lastFrom = '';
-    chat(ui.open).forEach(function (m) { appendMsg(m, true); });
-    box.style.scrollBehavior = 'auto'; box.scrollTop = box.scrollHeight; box.style.scrollBehavior = '';
-    renderPending();
+  function renderMsgs(end) {
+    var b = $('#h-msgs'), c = S.convs[ui.open]; if (!b || !c) return; var list = rowsOf(c), html, prev = null;
+    if (!list.length) {
+      b.innerHTML = !c.fresh && c.last ? '<div class="h-loading">' + skeleton(4) + '</div>' : '<div class="h-hello">' + cav(c, 'l') + '<h3 dir="auto">' + esc(title(c)) + '</h3><p>' + (c.kind === 'dm' ? 'This is the start of something good.' : 'Fresh group, blank page.') + '</p><button class="h-btn lg" data-act="wave"><span class="h-wave" aria-hidden="true">👋</span> Wave hello</button></div>'; return;
+    }
+    if (ui.newFrom && !ui.newId && (c.fresh || !c.unread)) { var f = Date.parse(ui.newFrom), nw = list.filter(function (m) { return !m.pend && m.from !== S.me.id && T(m) > f; })[0]; ui.newId = nw ? nw.id : null; ui.newFrom = null; }
+    html = c.more ? '<div class="h-older" id="h-older"></div>' : '<div class="h-start">' + (c.kind === 'group' ? (c.role === 'owner' ? 'The beginning of ' + esc(title(c)) + '.' : 'Messages from before you joined aren’t shown.') : 'The beginning of your chat with ' + esc(title(c)) + '.') + '</div>';
+    list.forEach(function (m) { html += rowHtml(m, prev, c); prev = m; });
+    b.innerHTML = html; fill(b); marks();
+    if (ui.jump) {
+      var j = $('[data-id="' + ui.jump + '"]', b); if (j) { j.scrollIntoView({ block: 'center' }); flash(j); ui.jump = null; jumpBtn(); return; }
+      if (c.more && c.fresh) { older(true); return; } if (c.fresh) ui.jump = null;
+    }
+    if (end) { var d = $('.h-new', b); if (d && b.scrollHeight - d.offsetTop > b.clientHeight) b.scrollTop = d.offsetTop - 60; else toEnd(); }
+    jumpBtn();
   }
-  function renderPending() {
-    var p = $('#h-pending'); if (!p || !ui.open) return;
-    var n = chat(ui.open).filter(function (m) { return m.status === 'waiting'; }).length;
-    p.textContent = n && !online(ui.open) ? n + ' message' + (n > 1 ? 's' : '') + ' will be delivered when ' + nameOf(ui.open) + ' is online with Huddle open.' : '';
+  function flash(el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  var olderBusy = false;
+  function older(seek) {
+    var c = S.convs[ui.open], b = $('#h-msgs'); if (!c || !c.more || olderBusy || !c.fresh || !c.msgs.length) return;
+    var el = $('#h-older'), id = c.id; olderBusy = true; if (el) el.innerHTML = '<span class="h-dots"><i></i><i></i><i></i></span>';
+    D.history(id, true).then(function () {
+      olderBusy = false; if (ui.open !== id || !b.isConnected) return; if (seek) { renderMsgs(); return; }
+      var h = b.scrollHeight, t = b.scrollTop; renderMsgs(); b.scrollTop = t + b.scrollHeight - h;
+    }, function () { olderBusy = false; if (el) el.innerHTML = '<button class="h-btn sm" data-act="older">Couldn’t load more. Try again</button>'; });
   }
-  function tickIcon(m) { return m.from !== profile.handle ? '' : m.status === 'delivered' ? ic('check2') : m.status === 'sent' ? ic('check') : ic('clock'); }
-  function msgHtml(m) {
-    if (m.type === 'sys') return '<div class="h-sys" data-id="' + m.id + '">' + esc(m.text) + '</div>';
-    if (m.type === 'call') return '<div class="h-sys" data-id="' + m.id + '">' + (m.kind === 'video' ? '📹 ' : '📞 ') + esc(m.text) + ' · ' + fmtTime(m.ts) + '</div>';
-    var mine = m.from === profile.handle, inner;
-    if (m.type === 'text') inner = '<div class="h-bub">' + linkify(esc(m.text)) + '</div>';
-    else if (m.type === 'img') inner = '<div class="h-bub pic"><img data-img="' + m.id + '" alt="Screenshot" style="aspect-ratio:' + (m.w || 16) + '/' + (m.h || 9) + ';width:' + Math.min(340, m.w || 340) + 'px">' + (m.text ? '<div style="padding:6px 8px 2px">' + esc(m.text) + '</div>' : '') + '</div>';
-    else if (m.type === 'invite') inner = inviteCard(m, mine);
-    return '<div class="h-row' + (mine ? ' me' : '') + '" data-id="' + m.id + '"><div class="h-stack">' + inner + reactsHtml(m) + '</div><span class="tm">' + fmtTime(m.ts) + tickIcon(m) + '</span>' +
-      '<div class="h-qr" role="toolbar" aria-label="React">' + QUICK.map(function (e) { return '<button data-react="' + e + '" aria-label="React ' + e + '">' + e + '</button>'; }).join('') + '</div></div>';
+  function reads(c, m) { var n = { d: 0, r: 0, who: [], all: 0 }, t = T(m); c.members.forEach(function (x) { if (x.id === S.me.id || Date.parse(x.joined_at || 0) > t) return; n.all++; if (Date.parse(x.read_at) >= t) { n.r++; n.who.push(x.name); } if (Date.parse(x.delivered_at) >= t) n.d++; }); return n; }
+  function tickIcon(c, m) { var n = reads(c, m); return n.r && n.r >= n.all ? ic('check2', 'read') : n.all && n.d >= n.all ? ic('check2') : ic('check'); }
+  function marks() {
+    var c = S.convs[ui.open]; if (!c) return; var by = {}; c.msgs.forEach(function (m) { by[m.id] = m; });
+    $$('#h-msgs [data-tk]').forEach(function (t) {
+      var m = by[t.dataset.tk]; if (!m) return; var n = reads(c, m), h = tickIcon(c, m), say = n.r ? (c.kind === 'dm' ? 'Read' : 'Read by ' + n.who.join(', ')) : n.d ? 'Delivered' : 'Sent';
+      if (t._h !== h) { t._h = h; t.innerHTML = h; } t.title = say; t.setAttribute('aria-label', say);
+    });
   }
-  function inviteCard(m, mine) {
-    var w = OASIS.worlds.get(m.world) || { name: m.wname, palette: ['#223', '#446'], genre: '' };
-    var st = inviteState(m), who = mine ? nameOf(ui.open) : nameOf(m.from);
-    var acts = '';
-    if (!mine && st === 'open') acts = '<div class="acts"><button class="h-btn pri" data-join="' + m.id + '">' + ic('play') + ' Join</button><button class="h-btn" data-decline="' + m.id + '">Not now</button></div>';
-    else if (mine && st === 'open') acts = '<div class="acts"><button class="h-btn" data-launch="' + esc(m.world) + '">' + ic('play') + ' Launch ' + esc(w.name) + '</button></div><div class="state">' + ic('clock') + ' Waiting for ' + esc(who) + '</div>';
-    else if (st === 'accepted') acts = (mine ? '<div class="acts"><button class="h-btn pri" data-launch="' + esc(m.world) + '">' + ic('play') + ' Launch ' + esc(w.name) + '</button></div>' : '<div class="acts"><button class="h-btn" data-launch="' + esc(m.world) + '">' + ic('play') + ' Open again</button></div>') + '<div class="state ok">' + ic('check') + (mine ? ' ' + esc(who) + ' is joining' : ' You joined') + '</div>';
-    else if (st === 'declined') acts = '<div class="state">' + (mine ? esc(who) + ' can\'t play right now' : 'You said not now') + '</div>';
-    else acts = '<div class="state">' + ic('clock') + ' Invite expired</div>';
-    return '<div class="h-inv"><div class="art"><img src="' + worldArt(w) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block"><span class="lbl">' + (mine ? 'You invited' : 'Game invite') + (m.party ? ' · party' : '') + '</span></div>' +
-      '<div class="bd"><div class="wn">' + esc(w.name) + '</div><div class="gn">' + esc(w.genre || '') + '</div>' + (m.note ? '<p class="note">“' + esc(m.note) + '”</p>' : '') + acts + '</div></div>';
+
+  /* ---------------------------------------------------------------- drawing messages */
+  var QUICK = ['❤️', '😂', '👍', '🔥', '🥹', '🎉'];
+  var EMO = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*|\p{Regional_Indicator}{2}|\s){1,8}$/u;
+  /* links are shown in full, so nobody is surprised by where they lead */
+  function linkify(t) {
+    return String(t).split(/(\bhttps?:\/\/[^\s<>"]+)/).map(function (s, i) {
+      if (!(i % 2)) return esc(s); var tail = (s.match(/[.,!?:;'\])]+$/) || [''])[0]; if (/^\)/.test(tail) && s.indexOf('(') >= 0) tail = tail.slice(1); var u = s.slice(0, s.length - tail.length);
+      return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(u) + '</a>' + esc(tail);
+    }).join('');
   }
-  var QUICK = ['❤️', '😂', '🔥', '👍', '🎮', '😮'];
-  function reactsHtml(m) {
-    var r = m.re || {}, keys = Object.keys(r).filter(function (e) { return r[e] && r[e].length; });
-    if (!keys.length) return '';
-    return '<div class="h-reacts">' + keys.map(function (e) { var mine = r[e].indexOf(profile.handle) >= 0; return '<button class="h-react' + (mine ? ' mine' : '') + '" data-react="' + e + '" title="' + esc(r[e].map(function (h) { return h === profile.handle ? 'You' : nameOf(h); }).join(', ')) + '">' + e + (r[e].length > 1 ? '<small>' + r[e].length + '</small>' : '') + '</button>'; }).join('') + '</div>';
+  function rowHtml(m, prev, c) {
+    var t = T(m), out = '', cut = !prev || day0(T(prev)) !== day0(t), mine = m.from === S.me.id;
+    if (cut) out += '<div class="h-day"><span>' + esc(U.day(t)) + '</span></div>';
+    if (ui.newId === m.id) { out += '<div class="h-new"><span>New</span></div>'; cut = true; }
+    if (m.kind === 'sys') return out + '<div class="h-sys" data-id="' + m.id + '" dir="auto">' + esc(sysText(m)) + '</div>';
+    if (m.kind === 'call') return out + '<div class="h-sys call" data-id="' + m.id + '">' + ic(m.meta.video ? 'video' : 'phone') + ' ' + esc(callText(m)) + ' <time>' + U.time(t) + '</time></div>';
+    var join = !cut && prev.from === m.from && !/^(sys|call)$/.test(prev.kind) && t - T(prev) < 3e5, name = m.who ? m.who.name : mine ? S.me.name : 'Deleted account', grp = c.kind === 'group' && !mine;
+    return out + '<div class="h-row' + (mine ? ' me' : '') + (join ? '' : ' gap') + (m.pend ? ' pend ' + m.pend.state : '') + '" data-id="' + m.id + '" tabindex="-1" role="group" aria-label="' + esc((mine ? 'You' : name) + ', ' + U.time(t)) + '">' + (grp ? '<span class="who">' + (join ? '' : m.who ? av(m.from, 's') : '') + '</span>' : '') +
+      '<div class="h-stack">' + (grp && !join ? '<span class="h-from" dir="auto" style="--c:' + HUES[(m.who ? m.who.hue : 7) % 8] + '">' + esc(name) + '</span>' : '') + bubble(m, mine, c) + reacts(m) + '</div>' +
+      (m.deleted || m.pend ? '' : '<div class="h-tools">' + tool('react', 'smile', 'React') + tool('reply', 'reply', 'Reply') + tool('menu', 'more', 'More') + '</div>') + '</div>';
   }
-  function react(h, id, e, by, on) {
-    var m = chat(h).find(function (x) { return x.id === id; }); if (!m || QUICK.indexOf(e) < 0) return;
-    m.re = m.re || {}; var l = m.re[e] = m.re[e] || [], i = l.indexOf(by);
-    if (on == null) on = i < 0;
-    if (on && i < 0) l.push(by); if (!on && i >= 0) l.splice(i, 1);
-    saveChats(); updateMsg(h, m);
-    if (by === profile.handle) peers.send(h, { t: 'react', id: id, e: e, on: on });
-    if (on) { var el = $('#h-msgs [data-id="' + id + '"] .h-stack'); if (el) burst(el, [e, e, '✨'], 7); }
+  function tool(k, i, label) { return '<button tabindex="-1" data-t="' + k + '" title="' + label + '" aria-label="' + label + '">' + ic(i) + '</button>'; }
+  function quote(m, c) {
+    if (!m.re) return ''; var r = c.msgs.filter(function (x) { return x.id === m.re; })[0];
+    return '<button class="h-quote" data-jump="' + m.re + '">' + (r ? '<b dir="auto">' + esc(r.from === S.me.id ? 'You' : r.who ? r.who.name : 'Someone') + '</b><span dir="auto">' + esc(preview(r)) + '</span>' : '<b>Earlier message</b><span>Select to find it</span>') + '</button>';
+  }
+  function bubble(m, mine, c) {
+    if (m.deleted) return '<div class="h-bub gone">' + ic('trash') + ' Message deleted</div>';
+    var q = quote(m, c), st = '<span class="h-meta"><time title="' + esc(U.full(T(m))) + '">' + U.time(T(m)) + '</time>' + (m.edited ? ' edited' : '') + (mine ? m.pend ? '<span class="tk">' + ic(m.pend.state === 'failed' ? 'warn' : 'clock') + '</span>' : '<span class="tk" role="img" data-tk="' + m.id + '"></span>' : '') + '</span>';
+    var fix = !m.pend ? '' : m.pend.state === 'failed' ? '<div class="h-fix" role="alert"><span>' + esc(m.pend.err || 'Not sent.') + '</span><button data-t="retry">Try again</button><button data-t="cancel">Remove</button></div>' : m.pend.tries > 1 ? '<div class="h-fix wait"><span>Waiting for a connection</span><button data-t="cancel">Cancel</button></div>' : '';
+    if (m.kind === 'text') return '<div class="h-bub' + (!m.re && m.body.length < 40 && EMO.test(m.body) ? ' big' : '') + '">' + q + '<span class="tx" dir="auto">' + linkify(m.body) + '</span>' + st + '</div>' + fix;
+    if (m.kind === 'invite') return inviteCard(m, mine, c) + '<div class="h-metaline">' + st + '</div>' + fix;
+    var ps = m.files.filter(isPic), fs = m.files.filter(function (f) { return !isPic(f); });
+    return '<div class="h-bub files' + (ps.length ? ' pic' : '') + (m.body ? ' cap' : '') + '">' + q +
+      (ps.length ? '<div class="h-pics n' + Math.min(ps.length, 4) + '">' + ps.map(function (f) { return '<button class="h-pic" data-pic="' + esc(f.path || '') + '" aria-label="Open ' + esc(f.name) + '" style="' + (ps.length === 1 ? box(f) : '') + '"><img alt="' + esc(f.name) + '" data-src="' + esc(f.thumb || f.path || '') + '"' + (f.local ? ' data-local="' + m.files.indexOf(f) + '"' : '') + '></button>'; }).join('') + '</div>' : '') +
+      fs.map(function (f) { return '<button class="h-file" data-file="' + esc(f.path || '') + '"' + (f.path ? '' : ' disabled') + ' aria-label="Download ' + esc(f.name) + ', ' + U.size(f.size) + '"><span class="fi">' + ic('file') + '<small>' + esc(ext(f.name)) + '</small></span><span class="ft"><b dir="auto">' + esc(f.name) + '</b><small>' + U.size(f.size) + '</small></span>' + (f.path ? '<span class="fd">' + ic('down') + '</span>' : '') + '</button>'; }).join('') +
+      (m.pend && m.pend.state !== 'failed' ? '<div class="h-prog" role="progressbar" aria-label="Uploading" aria-valuemin="0" aria-valuemax="100"><i></i><span></span><button data-t="cancel" aria-label="Cancel upload">' + ic('x') + '</button></div>' : '') + (m.body ? '<span class="tx" dir="auto">' + linkify(m.body) + '</span>' : '') + st + '</div>' + fix;
+  }
+  function ext(n) { var e = (n.match(/\.([a-z0-9]{1,5})$/i) || [])[1]; return e ? e.toUpperCase() : 'FILE'; }
+  function box(f) { var w = f.w || 4, h = f.h || 3, s = f.w ? Math.min(1, 340 / w, 360 / h) : 80; return 'aspect-ratio:' + w + '/' + h + ';width:' + Math.max(120, Math.round(w * s)) + 'px'; }
+  function reacts(m) {
+    var r = m.reacts || {}, k = Object.keys(r); if (!k.length) return '';
+    return '<div class="h-reacts">' + k.map(function (e) { var mine = r[e].indexOf(S.me.id) >= 0, who = r[e].map(first).join(', '); return '<button class="h-react' + (mine ? ' mine' : '') + '" data-react="' + esc(e) + '" aria-pressed="' + mine + '" title="' + esc(who) + '" aria-label="' + esc(e + ' from ' + who) + '">' + esc(e) + (r[e].length > 1 ? '<small>' + r[e].length + '</small>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  function outItem(id) { return S.outbox.filter(function (x) { return x.id === id; })[0]; }
+  /* pictures and upload progress are filled in after the text is on screen */
+  function fill(root) {
+    $$('img[data-src]', root).forEach(function (im) {
+      var box = im.closest('.h-pic'), row = im.closest('[data-id]');
+      function done(u) { im.onload = function () { im.classList.add('in'); box.classList.remove('load'); if (ui.stick) toEnd(); }; im.removeAttribute('data-src'); im.src = u; }
+      if (im.dataset.local) { var o = outItem(row.dataset.id), f = o && o.files[+im.dataset.local]; if (f) done(localUrl(f)); return; }
+      box.classList.add('load'); D.blobs.url(im.dataset.src).then(done, function () { box.classList.remove('load'); box.classList.add('broke'); });
+    });
+    $$('.h-row.pend', root).concat(root.classList.contains('pend') ? [root] : []).forEach(function (r) { var o = outItem(r.dataset.id); if (o) progress(o, r); });
+  }
+  var localUrls = new WeakMap(); function localUrl(f) { var b = f.thumb || f.blob; if (!localUrls.has(b)) localUrls.set(b, URL.createObjectURL(b)); return localUrls.get(b); }
+  function progress(o, row) {
+    row = row || $('#h-msgs [data-id="' + o.id + '"]'); var p = row && $('.h-prog', row); if (!p) return; var n = Math.round(o.pct * 100);
+    p.setAttribute('aria-valuenow', n); $('i', p).style.transform = 'scaleX(' + o.pct + ')'; $('span', p).textContent = !navigator.onLine ? 'Waiting for a connection' : o.state === 'queued' ? 'Waiting' : n < 100 ? n + '%' : 'Finishing';
+  }
+  /* add or refresh one message without redrawing the others */
+  function putRow(m, isNew) {
+    var b = $('#h-msgs'), c = S.convs[ui.open]; if (!b || !c || m.c !== c.id) return;
+    var el = $('[data-id="' + m.id + '"]', b), list = rowsOf(c), i = list.map(function (x) { return x.id; }).indexOf(m.id), end = atEnd() || ui.stick, mine = m.from === S.me.id; if (i < 0) return;
+    if (!el && (!$('.h-row,.h-sys', b) || i < list.length - 1)) { renderMsgs(end); return; }
+    var tmp = doc.createElement('div'); tmp.innerHTML = rowHtml(list[i], i ? list[i - 1] : null, c); var n = tmp.lastElementChild;
+    if (el) { var was = $$('img.in', el); $$('.h-pic img', n).forEach(function (im, k) { if (was[k]) { im.src = was[k].src; im.className = 'in'; im.removeAttribute('data-src'); } }); var f = el.contains(doc.activeElement); el.replaceWith(n); if (f) n.focus({ preventScroll: true }); }
+    else { n.classList.add('new'); while (tmp.firstChild) b.appendChild(tmp.firstChild); }
+    fill(n); marks();
+    if (!el && (end || mine)) { ui.stick = true; toEnd(true); clearTimeout(ui.stickT); ui.stickT = setTimeout(function () { ui.stick = false; }, 900); } else if (!el && isNew) { ui.away++; jumpBtn(); } else if (end) toEnd();
+  }
+  function renderTyping() {
+    var c = S.convs[ui.open], t = $('#h-typing'); if (!c || !t) return; var w = typingIn(c), html = w.length ? '<span class="h-dots"><i></i><i></i><i></i></span>' + esc(w.length > 2 ? 'Several people are typing' : w.map(first).join(' and ') + (w.length > 1 ? ' are' : ' is') + ' typing') : '';
+    if (t._h !== html) { t._h = html; t.innerHTML = html; t.classList.toggle('on', !!html); }
+  }
+
+  /* ---------------------------------------------------------------- composer */
+  function focusText() { var t = $('#h-text'); if (t) { t.focus({ preventScroll: true }); t.selectionStart = t.selectionEnd = t.value.length; } }
+  function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(170, t.scrollHeight) + 'px'; $('.h-send').classList.toggle('ready', !!(t.value.trim() || (ui.staged[ui.open] || []).length)); }
+  function renderCtx() {
+    var x = $('#h-ctx'), m = ui.reply || ui.edit; if (!x) return;
+    x.innerHTML = m ? '<div class="h-ctx">' + ic(ui.edit ? 'edit' : 'reply') + '<span class="t"><b dir="auto">' + (ui.edit ? 'Editing your message' : 'Replying to ' + esc(m.from === S.me.id ? 'yourself' : m.who ? m.who.name : 'a message')) + '</b><span dir="auto">' + esc(preview(m)) + '</span></span><button class="h-btn icon sm ghost" data-act="noctx" aria-label="Cancel">' + ic('x') + '</button></div>' : '';
+  }
+  function renderTray() {
+    var x = $('#h-tray'), l = ui.staged[ui.open] || [], t = $('#h-text'); if (!x) return;
+    x.innerHTML = l.map(function (f, i) {
+      return f.wait ? '<div class="h-st wait" role="status" aria-label="Getting ready"><span class="h-dots"><i></i><i></i><i></i></span></div>' : '<div class="h-st">' + (isPic(f) ? '<img src="' + localUrl(f) + '" alt="">' : '<span class="fi">' + ic('file') + '<small>' + esc(ext(f.name)) + '</small></span>') + '<span class="cap" dir="auto">' + esc(f.name) + '<small>' + U.size(f.size) + '</small></span><button data-unstage="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + ic('x') + '</button></div>';
+    }).join('');
+    x.classList.toggle('on', !!l.length); if (t) grow(t);
+  }
+  function stage(files, name) {
+    var id = ui.open; if (!id || !$('#h-text')) return; var l = ui.staged[id] = ui.staged[id] || [];
+    Array.prototype.slice.call(files).forEach(function (f) {
+      if (l.length >= 10) { toast('10 files at a time', 'Send these first, then add more.'); return; }
+      var hold = { wait: 1 }; l.push(hold); renderTray();
+      D.prepare(f, name || (!f.name || f.name === 'image.png' ? shotName() : '')).then(function (r) { l[l.indexOf(hold)] = r; }, function (e) { l.splice(l.indexOf(hold), 1); toast('Can’t add ' + (f.name || 'that file'), why(e), { bad: 1 }); }).then(function () { if (ui.open === id) { renderTray(); if (!COARSE) focusText(); } });
+    });
+  }
+  function send(quickText) {
+    var t = $('#h-text'), id = ui.open, c = S.convs[id]; if (!c || !t) return; var v = quickText || t.value.trim(), l = quickText ? [] : ui.staged[id] || [], re = ui.reply && ui.reply.id;
+    if (l.some(function (f) { return f.wait; }) || !v && !l.length) return;
+    if (ui.edit) {
+      var m = ui.edit; if (!v) return; ui.edit = null; t.value = c.draft || ''; grow(t); renderCtx(); if (v === m.body) return;
+      D.call('hud_edit', { p_id: m.id, p_body: v }).catch(function (e) { toast('Couldn’t save the edit', why(e), { bad: 1 }); if (ui.open === id && !t.value) { ui.edit = m; t.value = v; grow(t); renderCtx(); } }); return;
+    }
+    ui.reply = null; if (!quickText) { t.value = c.draft = ''; ui.staged[id] = []; }
+    D.post(id, l.length ? 'file' : 'text', { body: v, files: l, reply: re }); renderCtx(); renderTray(); chime('send'); if (!COARSE || doc.activeElement === t) t.focus();
+    var s = $('.h-send svg'); if (s && !prefs.calm) s.animate([{ transform: 'none' }, { transform: 'translate(16px,-16px) scale(.5)', opacity: 0, offset: .45 }, { transform: 'translate(-12px,12px) scale(.5)', opacity: 0, offset: .46 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)' });
   }
   /* little celebration: emoji or sparks fly out of an element (Web Animations, no libraries) */
   function burst(el, items, n) {
@@ -661,100 +583,259 @@
     }
   }
   H.burst = burst;
-  function linkify(s) { return s; }   // links stay plain text on purpose (no surprise clicks)
-  function appendMsg(m, bulk) {
-    var box = $('#h-msgs'); if (!box) return;
-    var day = fmtDay(m.ts);
-    if (day !== ui.lastDay) { box.insertAdjacentHTML('beforeend', '<div class="h-day">' + day + '</div>'); ui.lastDay = day; ui.lastFrom = ''; }
-    var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-    box.insertAdjacentHTML('beforeend', msgHtml(m));
-    var el = box.lastElementChild;
-    if (el.classList.contains('h-row') && ui.lastFrom !== m.from) el.classList.add('gap');
-    if (!bulk) { el.classList.add('new'); if (m.type === 'invite') setTimeout(function () { burst($('.h-inv', el), ['🎮', '✨', '⭐', '🎉'], 16); }, 250); }
-    ui.lastFrom = m.type === 'sys' || m.type === 'call' ? '' : m.from;
-    if (m.type === 'img') loadImg(el);
-    if (!bulk && (nearBottom || m.from === profile.handle)) box.scrollTop = box.scrollHeight;
-    if (!bulk) renderPending();
+  /* a small menu or picker that floats next to whatever opened it */
+  function pop(anchor, html, cls, onPick) {
+    if (ui.pop) { var same = ui.popFor === anchor; ui.pop(); if (same) return; }
+    var p = doc.createElement('div'), back = doc.activeElement; p.className = 'h-pop ' + (cls || ''); p.setAttribute('role', 'menu'); p.innerHTML = html; doc.body.appendChild(p); ui.popFor = anchor;
+    var r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, up = r.top > h + 14;
+    p.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; p.style.top = Math.max(10, Math.min(innerHeight - h - 10, up ? r.top - h - 8 : r.bottom + 8)) + 'px'; p.style.transformOrigin = (up ? 'bottom' : 'top') + ' center';
+    function off(e) { if (!p.contains(e.target) && !anchor.contains(e.target)) close(); }
+    function keys(e) {
+      var it = $$('button', p), i = it.indexOf(doc.activeElement), n = /ArrowDown|ArrowRight/.test(e.key) ? 1 : /ArrowUp|ArrowLeft/.test(e.key) ? -1 : 0;
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); if (back && back.focus) back.focus(); } else if (e.key === 'Tab') close();
+      if (n && it.length) { e.preventDefault(); it[(i + n + it.length) % it.length].focus(); }
+    }
+    function close() { p.remove(); doc.removeEventListener('pointerdown', off, true); doc.removeEventListener('keydown', keys, true); ui.pop = ui.popFor = null; }
+    ui.pop = close; doc.addEventListener('pointerdown', off, true); doc.addEventListener('keydown', keys, true);
+    p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if (!b.dataset.keep) { close(); if (back && back.isConnected) back.focus({ preventScroll: true }); } onPick(b); });
+    if (!COARSE && $('button', p)) $('button', p).focus({ preventScroll: true });
   }
-  function updateMsg(h, m) {
-    if (ui.open !== h) { renderSide(); return; }
-    var el = $('#h-msgs [data-id="' + m.id + '"]'); if (!el) return;
-    var tmp = doc.createElement('div'); tmp.innerHTML = msgHtml(m); var n = tmp.firstChild;
-    if (el.classList.contains('gap')) n.classList.add('gap');
-    el.replaceWith(n); if (m.type === 'img') loadImg(n);
-    renderPending();
+  function menu(anchor, items, fn) { pop(anchor, items.filter(Boolean).map(function (x) { return '<button role="menuitem" data-k="' + x[0] + '" class="' + (x[3] || '') + '">' + ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join(''), 'menu', function (b) { fn(b.dataset.k); }); }
+  var EMOJI = '😀 😄 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 🥹 🙂 😉 😇 🤔 🤗 🫠 😴 😮 😅 😬 🙄 😢 😭 😡 🤯 😱 🥶 🤒 👍 👎 👏 🙌 🙏 💪 🤝 👋 ✌️ 🤞 👀 💯 ❤️ 🧡 💛 💚 💙 💜 🤎 💔 ✨ ⭐ 🔥 🎉 🎂 🎁 ☕ 🍵 🍕 🍜 🍪 🌧️ ☀️ 🌙 🌈 ❄️ 🍂 🌸 🌊 🏡 🕯️ 🎮 🕹️ 🏆 ⚔️ 🛡️ 🐉 🚗 🏁 🚀 🌌 🎵 🎧 📸 📚 ✅ ❓ ❗'.split(' ');
+  function emoji(anchor, fn, keep) { pop(anchor, EMOJI.map(function (e) { return '<button role="menuitem" ' + (keep ? 'data-keep="1" ' : '') + 'aria-label="' + e + '">' + e + '</button>'; }).join(''), 'emoji', function (b) { fn(b.textContent); }); }
+  function insert(txt) { var t = $('#h-text'); if (!t) return; var a = t.selectionStart, b = t.selectionEnd; t.value = t.value.slice(0, a) + txt + t.value.slice(b); t.selectionStart = t.selectionEnd = a + txt.length; grow(t); }
+  function find(id) { var c = S.convs[ui.open]; return c && c.msgs.filter(function (m) { return m.id === id; })[0]; }
+  function react(id, e, on) {
+    var m = find(id); if (!m || m.deleted) return; var l = m.reacts[e] || [], had = l.indexOf(S.me.id) >= 0; if (on == null) on = !had; if (on === had) return;
+    var before = JSON.parse(JSON.stringify(m.reacts)); m.reacts[e] = on ? l.concat(S.me.id) : l.filter(function (u) { return u !== S.me.id; }); if (!m.reacts[e].length) delete m.reacts[e]; putRow(m);
+    if (on) { chime('react'); burst($$('#h-msgs [data-id="' + id + '"] [data-react]').filter(function (x) { return x.dataset.react === e; })[0], [e], 6); }
+    D.call('hud_react', { p_id: id, p_emoji: e, p_on: on }).catch(function (er) { m.reacts = before; putRow(m); toast('Reaction not saved', why(er), { bad: 1 }); });
   }
-  function loadImg(el) { var im = $('img[data-img]', el); if (im) IMG.get(im.dataset.img).then(function (d) { if (d) im.src = d; else im.alt = 'Picture not saved on this computer'; }); }
-  function renderTyping() {
-    var t = $('#h-typing'); if (!t || !ui.open) return;
-    var on = ui.typing[ui.open] && Date.now() - ui.typing[ui.open] < 3000;
-    t.innerHTML = on ? '<span class="h-dots"><i></i><i></i><i></i></span>' + esc(nameOf(ui.open)) + ' is typing' : '';
+  function known(id) { return !!id && id !== S.me.id && !!S.people[id]; }
+  function msgMenu(row, anchor) {
+    var m = find(row.dataset.id); if (!m || m.deleted) return; var c = S.convs[ui.open], mine = m.from === S.me.id, boss = c.kind === 'group' && c.role !== 'member', can = !!$('#h-text');
+    menu(anchor, [can && ['react', 'smile', 'React'], can && ['reply', 'reply', 'Reply'], m.body && ['copy', 'copy', 'Copy text'], can && mine && (m.kind === 'text' || m.kind === 'file') && ['edit', 'edit', 'Edit'], (mine || boss) && ['del', 'trash', 'Delete for everyone', 'bad'], known(m.from) && ['report', 'flag', 'Report', 'bad']], function (k) {
+      if (k === 'react') quick(row, anchor); if (k === 'reply') reply(m); if (k === 'edit') startEdit(m); if (k === 'report') reportBox(m.from);
+      if (k === 'copy') navigator.clipboard.writeText(m.body).then(function () { toast('Copied'); }, function () { toast('Couldn’t copy', 'Select the text and copy it instead.', { bad: 1 }); });
+      if (k === 'del') confirmBox('Delete this message?', 'It disappears for everyone in the chat' + (m.files.length ? ', and so do its files' : '') + '.', 'Delete', function () {
+        return D.call('hud_delete', { p_id: m.id }).then(function (paths) { if (paths && paths.length) cloud.client().storage.from('huddle').remove(paths).catch(function () {}); });
+      });
+    });
   }
+  function quick(row, anchor) {
+    pop(anchor, QUICK.map(function (e) { return '<button role="menuitem" aria-label="React ' + e + '">' + e + '</button>'; }).join('') + '<button role="menuitem" data-more="1" aria-label="More emoji">' + ic('plus') + '</button>', 'quick', function (b) {
+      if (b.dataset.more) emoji(anchor, function (e) { react(row.dataset.id, e); }); else react(row.dataset.id, b.textContent);
+    });
+  }
+  function reply(m) { if (ui.edit) { ui.edit = null; $('#h-text').value = ''; } ui.reply = m; renderCtx(); focusText(); }
+  function startEdit(m) { stashDraft(); ui.reply = null; ui.edit = m; var t = $('#h-text'); if (!t) return; t.value = m.body; grow(t); renderCtx(); focusText(); }
 
+  /* ---------------------------------------------------------------- files, pictures, screenshots */
+  function saveAs(b, name) { var a = doc.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; doc.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000); }
+  function download(path, name, el) {
+    if (!path || el && el.classList.contains('busy')) return; if (el) { el.classList.add('busy'); el.style.setProperty('--p', 0); }
+    D.blobs.fetch(path, function (a, t) { if (el && t) el.style.setProperty('--p', a / t); }).then(function (b) { saveAs(b, name); if (el) { el.classList.add('done'); setTimeout(function () { el.classList.remove('done'); }, 1600); } }, function (e) { toast('Couldn’t download ' + name, e.net ? 'Check your connection and try again.' : 'This file is no longer available.', { bad: 1 }); }).then(function () { if (el) el.classList.remove('busy'); });
+  }
+  function viewer(path) {
+    var c = S.convs[ui.open], all = []; c.msgs.forEach(function (m) { m.files.filter(isPic).forEach(function (f) { all.push({ f: f, m: m }); }); }); var i = all.map(function (x) { return x.f.path; }).indexOf(path); if (i < 0) return;
+    var v = doc.createElement('div'), back = doc.activeElement, n = 0; v.className = 'h-viewer'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Picture');
+    v.innerHTML = '<div class="top"><span class="t"></span><button class="h-btn icon ghost" data-v="get" aria-label="Download">' + ic('down') + '</button><button class="h-btn icon ghost" data-v="x" aria-label="Close">' + ic('x') + '</button></div><button class="nav p" data-v="p" aria-label="Previous picture">' + ic('back') + '</button><img alt=""><button class="nav n" data-v="n" aria-label="Next picture">' + ic('back') + '</button>'; doc.body.appendChild(v); var im = $('img', v);
+    function show() {
+      var x = all[i], k = ++n; $('.t', v).innerHTML = '<b dir="auto">' + esc(x.m.who ? x.m.who.name : 'You') + '</b><small>' + esc(U.full(T(x.m))) + '</small>'; im.alt = x.f.name; im.classList.add('soft'); $('.p', v).hidden = !i; $('.n', v).hidden = i === all.length - 1;
+      (x.f.thumb ? D.blobs.url(x.f.thumb).then(function (u) { if (k === n) im.src = u; }, function () {}) : Promise.resolve()).then(function () { return D.blobs.url(x.f.path); }).then(function (u) { if (k === n) { im.src = u; im.classList.remove('soft'); } }, function () { if (k === n) toast('Couldn’t load the picture', 'Check your connection.', { bad: 1 }); });
+    }
+    function close() { v.remove(); doc.removeEventListener('keydown', keys, true); if (back && back.isConnected) back.focus(); }
+    function step(s) { if (all[i + s]) { i += s; show(); } }
+    function keys(e) {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'Tab') { var b = $$('button', v).filter(function (x) { return !x.hidden; }), k = b.indexOf(doc.activeElement); e.preventDefault(); b[(k + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus(); }
+    }
+    doc.addEventListener('keydown', keys, true);
+    v.onclick = function (e) { var b = e.target.closest('[data-v]'), k = b && b.dataset.v; if (!b && e.target === v || k === 'x') close(); if (k === 'p') step(-1); if (k === 'n') step(1); if (k === 'get') download(all[i].f.path, all[i].f.name); };
+    show(); $('[data-v="x"]', v).focus();
+  }
+  function grabScreen() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return Promise.reject(new Error('Screen capture is not available in this browser.'));
+    return navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }).then(function (s) {
+      var v = doc.createElement('video'); v.muted = true; v.srcObject = s;
+      return v.play().then(function () { return new Promise(function (r) { setTimeout(r, 350); }); }).then(function () {
+        var c = doc.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+        s.getTracks().forEach(function (t) { t.stop(); }); return new Promise(function (r) { c.toBlob(r, 'image/png'); });
+      });
+    });
+  }
+  function shotName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return 'Screenshot ' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.' + p(d.getSeconds()) + '.png'; }
+  function attachMenu(btn) {
+    menu(btn, [['pic', 'image', 'Photo'], ['file', 'clip', 'File'], EMBED && ['oasis', 'camera', 'Screenshot of OASIS'], navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && ['screen', 'screen', 'Screenshot of a window']], function (k) {
+      var f = $('#h-file'); if (k === 'pic' || k === 'file') { f.accept = k === 'pic' ? 'image/*' : ''; f.value = ''; f.click(); }
+      if (k === 'oasis') BR.capture().then(function (d) { if (!d) throw new Error('Try “Screenshot of a window” instead.'); return dataBlob(d); }).then(function (b) { stage([b], shotName()); }).catch(oops('Couldn’t capture OASIS'));
+      if (k === 'screen') grabScreen().then(function (b) { global.focus(); stage([b], shotName()); }).catch(function (e) { if (e && e.name !== 'NotAllowedError') toast('Couldn’t capture the window', why(e), { bad: 1 }); });
+    });
+  }
+  function dataBlob(d) { var s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: (d.match(/^data:([^;,]+)/) || [])[1] || 'image/png' }); }
+
+  /* ================================================================ game invites */
+  function worldsForInvite() { return OASIS.worlds.all().filter(function (w) { return w.status === 'playable'; }); }
+  var artCache = {};
+  function worldArt(w) {
+    if (artCache[w.id]) return artCache[w.id];
+    var c = doc.createElement('canvas'); c.width = 480; c.height = 200; var x = c.getContext('2d');
+    try { if (w.art) w.art(x, 480, 200, 0); else throw 0; } catch (e) { var g = x.createLinearGradient(0, 0, 480, 200); g.addColorStop(0, w.palette[0]); g.addColorStop(1, w.palette[1]); x.fillStyle = g; x.fillRect(0, 0, 480, 200); }
+    try { artCache[w.id] = c.toDataURL('image/jpeg', .82); } catch (e) { artCache[w.id] = ''; }
+    return artCache[w.id];
+  }
+  function inviteCard(m, mine, c) {
+    var w = OASIS.worlds.get(m.meta.world) || { id: 'unknown', name: m.meta.wname || 'A world', palette: ['#40302a', '#8c5a3c'], genre: '' }, r = m.meta.replies || {}, open = m.pend || Date.parse(m.meta.exp) > D.now(), me = r[S.me.id], yes = Object.keys(r).filter(function (u) { return r[u]; }), no = Object.keys(r).filter(function (u) { return !r[u]; }), acts = '', st;
+    if (open && !mine && me == null) acts = '<button class="h-btn pri" data-join="' + m.id + '">' + ic('play') + ' Join</button><button class="h-btn" data-decline="' + m.id + '">Not now</button>';
+    else if (open && !m.pend && (mine || me)) acts = '<button class="h-btn' + (yes.length ? ' pri' : '') + '" data-launch="' + esc(m.meta.world) + '">' + ic('play') + ' Open ' + esc(w.name) + '</button>';
+    if (yes.length) st = '<div class="state ok">' + ic('check') + ' ' + esc(yes.map(first).join(', ')) + (yes.length === 1 && yes[0] !== S.me.id ? ' is' : ' are') + ' in</div>';
+    else if (!open) st = '<div class="state">' + ic('clock') + ' This invite has ended</div>';
+    else if (me === false) st = '<div class="state">You said not now</div>';
+    else if (mine) st = '<div class="state">' + (c.kind === 'dm' && no.length ? esc(first(no[0])) + ' can’t play right now' : ic('clock') + ' Waiting for an answer') + '</div>';
+    return '<div class="h-inv"><div class="art"><img src="' + worldArt(w) + '" alt=""><span class="lbl">' + (mine ? 'You invited' : 'Come play') + '</span></div><div class="bd"><div class="wn">' + esc(w.name) + '</div><div class="gn">' + esc(w.genre || '') + '</div>' + (m.body ? '<p class="note" dir="auto">' + esc(m.body) + '</p>' : '') + (acts ? '<div class="acts">' + acts + '</div>' : '') + (st || '') + '</div></div>';
+  }
+  function launch(id) {
+    var w = OASIS.worlds.get(id); if (!w || !w.entry) { toast('That world isn’t in your copy of OASIS yet', 'Update OASIS, then try again.', { bad: 1 }); return; }
+    BR.openWorld(w).then(function (r) { if (r === 'blocked') toast('Pop-up blocked', 'Allow pop-ups for OASIS, or open ' + w.name + ' from the home screen.', { bad: 1 }); else toast('Opening ' + w.name); });
+  }
+  function answer(id, yes) {
+    var m; convList().forEach(function (c) { c.msgs.concat(c.last || []).forEach(function (x) { if (x.id === id) m = x; }); }); if (!m) return;
+    D.call('hud_invite_reply', { p_id: id, p_yes: yes }).then(function () { if (yes) { burst($('[data-id="' + id + '"] .h-inv'), ['✨', '🎮', '⭐'], 12); launch(m.meta.world); } }).catch(oops('Couldn’t answer the invite'));
+  }
+  function worldPicker() { return '<div class="h-worlds" role="group" aria-label="World">' + worldsForInvite().map(function (w, i) { return '<button type="button" class="h-world' + (i ? '' : ' on') + '" aria-pressed="' + !i + '" data-pickworld="' + esc(w.id) + '"><img src="' + worldArt(w) + '" alt=""><b>' + esc(w.name) + '</b><small>' + esc(w.genre || '') + '</small></button>'; }).join('') + '</div>'; }
+  function peoplePicker(ids, pre) {
+    if (!ids.length) return '<p class="h-help">Everyone you know is already here.</p>';
+    return '<div class="h-pick" role="group" aria-label="Friends">' + ids.sort(byPresence).map(function (id) { var on = !!pre && pre.indexOf(id) >= 0; return '<button type="button" class="h-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-pick="' + id + '">' + av(id, '', true) + '<span dir="auto">' + esc(nameOf(id)) + '</span></button>'; }).join('') + '</div>';
+  }
+  function picked(bx) { return $$('.h-chip.on[data-pick]', bx).map(function (x) { return x.dataset.pick; }); }
+  function foot(ok, bad) { return '<div class="foot"><button type="button" class="h-btn" data-close>Cancel</button><button class="h-btn ' + (bad ? 'bad' : 'pri') + '" id="h-ok">' + ok + '</button></div>'; }
+  function inviteModal(conv, pre) {
+    if (!conv && !friendIds().length) { go('friends'); toast('Add a friend first', 'Then you can play together.'); return; }
+    modal('<h3>Play together</h3><p class="sub">' + (conv ? esc(title(S.convs[conv])) + ' gets' : 'Your friends get') + ' a card with a Join button that opens the same world.</p>' + worldPicker() + (conv ? '' : '<div class="h-lab">Who’s coming?</div>' + peoplePicker(friendIds(), pre)) + '<input class="h-input" id="h-mnote" maxlength="200" dir="auto" placeholder="Add a note, like “meet at the docks”" aria-label="Note">' + foot('Send invite'), function (bx, close) {
+      $('#h-ok', bx).onclick = function () {
+        var on = $('.h-world.on', bx), w = on && OASIS.worlds.get(on.dataset.pickworld), who = picked(bx), note = $('#h-mnote', bx).value.trim(), b = this; if (!w) return;
+        function post(id) { D.post(id, 'invite', { body: note, meta: { world: w.id, wname: w.name, exp: new Date(D.now() + 18e5).toISOString(), replies: {} } }); }
+        if (conv) { post(conv); close(); chime('invite'); return; }
+        if (!who.length) { toast('Pick at least one friend'); return; } busy(b, true);
+        Promise.all(who.map(function (u) { var c = dmOf(u); return c ? c.id : D.call('hud_dm', { p_user: u }).then(function (x) { return D.setConv(x).id; }); })).then(function (ids) { ids.forEach(post); close(); chime('invite'); if (ids.length === 1) openChat(ids[0]); else toast('Invites sent', w.name); }, function (e) { busy(b, false); oops('Couldn’t send the invite')(e); });
+      };
+    }, true);
+  }
   function renderInvites(main) {
-    var inv = openInvites(), sent = [];
-    Object.keys(chats).forEach(function (h) { if (!isFriend(h)) return; chats[h].forEach(function (m) { if (m.type === 'invite' && m.from === profile.handle && Date.now() - m.ts < 6 * 3600e3) sent.push({ h: h, m: m }); }); });
-    sent.sort(function (a, b) { return b.m.ts - a.m.ts; });
-    var worlds = worldsForInvite();
-    main.innerHTML = callOverlay() + '<div class="h-page"><h2>Game invites</h2><p class="lead">Pick a world and the friends you want to play with. They get an invite card with a Join button that opens the same world for them.</p>' +
-      '<div class="h-card"><h3>Start a party</h3><div class="h-worlds" style="margin-bottom:14px">' + worlds.map(function (w, i) { return '<button class="h-world' + (i === 0 ? ' on' : '') + '" data-pickworld="' + w.id + '"><img src="' + worldArt(w) + '" alt="" style="width:100%;height:86px;object-fit:cover;display:block"><b>' + esc(w.name) + '</b><small>' + esc(w.genre || '') + '</small></button>'; }).join('') + '</div>' +
-      friendPicker() + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input class="h-input" id="h-inv-note" maxlength="200" placeholder="Add a note, like “meet at the docks”" style="flex:1;min-width:200px"><button class="h-btn pri lg" data-act="send-party">' + ic('send') + ' Send invites</button></div></div>' +
-      '<div class="h-sec">Invites for you</div>' + (inv.length ? '<div class="h-grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">' + inv.map(function (x) { return '<div data-ih="' + esc(x.h) + '"><div class="h-item" style="pointer-events:none;padding:4px 2px 8px">' + av(x.h, 's', true) + '<span class="t"><span class="nm">' + esc(nameOf(x.h)) + '</span><span class="pv">' + fmtTime(x.m.ts) + '</span></span></div>' + inviteCard(x.m, false) + '</div>'; }).join('') + '</div>' : '<div class="h-empty">No invites right now. Invites last 30 minutes.</div>') +
-      '<div class="h-sec">Sent in the last few hours</div>' + (sent.length ? sent.map(function (x) { var st = inviteState(x.m); return '<div class="h-item" style="cursor:default">' + av(x.h, 's', true) + '<span class="t"><span class="nm">' + esc(nameOf(x.h)) + ' <small>' + esc(x.m.wname) + '</small></span><span class="pv">' + (st === 'accepted' ? 'Joining' : st === 'declined' ? 'Not now' : st === 'expired' ? 'Expired' : 'Waiting') + ' · ' + fmtTime(x.m.ts) + '</span></span></div>'; }).join('') : '<div class="h-empty">Nothing sent yet.</div>') +
-      '</div>';
-    paintCall();
-  }
-  function friendPicker(pre) {
-    var fl = Object.keys(friends).filter(isFriend);
-    if (!fl.length) return '<p class="h-help">Add friends first, then you can invite them here.</p>';
-    fl.sort(function (a, b) { return (online(b) ? 1 : 0) - (online(a) ? 1 : 0); });
-    return '<div class="h-field" style="margin:0"><span>Who to invite</span><div class="h-pick">' + fl.map(function (h) { return '<button class="h-chip' + (pre === h ? ' on' : '') + '" data-pickfriend="' + esc(h) + '">' + av(h, '', true) + esc(nameOf(h)) + '</button>'; }).join('') + '</div></div>';
+    var inv = openInvites();
+    main.innerHTML = SLOT + '<div class="h-page"><h2 tabindex="-1">Play together</h2><p class="lead">Pick a world and bring your friends. Invites last 30 minutes.</p>' + (inv.length ? inv.map(function (m) { return '<div class="h-invrow" data-id="' + m.id + '"><p>' + av(m.from, 's', true) + '<b dir="auto">' + esc(first(m.from)) + '</b> <time>' + U.ago(T(m)) + '</time></p>' + inviteCard(m, false, S.convs[m.c]) + '</div>'; }).join('') : '<div class="h-empty boxed"><b>No invites right now</b><p>Start one and see who’s around.</p></div>') + '<button class="h-btn pri lg" data-act="invite-any">' + ic('game') + ' Invite friends</button></div>';
   }
 
+  /* ================================================================ friends */
+  function pRow(id, sub, acts) { var p = id === S.me.id ? S.me : person(id); return '<div class="h-prow">' + av(id, '', isFriend(id)) + '<span class="t"><b dir="auto">' + esc(p.name) + '</b><small>@' + esc(p.handle) + (sub ? ' · ' + sub : '') + '</small></span>' + acts + '</div>'; }
+  function list(label, ids, fn) { return ids.length ? '<div class="h-sec">' + label + '</div><div class="h-plist">' + ids.map(fn).join('') + '</div>' : ''; }
   function renderFriends(main) {
-    var reqIn = Object.keys(friends).filter(function (h) { return friends[h].state === 'in'; });
-    var reqOut = Object.keys(friends).filter(function (h) { return friends[h].state === 'out'; });
-    var fl = Object.keys(friends).filter(isFriend).sort(function (a, b) { return (online(b) ? 1 : 0) - (online(a) ? 1 : 0) || a.localeCompare(b); });
-    main.innerHTML = callOverlay() + '<div class="h-page"><h2>Friends</h2><p class="lead">Only friends can message you, call you or send you game invites. Your username is <b>@' + esc(profile.handle) + '</b>. Share it with people you know.</p>' +
-      '<div class="h-card"><h3>Add a friend</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="h-at" style="flex:1;min-width:200px"><input class="h-input at" id="h-add" maxlength="17" placeholder="their_username" autocomplete="off" spellcheck="false" aria-label="Friend\'s username"></label><button class="h-btn pri lg" data-act="add">' + ic('plus') + ' Send request</button></div><div id="h-add-msg" class="h-help" style="margin-top:8px">They need to be online in Huddle to get the request. If they are not, it is sent again each time you both open Huddle.</div></div>' +
-      (reqIn.length ? '<div class="h-sec">Requests for you</div>' + reqIn.map(function (h) { return '<div class="h-item" style="cursor:default">' + av(h) + '<span class="t"><span class="nm">' + esc(nameOf(h)) + ' <small>@' + esc(h) + '</small></span><span class="pv">wants to be friends</span></span><button class="h-btn sm pri" data-accept="' + esc(h) + '">Accept</button><button class="h-btn sm" data-ignore="' + esc(h) + '">Ignore</button><button class="h-btn sm ghost" data-blockh="' + esc(h) + '" title="Block">' + ic('block') + '</button></div>'; }).join('') : '') +
-      (reqOut.length ? '<div class="h-sec">Waiting for them to accept</div>' + reqOut.map(function (h) { return '<div class="h-item" style="cursor:default">' + av(h) + '<span class="t"><span class="nm">@' + esc(h) + '</span><span class="pv">request sent ' + fmtDay(friends[h].since).toLowerCase() + '</span></span><button class="h-btn sm" data-cancelreq="' + esc(h) + '">Cancel</button></div>'; }).join('') : '') +
-      '<div class="h-sec">Your friends · ' + fl.length + '</div>' + (fl.length ? fl.map(function (h) { return '<div class="h-item" style="cursor:default">' + av(h, '', true) + '<span class="t"><span class="nm">' + esc(nameOf(h)) + ' <small>@' + esc(h) + '</small></span><span class="pv">' + (online(h) ? 'Online' : 'Offline') + '</span></span><button class="h-btn sm pri" data-invitefriend="' + esc(h) + '">' + ic('game') + ' Invite</button><button class="h-btn sm" data-chat="' + esc(h) + '">' + ic('chat') + '</button><button class="h-btn sm ghost" data-unfriend="' + esc(h) + '" title="Remove friend">' + ic('x') + '</button></div>'; }).join('') : '<div class="h-empty">No friends yet.</div>') +
-      '</div>';
-    paintCall();
-    var inp = $('#h-add'); if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') doAdd(); };
+    var i = friendIds('in'), o = friendIds('out'), f = friendIds().sort(byPresence), was = $('#h-add'), keep = was ? was.value : '', msg = $('#h-add-msg'), focus = was && doc.activeElement === was, y = $('.h-page', main) ? $('.h-page', main).scrollTop : 0;
+    var note = msg ? msg.outerHTML : '<p id="h-add-msg" class="h-help" role="status">They’ll see it next time they open Huddle, even if they’re away now.</p>';
+    main.innerHTML = SLOT + '<div class="h-page"><h2 tabindex="-1">Friends</h2><p class="lead">Only people you accept can message, call or invite you. Your name is <button class="h-copyme" data-act="copyme" title="Copy your name">@' + esc(S.me.handle) + ic('copy') + '</button></p>' +
+      '<form class="h-addrow" data-f2="add"><span class="h-at"><input class="h-input at" id="h-add" maxlength="17" placeholder="their_name" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Their O-Account name" value="' + esc(keep) + '"></span><button class="h-btn pri lg">Send request</button></form>' + note +
+      list('Wants to be friends', i, function (id) { return pRow(id, '', '<button class="h-btn sm pri" data-fr="yes" data-u="' + id + '">Accept</button><button class="h-btn sm" data-fr="no" data-u="' + id + '">Decline</button>'); }) +
+      list('Your friends', f, function (id) { return pRow(id, D.online(id) ? 'around now' : S.friends[id].seen ? U.ago(Date.parse(S.friends[id].seen)) : '', '<button class="h-btn sm" data-dm="' + id + '">' + ic('chat') + ' Chat</button><button class="h-btn icon sm ghost" data-pm="' + id + '" aria-label="More for ' + esc(nameOf(id)) + '">' + ic('more') + '</button>'); }) +
+      (i.length || o.length || f.length ? '' : '<div class="h-empty boxed"><b>No friends here yet</b><p>Send your first request above.</p></div>') +
+      list('Waiting for an answer', o, function (id) { return pRow(id, 'asked ' + U.ago(Date.parse(S.friends[id].since)), '<button class="h-btn sm" data-fr="no" data-u="' + id + '">Cancel</button>'); }) + '</div>';
+    $('.h-page', main).scrollTop = y; if (focus) focusEnd($('#h-add'));
   }
-  function doAdd() {
-    var v = $('#h-add').value, r = addFriend(v), msg = $('#h-add-msg');
-    if (r) { msg.className = 'h-help bad'; msg.textContent = r; return; }
-    msg.className = 'h-help good'; msg.textContent = 'Request sent to @' + v.replace(/^@/, '').toLowerCase() + '.';
+  function focusEnd(i) { i.focus(); i.selectionStart = i.selectionEnd = i.value.length; }
+  function addFriend(form) {
+    var v = $('#h-add').value.trim().replace(/^@/, '').toLowerCase(); if (!v) return; busy($('button', form), true);
+    function say(cls, t) { var m = $('#h-add-msg'); if (m) { m.className = 'h-help ' + cls; m.textContent = t; } busy($('.h-addrow button'), false); }
+    D.call('hud_friend_add', { p_handle: v }).then(function (p) { var i = $('#h-add'); if (i) i.value = ''; D.setFriend(p); say('good', p.state === 'friend' ? 'You and ' + p.name + ' are friends now.' : 'Request sent to ' + p.name + ' (@' + p.handle + ').'); if (p.state === 'friend') { chime('friend'); D.sync().catch(function () {}); } }, function (e) { say('bad', why(e)); shake(form); });
+  }
+  function personMenu(id, btn) {
+    menu(btn, [isFriend(id) && ['invite', 'game', 'Invite to play'], isFriend(id) && ['rm', 'x', 'Remove friend'], ['block', 'block', 'Block', 'bad'], ['report', 'flag', 'Report and block', 'bad']], function (k) {
+      if (k === 'invite') inviteModal(null, [id]); if (k === 'report') reportBox(id);
+      if (k === 'rm') confirmBox('Remove ' + nameOf(id) + '?', 'You keep the chat history, but can’t message each other until you’re friends again.', 'Remove', function () { return D.call('hud_friend_remove', { p_user: id }).then(function () { D.setFriend(Object.assign({}, person(id), { state: 'none' })); }); });
+      if (k === 'block') confirmBox('Block ' + nameOf(id) + '?', 'They can’t message, call or find you. They aren’t told.', 'Block', function () { return doBlock(id); });
+    });
+  }
+  function doBlock(id, reason, note) {
+    var c = H.call.current(); if (c && c.peer === id) H.call.hangup();
+    return D.call('hud_block', { p_user: id, p_reason: reason || null, p_note: note || null }).then(function () { return D.sync(); }).then(function () { $$('.h-modal').forEach(function (m) { m.remove(); }); toast(reason ? 'Reported and blocked' : 'Blocked', iso(nameOf(id)) + ' can’t reach you.'); render(); });
+  }
+  function reportBox(id) {
+    var rs = ['Spam', 'Bullying or harassment', 'Inappropriate pictures or words', 'Pretending to be someone else', 'Someone may be in danger', 'Something else'];
+    modal('<h3>Report ' + esc(nameOf(id)) + '</h3><p class="sub">They’ll be blocked, and your report is saved for the people who run OASIS. If someone is in danger, contact your local emergency services too.</p><div class="h-pick" role="group" aria-label="Reason">' + rs.map(function (r, i) { return '<button type="button" class="h-chip txt' + (i ? '' : ' on') + '" aria-pressed="' + !i + '" data-r="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div><textarea class="h-input" id="h-rnote" rows="3" maxlength="500" dir="auto" placeholder="What happened? (optional)" aria-label="What happened"></textarea>' + foot('Report and block', 1), function (bx, close) {
+      bx.addEventListener('click', function (e) { var b = e.target.closest('[data-r]'); if (b) $$('[data-r]', bx).forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+      $('#h-ok', bx).onclick = function () { var b = this; busy(b, true); doBlock(id, $('[data-r].on', bx).dataset.r, $('#h-rnote', bx).value.trim()).then(close, function (e) { busy(b, false); oops('Couldn’t send the report')(e); }); };
+    });
   }
 
-  function themePicker() {
-    return '<div class="h-themes">' + H.scenes.order.map(function (id) { var s = H.scenes.info[id]; return '<button class="h-theme' + (prefs.theme === id ? ' on' : '') + '" data-theme-pick="' + id + '" title="' + esc(s.note) + '"><canvas data-thumb="' + id + '"></canvas><span>' + esc(s.name) + (prefs.theme === id ? ic('check') : '') + '</span></button>'; }).join('') + '</div>';
+  /* ================================================================ new chat, groups, details */
+  function newChat() {
+    var ids = friendIds(); if (!ids.length) { go('friends'); $('#h-add').focus(); return; }
+    modal('<h3>New chat</h3><p class="sub">Pick one friend to chat, or a few to start a group.</p>' + peoplePicker(ids) + '<div class="h-fold" id="h-gname"><div><input class="h-input" id="h-gt" maxlength="60" dir="auto" tabindex="-1" placeholder="Name your group" aria-label="Group name"></div></div>' + foot('Start chat'), function (bx, close) {
+      var ok = $('#h-ok', bx); ok.disabled = true;
+      ui.onPick = function () { var n = picked(bx).length; ok.disabled = !n; ok.textContent = n > 1 ? 'Create group' : 'Start chat'; $('#h-gname', bx).classList.toggle('on', n > 1); $('#h-gt', bx).tabIndex = n > 1 ? 0 : -1; };
+      ok.onclick = function () {
+        var w = picked(bx); busy(ok, true); if (w.length === 1) { openDm(w[0]).then(function () { close(); focusText(); }); return; }
+        var t = $('#h-gt', bx).value.trim() || [S.me.name].concat(w.map(nameOf)).slice(0, 4).join(', ').slice(0, 60);
+        D.call('hud_group', { p_title: t, p_hue: Math.floor(Math.random() * 7), p_people: w }).then(function (c) { D.setConv(c); D.save(); close(); openChat(c.id); }, function (e) { busy(ok, false); oops('Couldn’t create the group')(e); });
+      };
+    });
   }
-  function paintThumbs(root) { $$('canvas[data-thumb]', root).forEach(function (c) { H.scenes.thumb(c, c.dataset.thumb); }); }
-  function sw(key, label, sub) { return '<div class="h-toggle"><div class="t">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</div><button class="h-switch' + (prefs[key] ? ' on' : '') + '" role="switch" aria-checked="' + !!prefs[key] + '" data-pref="' + key + '" aria-label="' + esc(label) + '"></button></div>'; }
+  function details() {
+    var c = S.convs[ui.open]; if (!c) return; var g = c.kind === 'group', boss = g && c.role !== 'member', o = g ? null : other(c), files = [];
+    c.msgs.forEach(function (m) { files = files.concat(m.files); }); files = files.slice(-8).reverse();
+    modal('<div class="h-det">' + cav(c, 'l') + '<h3 dir="auto"' + (boss ? ' class="sr"' : '') + '>' + esc(title(c)) + '</h3>' + (boss ? '<input class="h-input h-title" id="h-gt" maxlength="60" dir="auto" value="' + esc(c.title) + '" aria-label="Group name">' : '') + '<p class="sub">' + (o ? '@' + esc(person(o).handle) + ' · ' : '') + statusLine(c) + '</p></div>' +
+      '<div class="h-toggle"><div class="t">Mute<small>No sounds, pop-ups or badge for this chat</small></div><button class="h-switch' + (c.muted ? ' on' : '') + '" role="switch" aria-checked="' + !!c.muted + '" aria-label="Mute" id="h-mute"></button></div>' +
+      (files.length ? '<div class="h-lab">Recent files</div><div class="h-media">' + files.map(function (f) { return isPic(f) ? '<button class="h-pic" data-pic2="' + esc(f.path) + '" aria-label="Open ' + esc(f.name) + '"><img alt="" data-src="' + esc(f.thumb || f.path) + '"></button>' : '<button class="h-pic doc" data-get="' + esc(f.path) + '" data-n="' + esc(f.name) + '" aria-label="Download ' + esc(f.name) + '">' + ic('file') + '<small>' + esc(f.name) + '</small></button>'; }).join('') + '</div>' : '') +
+      (g ? '<div class="h-lab">People</div><div class="h-plist">' + c.members.map(function (m) { return pRow(m.id, m.role === 'member' ? '' : m.role, m.id !== S.me.id && boss && (m.role === 'member' || c.role === 'owner') ? '<button class="h-btn icon sm ghost" data-mm="' + m.id + '" aria-label="Manage ' + esc(m.name) + '">' + ic('more') + '</button>' : ''); }).join('') + '</div>' + (boss ? '<button class="h-btn wide" id="h-gadd">' + ic('plus') + ' Add people</button>' : '') : '') +
+      '<div class="foot split">' + (g ? '<button class="h-btn quietbad" id="h-leave">Leave group</button>' : o ? '<button class="h-btn" id="h-pmore">' + ic('more') + ' Options</button>' : '<span></span>') + '<button class="h-btn pri" data-close>Done</button></div>', function (bx, close) {
+      fill(bx); var t = $('#h-gt', bx), more = $('#h-pmore', bx), leave = $('#h-leave', bx), add = $('#h-gadd', bx);
+      if (t) t.onchange = function () { var v = t.value.trim(); if (v && v !== c.title) D.call('hud_group_edit', { p_conv: c.id, p_title: v, p_hue: c.hue }).catch(oops('Couldn’t rename the group')); };
+      $('#h-mute', bx).onclick = function () {
+        var b = this, x = S.convs[c.id] || c, on = !x.muted; function set(v) { (S.convs[c.id] || c).muted = v; b.classList.toggle('on', v); b.setAttribute('aria-checked', v); renderSide(); renderRail(); pushStatus(); }
+        set(on); D.call('hud_mute', { p_conv: c.id, p_on: on }).catch(function (e) { set(!on); oops('Couldn’t change that')(e); });
+      };
+      if (more) more.onclick = function () { personMenu(o, this); };
+      if (leave) leave.onclick = function () { close(); confirmBox('Leave ' + c.title + '?', 'You won’t be able to read this chat any more.', 'Leave', function () { return D.call('hud_group_leave', { p_conv: c.id }).then(function () { return D.sync(); }); }); };
+      if (add) add.onclick = function () {
+        close(); var ids = friendIds().filter(function (id) { return !c.members.some(function (m) { return m.id === id; }); });
+        modal('<h3>Add people</h3><p class="sub">They’ll see messages from the moment they join.</p>' + peoplePicker(ids) + foot('Add'), function (b2, close2) { $('#h-ok', b2).onclick = function () { var w = picked(b2), b = this; if (!w.length) { close2(); return; } busy(b, true); D.call('hud_group_add', { p_conv: c.id, p_people: w }).then(close2, function (e) { busy(b, false); oops('Couldn’t add them')(e); }); }; });
+      };
+      bx.addEventListener('click', function (e) {
+        var p = e.target.closest('[data-pic2]'), d = e.target.closest('[data-get]'), mm = e.target.closest('[data-mm]'); if (p) { close(); viewer(p.dataset.pic2); } if (d) download(d.dataset.get, d.dataset.n, d); if (!mm) return;
+        var u = mm.dataset.mm, admin = c.members.filter(function (m) { return m.id === u; })[0].role === 'admin';
+        menu(mm, [c.role === 'owner' && ['role', 'shield', admin ? 'Remove as admin' : 'Make admin'], ['rm', 'x', 'Remove from group', 'bad']], function (k) { (k === 'role' ? D.call('hud_group_role', { p_conv: c.id, p_user: u, p_role: admin ? 'member' : 'admin' }) : D.call('hud_group_remove', { p_conv: c.id, p_user: u })).then(close, oops('Couldn’t do that')); });
+      });
+    });
+  }
+
+  /* ================================================================ settings */
+  function toggle(attr, on, label, sub) { return '<div class="h-toggle"><div class="t">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</div><button class="h-switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" ' + attr + ' aria-label="' + label + '"></button></div>'; }
+  function sw(key, label, sub) { return toggle('data-pref="' + key + '"', prefs[key], label, sub); }
+  function pick(id, label, opts, cur) { return '<label class="h-field"><span>' + label + '</span><select class="h-input" id="' + id + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
+  var LOCALES = ['en-US', 'en-GB', 'en-IN', 'hi-IN', 'bn-IN', 'ta-IN', 'es-ES', 'es-MX', 'pt-BR', 'fr-FR', 'de-DE', 'it-IT', 'nl-NL', 'pl-PL', 'tr-TR', 'ru-RU', 'uk-UA', 'ar-EG', 'he-IL', 'fa-IR', 'id-ID', 'vi-VN', 'th-TH', 'zh-CN', 'zh-TW', 'ja-JP', 'ko-KR', 'sw-KE'];
+  function locName(l) { try { return new Intl.DisplayNames([l], { type: 'language' }).of(l); } catch (e) { return l; } }
   function renderSettings(main) {
-    var bl = Object.keys(blocked);
-    main.innerHTML = callOverlay() + '<div class="h-page"><h2>Settings & themes</h2><p class="lead">Make Huddle yours. Every theme keeps messages and buttons on calm, solid panels so they stay easy to read.</p>' +
-      '<div class="h-card"><h3>Theme</h3>' + themePicker() + '</div>' +
-      '<div class="h-card"><h3>Comfort</h3>' + sw('calm', 'Calm mode', 'Stops the moving rain, snow, leaves and stars') + sw('bigText', 'Larger text') + sw('sounds', 'Sounds', 'Message chimes, invite fanfare and ringtones') + sw('notify', 'Desktop notifications', 'When Huddle is in the background') + '</div>' +
-      '<div class="h-card"><h3>Profile</h3><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' + av(profile.handle, 'l') + '<div style="flex:1;min-width:220px"><label class="h-field"><span>Display name</span><input class="h-input" id="h-name" maxlength="20" value="' + esc(profile.name) + '"></label><div class="h-pick" id="h-hues">' + HUES.map(function (c, i) { return '<button class="h-av s" style="--c:' + c + ';' + (i === profile.hue ? 'box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--accent)' : '') + '" data-hue="' + i + '" aria-label="Colour ' + (i + 1) + '"></button>'; }).join('') + '</div></div></div><p class="h-help" style="margin-top:12px">Username <b>@' + esc(profile.handle) + '</b> · it can\'t be changed, because your friends know you by it.' + (demo ? ' (Test profile for this tab only.)' : '') + '</p></div>' +
-      '<div class="h-card"><h3>Voice & video</h3><div class="h-grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"><label class="h-field"><span>Microphone</span><select class="h-input" id="h-dev-mic"><option value="">Default</option></select></label><label class="h-field"><span>Camera</span><select class="h-input" id="h-dev-cam"><option value="">Default</option></select></label><label class="h-field"><span>Speaker</span><select class="h-input" id="h-dev-spk"><option value="">Default</option></select></label></div>' +
-      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="h-btn" data-act="mictest">' + ic('mic') + ' <span>Test microphone</span></button><div class="h-meter" style="flex:1;min-width:120px"><i id="h-mtr"></i></div></div>' + sw('noise', 'Noise suppression', 'Filters keyboard and fan noise while you play') + '</div>' +
-      '<div class="h-card"><h3>Connection</h3><div class="h-seg" role="radiogroup"><button class="' + (prefs.mode === 'local' ? 'on' : '') + '" data-mode="local">' + ic('pc') + ' This PC (test)</button><button class="' + (prefs.mode === 'cloud' ? 'on' : '') + '" data-mode="cloud">' + ic('globe') + ' Online</button></div><div id="h-connmsg" style="margin-top:10px">' + connMsg() + '</div>' +
-      '<p class="h-help" style="margin-top:10px">' + (prefs.mode === 'cloud'
-        ? 'Online uses a free public PeerJS signalling server only to introduce two computers. Messages, pictures, voice and video then go directly between you, encrypted by the browser. The server sees usernames that connect and the network addresses needed to link you; your friends\' computers see your IP address, as in any peer-to-peer call. Usernames are claimed while you are online.'
-        : 'This PC links Huddle windows on this computer only. Use it to try everything with two tabs. Nothing leaves the computer.') + '</p>' +
-      '<details style="margin-top:6px"><summary class="h-help" style="cursor:pointer">Advanced: signalling server</summary><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input class="h-input" id="h-server" placeholder="' + esc(H.DEFAULT_SERVER) + '" value="' + esc(prefs.server) + '" style="flex:1;min-width:240px"><button class="h-btn" data-act="server">Save</button></div><p class="h-help">Any PeerJS-compatible server works, including your own free self-hosted PeerServer.</p></details></div>' +
-      '<div class="h-card"><h3>Safety</h3><div class="h-toggle"><div class="t">Friend requests<small>Who can send you a friend request</small></div><div class="h-seg"><button class="' + (prefs.requests === 'everyone' ? 'on' : '') + '" data-req="everyone">Everyone</button><button class="' + (prefs.requests === 'nobody' ? 'on' : '') + '" data-req="nobody">Nobody</button></div></div>' +
-      '<p class="h-help">Only friends can message, call or invite you. Blocking someone removes them and ignores everything they send. Reports are kept on this computer for now; OASIS has no moderation team server yet.</p>' +
-      (bl.length ? '<div class="h-sec">Blocked</div>' + bl.map(function (h) { return '<div class="h-item" style="cursor:default"><span class="h-av s" style="--c:#888">' + esc(h.charAt(0).toUpperCase()) + '</span><span class="t"><span class="nm">@' + esc(h) + '</span><span class="pv">' + (blocked[h].reported ? 'Reported: ' + esc(blocked[h].reason) : 'Blocked') + '</span></span><button class="h-btn sm" data-unblock="' + esc(h) + '">Unblock</button></div>'; }).join('') : '') + '</div>' +
-      '<div class="h-card"><h3>Data</h3><p class="h-help">Chats and pictures are saved only in this browser on this computer.</p><button class="h-btn" data-act="clear">Clear all chats</button> <button class="h-btn bad" data-act="reset">Reset Huddle</button></div>' +
-      '</div>';
-    paintThumbs(main); fillDevices(); paintCall();
+    var bl = Object.keys(S.blocked), tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time').replace(/_/g, ' '), acc = S.me.accept_requests !== false;
+    main.innerHTML = SLOT + '<div class="h-page h-set"><h2 tabindex="-1">Settings</h2>' +
+      '<section class="h-card"><h3>You</h3><div class="h-youcard">' + av(S.me.id, 'l') + '<div><label class="h-field"><span>Display name</span><input class="h-input" id="h-name" maxlength="24" dir="auto" value="' + esc(S.me.name) + '"></label><div class="h-hues" role="group" aria-label="Colour">' + HUES.map(function (c, i) { return '<button aria-pressed="' + (i === S.me.hue) + '" class="' + (i === S.me.hue ? 'on' : '') + '" style="--c:' + c + '" data-hue="' + i + '" aria-label="Colour ' + (i + 1) + '"></button>'; }).join('') + '</div></div></div><p class="h-help">Your O-Account name is <b>@' + esc(S.me.handle) + '</b>. It stays the same so friends can always find you.</p></section>' +
+      '<section class="h-card"><h3>Atmosphere</h3><div class="h-themes">' + H.scenes.order.map(function (id) { var s = H.scenes.info[id]; return '<button class="h-theme' + (prefs.theme === id ? ' on' : '') + '" aria-pressed="' + (prefs.theme === id) + '" data-theme-pick="' + id + '"><canvas data-thumb="' + id + '"></canvas><span>' + esc(s.name) + '</span></button>'; }).join('') + '</div>' + sw('calm', 'Calm mode', 'Stills the scenery and animations') + sw('bigText', 'Larger text') + '</section>' +
+      '<section class="h-card"><h3>Notifications</h3>' + sw('sounds', 'Sounds', 'Soft chimes for messages, invites and calls') + sw('notify', 'Desktop notifications', 'While Huddle is in the background') + '</section>' +
+      '<section class="h-card"><h3>Dates and times</h3><div class="h-two">' + pick('h-loc', 'Format', [['', 'Same as this device']].concat(LOCALES.map(function (l) { return [l, locName(l)]; })), prefs.locale) + pick('h-clk', 'Clock', [['auto', 'Automatic'], ['12', '12-hour'], ['24', '24-hour']], prefs.clock) + '</div><p class="h-help">It’s ' + esc(U.full(D.now())) + ' in your time zone, ' + esc(tz) + '. Friends elsewhere see the same moments in their own time.</p></section>' +
+      '<section class="h-card"><h3>Voice and video</h3><div class="h-two three">' + pick('h-dev-mic', 'Microphone', [['', 'Default']]) + pick('h-dev-cam', 'Camera', [['', 'Default']]) + pick('h-dev-spk', 'Speaker', [['', 'Default']]) + '</div><div class="h-mic"><button class="h-btn" data-act="mictest">' + ic('mic') + ' <span>Test microphone</span></button><div class="h-meter"><i id="h-mtr"></i></div></div>' + sw('noise', 'Noise suppression', 'Filters keyboard and fan noise') + '</section>' +
+      '<section class="h-card"><h3>Privacy and safety</h3>' + toggle('data-act="accepting"', acc, 'Accept friend requests', 'Turn off and nobody new can ask') + '<p class="h-help">Only the people in a chat can open its messages and files in Huddle. They’re encrypted on the way to the OASIS server and while stored there, but not end to end, so whoever runs the server could technically read them. Calls go straight between you and your friend, encrypted.</p>' + list('Blocked', bl, function (id) { return pRow(id, '', '<button class="h-btn sm" data-unblock="' + id + '">Unblock</button>'); }) + '</section>' +
+      '<section class="h-card"><h3>O-Account</h3><div class="h-acts"><button class="h-btn" data-act="pw">' + ic('key') + ' Change password</button><button class="h-btn" data-act="newcode">' + ic('shield') + ' New recovery code</button><button class="h-btn" data-act="out">' + ic('out') + ' Sign out</button><button class="h-btn" data-act="outall">Sign out everywhere</button><button class="h-btn quietbad" data-act="erase">Delete online account</button></div></section></div>';
+    $$('canvas[data-thumb]', main).forEach(function (c) { H.scenes.thumb(c, c.dataset.thumb); }); fillDevices();
   }
+  var profT = 0;
+  function saveProfile(p) {
+    Object.assign(S.me, p); if (p.name || p.hue != null) A.update({ name: S.me.name.slice(0, 20), hue: S.me.hue }); renderRail(); clearTimeout(profT);
+    profT = setTimeout(function () { D.call('hud_profile', { p_name: S.me.name, p_hue: S.me.hue, p_accept: S.me.accept_requests !== false }).then(D.save, oops('Profile not saved')); }, 500);
+  }
+  function secret(t, sub, fields, ok, bad, fn) {
+    modal('<h3>' + t + '</h3><p class="sub">' + sub + '</p><form>' + fields + '<p class="h-help bad" id="h-serr" role="alert"></p>' + foot(ok, bad) + '</form>', function (bx, close) {
+      $('form', bx).onsubmit = function (e) { e.preventDefault(); var b = $('#h-ok', bx); busy(b, true); fn($('#h-p1', bx).value, ($('#h-p2', bx) || {}).value).then(function (code) { close(); if (typeof code === 'string') showCode(code); }, function (er) { busy(b, false); $('#h-serr', bx).textContent = why(er); shake($('form', bx)); }); };
+    });
+  }
+  function showCode(code) { modal('<h3>Your new recovery code</h3><p class="sub">The old one no longer works. Save this somewhere safe; it can’t be shown again.</p><output class="h-code">' + esc(code) + '</output><div class="foot"><button class="h-btn" id="h-cs">' + ic('down') + ' Save as file</button><button class="h-btn pri" data-close>I’ve saved it</button></div>', function (bx) { $('#h-cs', bx).onclick = function () { codeFile(S.me.handle, code); }; }); }
+  var PW = field('h-p1', 'Password', 'password', { attr: 'autocomplete="current-password" maxlength="72"' });
   function fillDevices() {
     H.call.devices().then(function (ds) {
       [['h-dev-mic', 'audioinput', 'mic'], ['h-dev-cam', 'videoinput', 'cam'], ['h-dev-spk', 'audiooutput', 'speaker']].forEach(function (x) {
@@ -773,123 +854,8 @@
     }).catch(function (e) { toast('Microphone', e && e.name === 'NotAllowedError' ? 'Access was blocked. Allow it in the address bar.' : 'No microphone could be started.'); });
   }
   var filledOnce = false; function fillDevicesOnce() { if (!filledOnce) { filledOnce = true; setTimeout(function () { if (ui.view === 'settings') renderMain(); }, 300); } }
-  H.meter.on('level', function (id, l) { var c = H.call.current(); if (c && (id === 'me' || id === 'them')) { var h = id === 'me' ? profile.handle : c.peer; $$('.h-call [data-av="' + h + '"]').forEach(function (a) { a.style.setProperty('--lvl', l.toFixed(2)); }); } if (id === 'test') { var m = $('#h-mtr'); if (m) m.style.width = Math.round(l * 100) + '%'; } });
-
-  /* ---------------------------------------------------------------- welcome / create username */
-  function renderWelcome() {
-    var acc = OASIS.account && !demo ? OASIS.account.current() : null;
-    var sug = acc && !acc.guest ? acc.handle : (demo ? 'testfriend' : '');
-    var nm = acc && !acc.guest ? acc.name : '';
-    var hue = acc && !acc.guest ? acc.hue : Math.floor(Math.random() * HUES.length);
-    app.innerHTML = '<main class="h-panel h-main" style="grid-column:1/-1"><div class="h-page">' + (EMBED ? '<button class="h-homebtn" data-act="os-home" style="position:absolute;left:18px;top:18px" aria-label="Back to OASIS home"><canvas class="h-mob"></canvas><span>Home</span></button>' : '') + '<div style="max-width:760px;margin:0 auto">' +
-      '<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px"><div class="h-logo" style="margin:0">' + ic('logo') + '</div><h2 class="h-brand" style="font-size:34px">Huddle</h2></div>' +
-      '<p class="lead">Chat with friends, send game invites, share screenshots and talk with voice or video while you play OASIS.' + (demo ? ' <b>This tab is a test friend:</b> pick a different username from your main Huddle.' : '') + '</p>' +
-      '<div class="h-card"><h3>Create your Huddle username</h3>' +
-      '<label class="h-field"><span>Username</span><span class="h-at"><input class="h-input at" id="w-handle" maxlength="16" value="' + esc(sug) + '" placeholder="pick_a_name" autocomplete="off" spellcheck="false"></span><span class="h-help" id="w-hmsg">3 to 16 lowercase letters, numbers or _. Friends add you with it.</span></label>' +
-      '<label class="h-field"><span>Display name</span><input class="h-input" id="w-name" maxlength="20" value="' + esc(nm) + '" placeholder="How friends see you"></label>' +
-      '<div class="h-field"><span>Colour</span><div class="h-pick" id="w-hues">' + HUES.map(function (c, i) { return '<button class="h-av s" style="--c:' + c + ';' + (i === hue ? 'box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--accent)' : '') + '" data-whue="' + i + '" aria-label="Colour ' + (i + 1) + '"></button>'; }).join('') + '</div></div>' +
-      '<div class="h-field"><span>Connection</span><div class="h-seg"><button class="' + (prefs.mode === 'local' ? 'on' : '') + '" data-wmode="local">' + ic('pc') + ' This PC (test)</button><button class="' + (prefs.mode === 'cloud' ? 'on' : '') + '" data-wmode="cloud">' + ic('globe') + ' Online</button></div><span class="h-help" id="w-mmsg"></span></div>' +
-      '<div id="w-err" class="h-help bad" style="min-height:20px"></div><button class="h-btn pri lg" id="w-go">Create username</button></div>' +
-      '<div class="h-card"><h3>Pick a theme</h3>' + themePicker() + '</div>' +
-      '</div></div></main>';
-    paintThumbs(app); swirlHome();
-    var st = { hue: hue };
-    function mmsg() { $('#w-mmsg').textContent = prefs.mode === 'cloud' ? 'Online: talk to friends on any computer. A free public server introduces you; chats and calls then go directly between you.' : 'This PC: try Huddle with two windows on this computer. You can switch to Online any time in Settings.'; }
-    mmsg();
-    var hi = $('#w-handle');
-    hi.oninput = function () { var v = hi.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (v !== hi.value) hi.value = v; var ok = /^[a-z0-9_]{3,16}$/.test(v); $('#w-hmsg').className = 'h-help' + (v && !ok ? ' bad' : ''); $('#w-hmsg').textContent = v && !ok ? 'Use 3 to 16 lowercase letters, numbers or _' : '3 to 16 lowercase letters, numbers or _. Friends add you with it.'; };
-    app.onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.whue != null) { st.hue = +b.dataset.whue; $$('[data-whue]').forEach(function (x) { x.style.boxShadow = +x.dataset.whue === st.hue ? '0 0 0 3px var(--surface),0 0 0 5px var(--accent)' : ''; }); }
-      if (b.dataset.wmode) { prefs.mode = b.dataset.wmode; DB.set('prefs', prefs); $$('[data-wmode]').forEach(function (x) { x.classList.toggle('on', x === b); }); mmsg(); }
-      if (b.dataset.themePick) { H.prefs.set('theme', b.dataset.themePick); $$('.h-theme').forEach(function (x) { x.classList.toggle('on', x === b); }); }
-      if (b.id === 'w-go') create();
-      if (b.dataset.act === 'os-home') toOS('home');
-    };
-    hi.onkeydown = $('#w-name').onkeydown = function (e) { if (e.key === 'Enter') create(); };
-    function create() {
-      var handle = hi.value.trim(), name = $('#w-name').value.trim() || handle, err = $('#w-err'), btn = $('#w-go');
-      if (!/^[a-z0-9_]{3,16}$/.test(handle)) { err.textContent = 'Usernames are 3 to 16 lowercase letters, numbers or _'; hi.focus(); return; }
-      btn.disabled = true; btn.textContent = prefs.mode === 'cloud' ? 'Checking the name online…' : 'Checking…';
-      profile = { handle: handle, name: name.slice(0, 20), hue: st.hue, created: Date.now() };
-      startLink().then(function (r) {
-        if (r === 'ok') { DB.set('profile', profile); ensureKeys(); app.onclick = null; app.innerHTML = ''; render(); toast('Welcome to Huddle', 'You are @' + handle); return; }
-        var p = profile; profile = null; if (link) { link.stop(); link = null; }
-        btn.disabled = false; btn.textContent = 'Create username';
-        err.textContent = r === 'taken' ? '@' + p.handle + ' is taken right now. Try another.' : String(r).replace(/^error:/, '');
-      });
-    }
-  }
-
-  /* ---------------------------------------------------------------- modal helper */
-  function modal(html, after, wide) {
-    var m = doc.createElement('div'); m.className = 'h-modal'; m.innerHTML = '<div class="box' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
-    doc.body.appendChild(m);
-    var close = function () { m.remove(); doc.removeEventListener('keydown', esc2); };
-    var esc2 = function (e) { if (e.key === 'Escape') close(); };
-    doc.addEventListener('keydown', esc2);
-    m.addEventListener('mousedown', function (e) { if (e.target === m) close(); });
-    $$('[data-close]', m).forEach(function (b) { b.onclick = close; });
-    if (after) after($('.box', m), close);
-    return close;
-  }
-  function inviteModal(pre) {
-    var worlds = worldsForInvite();
-    if (!Object.keys(friends).filter(isFriend).length) { go('friends'); toast('Add a friend first', 'Then you can invite them to play.'); return; }
-    modal('<h3>' + ic('game') + ' Invite to play</h3><p class="sub">Choose a world. Your friends get a card with a Join button.</p><div class="h-worlds">' +
-      worlds.map(function (w, i) { return '<button class="h-world' + (i === 0 ? ' on' : '') + '" data-mw="' + w.id + '"><img src="' + worldArt(w) + '" alt="" style="width:100%;height:86px;object-fit:cover;display:block"><b>' + esc(w.name) + '</b><small>' + esc(w.genre || '') + '</small></button>'; }).join('') + '</div>' +
-      '<div style="margin-top:14px">' + friendPicker(pre) + '</div><input class="h-input" id="h-mnote" maxlength="200" placeholder="Add a note (optional)" style="margin-top:12px">' +
-      '<div class="foot"><button class="h-btn" data-close>Cancel</button><button class="h-btn pri lg" id="h-msend">' + ic('send') + ' Send invite</button></div>', function (box, close) {
-      var sel = { w: worlds[0] && worlds[0].id, f: pre ? [pre] : [] };
-      box.onclick = function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.mw) { sel.w = b.dataset.mw; $$('[data-mw]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); }
-        if (b.dataset.pickfriend) { var h = b.dataset.pickfriend, i = sel.f.indexOf(h); if (i < 0) sel.f.push(h); else sel.f.splice(i, 1); b.classList.toggle('on', i < 0); }
-        if (b.id === 'h-msend') { if (!sel.f.length) { toast('Pick at least one friend', ''); return; } sendInvite(sel.f, sel.w, $('#h-mnote', box).value.trim()); close(); if (sel.f.length === 1) openChat(sel.f[0]); }
-      };
-    }, true);
-  }
-  function shotMenu(h) {
-    modal('<h3>' + ic('camera') + ' Share a screenshot</h3><p class="sub">Send a picture to ' + esc(nameOf(h)) + '. You see it before it is sent.</p><div class="h-grid" style="grid-template-columns:1fr">' +
-      '<button class="h-btn lg" data-s="oasis" style="justify-content:flex-start">' + ic('game') + ' Capture my OASIS game window</button>' +
-      '<button class="h-btn lg" data-s="screen" style="justify-content:flex-start">' + ic('screen') + ' Capture a screen or window…</button>' +
-      '<button class="h-btn lg" data-s="file" style="justify-content:flex-start">' + ic('image') + ' Choose a picture file…</button></div><p class="h-help" style="margin-top:12px">Tip: you can also paste a picture (Ctrl+V) or drop one into the chat.</p><div class="foot"><button class="h-btn" data-close>Cancel</button></div>', function (box, close) {
-      box.onclick = function (e) {
-        var b = e.target.closest('[data-s]'); if (!b) return; var s = b.dataset.s; close();
-        if (s === 'file') { var f = $('#h-file'); f.value = ''; f.click(); return; }
-        if (s === 'oasis') BR.capture().then(function (d) { if (d) shotPreview(h, d); else toast('No OASIS window found', 'Open OASIS (or a world) from OASIS.html, then try again. Or use “Capture a screen”.'); });
-        if (s === 'screen') grabScreen().then(function (d) { shotPreview(h, d); }).catch(function (er) { if (er && er.name !== 'NotAllowedError') toast('Screen capture', er.message); });
-      };
-    });
-  }
-  function moreMenu(h) {
-    modal('<h3>' + esc(nameOf(h)) + '</h3><p class="sub">@' + esc(h) + '</p><div class="h-grid" style="grid-template-columns:1fr">' +
-      '<button class="h-btn lg" data-m="unfriend" style="justify-content:flex-start">' + ic('x') + ' Remove friend</button>' +
-      '<button class="h-btn lg" data-m="block" style="justify-content:flex-start">' + ic('block') + ' Block @' + esc(h) + '</button>' +
-      '<button class="h-btn lg bad" data-m="report" style="justify-content:flex-start">' + ic('flag') + ' Report and block</button></div><div class="foot"><button class="h-btn" data-close>Close</button></div>', function (box, close) {
-      box.onclick = function (e) {
-        var b = e.target.closest('[data-m]'); if (!b) return; close();
-        if (b.dataset.m === 'unfriend') confirmBox('Remove @' + h + '?', 'You will need to send a new request to chat again.', 'Remove', function () { removeFriend(h); });
-        if (b.dataset.m === 'block') confirmBox('Block @' + h + '?', 'They are removed from your friends and nothing they send will reach you. You can unblock in Settings.', 'Block', function () { block(h); toast('Blocked', '@' + h); });
-        if (b.dataset.m === 'report') reportBox(h);
-      };
-    });
-  }
-  function confirmBox(title, text, ok, fn) {
-    modal('<h3>' + esc(title) + '</h3><p class="sub">' + esc(text) + '</p><div class="foot"><button class="h-btn" data-close>Cancel</button><button class="h-btn bad" id="h-ok">' + esc(ok) + '</button></div>', function (box, close) { $('#h-ok', box).onclick = function () { close(); fn(); }; $('#h-ok', box).focus(); });
-  }
-  function reportBox(h) {
-    var reasons = ['Spam', 'Bullying or harassment', 'Inappropriate pictures or words', 'Pretending to be someone else', 'Someone may be in danger', 'Something else'];
-    modal('<h3>' + ic('flag') + ' Report @' + esc(h) + '</h3><p class="sub">They will be blocked straight away. OASIS has no online moderation team yet, so this report is saved on this computer with your last 10 messages together. If you feel unsafe, talk to someone you trust.</p>' +
-      '<div class="h-pick" id="h-reasons">' + reasons.map(function (r, i) { return '<button class="h-chip' + (i === 0 ? ' on' : '') + '" data-r="' + esc(r) + '" style="padding-left:12px">' + esc(r) + '</button>'; }).join('') + '</div>' +
-      '<textarea class="h-input" id="h-rnote" maxlength="500" placeholder="What happened? (optional)" style="height:90px;padding:12px;margin-top:12px;resize:vertical"></textarea>' +
-      '<div class="foot"><button class="h-btn" data-close>Cancel</button><button class="h-btn bad" id="h-rgo">Report and block</button></div>', function (box, close) {
-      var reason = reasons[0];
-      box.onclick = function (e) { var b = e.target.closest('[data-r]'); if (b) { reason = b.dataset.r; $$('[data-r]', box).forEach(function (x) { x.classList.toggle('on', x === b); }); } };
-      $('#h-rgo', box).onclick = function () { block(h, reason, $('#h-rnote', box).value.trim()); close(); toast('Reported and blocked', '@' + h + ' can no longer reach you.'); };
-    });
-  }
-
+  H.meter.on('level', function (id, l) { var c = H.call.current(); if (c && (id === 'me' || id === 'them')) { var h = id === 'me' ? S.me.id : c.peer; $$('.h-call [data-av="' + h + '"]').forEach(function (a) { a.style.setProperty('--lvl', l.toFixed(2)); }); } if (id === 'test') { var m = $('#h-mtr'); if (m) m.style.width = Math.round(l * 100) + '%'; } });
+  function stopMicTest() { if (!micTest) return; micTest.getTracks().forEach(function (t) { t.stop(); }); H.meter.unwatch('test'); micTest = null; }
   /* ---------------------------------------------------------------- calls UI */
   var callTick = 0;
   function paintCall() {
@@ -900,18 +866,18 @@
         ring = doc.createElement('div'); ring.id = 'h-ring'; ring.className = 'h-ring';
         ring.innerHTML = '<div class="box" role="alertdialog" aria-label="Incoming call">' + av(c.peer, 'l') + '<h3>' + esc(nameOf(c.peer)) + '</h3><p>' + (c.kind === 'video' ? 'Incoming video call' : 'Incoming voice call') + '</p><div class="acts"><button class="h-btn bad" data-c="decline">' + ic('end') + ' Decline</button><button class="h-btn ok" data-c="accept">' + ic(c.kind === 'video' ? 'video' : 'phone') + ' Accept</button></div></div>';
         doc.body.appendChild(ring);
-        ring.onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; if (b.dataset.c === 'accept') { var p = c.peer; H.call.accept().catch(function (er) { toast('Could not join the call', er.message); }); if (ui.open !== p || ui.view !== 'chats') openChat(p); } else H.call.decline(); };
+        ring.onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; if (b.dataset.c === 'accept') { var p = c.peer; H.call.accept().catch(function (er) { oops('Couldn’t join the call')(er); }); ui.callMin = false; if (openPeer() !== p) openDm(p); } else H.call.decline(); };
         desktopNote(nameOf(c.peer) + ' is calling', c.kind === 'video' ? 'Video call' : 'Voice call');
       }
     } else if (ring) ring.remove();
 
-    var showFull = c && c.phase !== 'incoming' && (ui.view === 'chats' && ui.open === c.peer) && !ui.callMin;
-    if (bar) bar.innerHTML = c && c.phase !== 'incoming' && !showFull ? '<div class="h-callbar">' + ic(c.kind === 'video' ? 'video' : 'phone') + '<span class="t">' + (c.phase === 'live' ? 'In call with ' : 'Calling ') + esc(nameOf(c.peer)) + ' · <span data-ctime>' + (c.started ? fmtDur(Date.now() - c.started) : '…') + '</span></span><button data-c="max">Show</button><button data-c="mic">' + (c.mic ? 'Mute' : 'Unmute') + '</button><button data-c="end">End</button></div>' : '';
+    var showFull = c && c.phase !== 'incoming' && openPeer() === c.peer && !ui.callMin;
+    if (bar) bar.innerHTML = c && c.phase !== 'incoming' && !showFull ? '<div class="h-callbar">' + ic(c.kind === 'video' ? 'video' : 'phone') + '<span class="t">' + (c.phase === 'live' ? 'In call with ' : 'Calling ') + esc(nameOf(c.peer)) + ' · <span data-ctime>' + (c.started ? U.dur(Date.now() - c.started) : '…') + '</span></span><button data-c="max">Show</button><button data-c="mic">' + (c.mic ? 'Mute' : 'Unmute') + '</button><button data-c="end">End</button></div>' : '';
     if (!slot) return;
     if (!showFull) { slot.innerHTML = ''; return; }
     var rs = c.remoteState || {}, remoteVideo = c.remote && c.remote.getVideoTracks().some(function (t) { return t.readyState === 'live'; }) && (rs.cam || rs.screen);
     var localVideo = c.local && (c.cam || c.screen);
-    var status = c.phase === 'starting' ? 'Starting…' : c.phase === 'ringing' ? 'Ringing…' : c.phase === 'connecting' ? 'Connecting…' : (c.started ? fmtDur(Date.now() - c.started) : '');
+    var status = c.phase === 'starting' ? 'Starting…' : c.phase === 'ringing' ? 'Ringing…' : c.phase === 'connecting' ? 'Connecting…' : (c.started ? U.dur(Date.now() - c.started) : '');
     var el = $('.h-call', slot);
     if (!el) {
       slot.innerHTML = '<div class="h-call" role="region" aria-label="Call"><div class="top">' + av(c.peer, 's') + '<div class="t"><b>' + esc(nameOf(c.peer)) + '</b><small data-cstat></small></div><button class="h-cbtn" data-c="min" title="Back to chat" aria-label="Back to chat" style="width:42px;height:42px">' + ic('chat') + '</button></div>' +
@@ -937,10 +903,10 @@
       var lv = $('video', me), src = c.screen ? c.screenStream : c.local;
       if (!lv) { me.innerHTML = '<video autoplay playsinline muted></video>'; lv = $('video', me); }
       if (lv.srcObject !== src) { lv.srcObject = src; lv.play().catch(function () {}); }
-    } else if (!$('.h-av', me)) me.innerHTML = av(profile.handle, 'l');
+    } else if (!$('.h-av', me)) me.innerHTML = av(S.me.id, 'l');
     me.style.display = c.kind === 'voice' && !localVideo ? 'none' : '';
     if (c.kind === 'voice' && !localVideo && !remoteVideo) {   // voice call: two big avatars side by side
-      if (!$('.two-voice', them)) them.innerHTML = '<div class="av-wrap two-voice" style="flex-direction:row;gap:60px"><div class="av-wrap">' + av(profile.handle, 'xl') + '<b>You</b></div><div class="av-wrap">' + av(c.peer, 'xl') + '<b>' + esc(nameOf(c.peer)) + '</b></div></div>';
+      if (!$('.two-voice', them)) them.innerHTML = '<div class="av-wrap two-voice" style="flex-direction:row;gap:60px"><div class="av-wrap">' + av(S.me.id, 'xl') + '<b>You</b></div><div class="av-wrap">' + av(c.peer, 'xl') + '<b>' + esc(nameOf(c.peer)) + '</b></div></div>';
     }
     // controls
     var barEl = $('.bar', el);
@@ -960,145 +926,218 @@
   H.call.on('change', function (c) {
     if (!c) { var ra = $('#h-remote-audio'); ra.srcObject = null; ui.callMin = false; var s = $('#h-callslot'); if (s) s.innerHTML = ''; }
     paintCall(); pushStatus();
-    clearInterval(callTick); if (c) callTick = setInterval(function () { var c2 = H.call.current(); if (!c2) return; $$('[data-ctime]').forEach(function (x) { x.textContent = c2.started ? fmtDur(Date.now() - c2.started) : '…'; }); var cs = $('[data-cstat]'); if (cs && c2.started) cs.textContent = fmtDur(Date.now() - c2.started) + (c2.remoteState && c2.remoteState.mic === false ? ' · ' + nameOf(c2.peer) + ' is muted' : ''); }, 1000);
+    clearInterval(callTick); if (c) callTick = setInterval(function () { var c2 = H.call.current(); if (!c2) return; $$('[data-ctime]').forEach(function (x) { x.textContent = c2.started ? U.dur(Date.now() - c2.started) : '…'; }); var cs = $('[data-cstat]'); if (cs && c2.started) cs.textContent = U.dur(Date.now() - c2.started) + (c2.remoteState && c2.remoteState.mic === false ? ' · ' + nameOf(c2.peer) + ' is muted' : ''); }, 1000);
   });
+  var ENDS = { declined: ['can’t talk right now', ''], busy: ['is in another call', ''], noanswer: ['didn’t answer', 'Leave a message instead.'], lost: ['', 'The connection was lost.'] };
   H.call.on('ended', function (c, reason, dur) {
-    var txt = dur ? (c.kind === 'video' ? 'Video call' : 'Voice call') + ' · ' + fmtDur(dur)
-      : reason === 'declined' ? nameOf(c.peer) + ' declined the call' : reason === 'busy' ? nameOf(c.peer) + ' is in another call' : reason === 'noanswer' ? 'No answer' : reason === 'nomic' ? 'Call could not start (microphone)' : reason === 'declined-by-me' ? 'You declined a call' : reason === 'cancelled' ? '' : 'Call ended';
-    if (txt) { chat(c.peer).push({ id: H.rid(8), type: 'call', kind: c.kind, ts: Date.now(), text: txt }); saveChats(); if (ui.open === c.peer) renderMsgs(); renderSide(); }
+    var n = nameOf(c.peer), cv = dmOf(c.peer), x = ENDS[reason];
+    if (c.dir === 'out' && reason !== 'nomic' && cv && S.me) D.post(cv.id, 'call', { meta: { video: c.kind === 'video', secs: Math.round(dur / 1000), end: reason || 'ended' } });
+    if (x) toast(reason === 'lost' ? 'The call dropped' : iso(n) + ' ' + x[0], x[1], reason === 'lost' ? { bad: 1 } : { av: c.peer });
+    if (reason === 'missed') { toast('Missed call', n, { av: c.peer, onClick: function () { openDm(c.peer); } }); desktopNote('Missed call', n, function () { openDm(c.peer); }); }
   });
-  H.call.on('missed', function (h, kind) { chat(h).push({ id: H.rid(8), type: 'call', kind: kind, ts: Date.now(), text: 'Missed ' + (kind === 'video' ? 'video' : 'voice') + ' call' }); saveChats(); if (ui.open === h) renderMsgs(); renderSide(); toast('Missed call', nameOf(h), { av: h }); });
   H.call.on('talk', function (id, on) {
     var c = H.call.current(); if (!c) return;
-    var h = id === 'me' ? profile.handle : id === 'them' ? c.peer : null; if (!h) return;
+    var h = id === 'me' ? S.me.id : id === 'them' ? c.peer : null; if (!h) return;
     $$('.h-call [data-av="' + h + '"]').forEach(function (a) { a.classList.toggle('speaking', on); });
     var t = $('.h-call [data-tile="' + id + '"]'); if (t && $('video', t)) t.classList.toggle('talk', on);
   });
-  function startCall(h, kind) {
-    if (!online(h)) { toast(nameOf(h) + ' is offline', 'They need Huddle open to take a call.'); return; }
-    ui.callMin = false;
-    H.call.start(h, kind).catch(function (e) { toast('Could not start the call', e.message); });
+  function startCall(kind) {
+    var u = openPeer(); if (!u) return; ui.callMin = false;
+    if (S.conn !== 'on') { toast('You’re not connected', 'Calls need a live connection.', { bad: 1 }); return; }
+    if (H.call.current()) { toast('You’re already in a call'); return; } H.call.start(u, kind).catch(oops('Couldn’t start the call'));
+  }
+  /* the handshake travels in small bundles, which matters when the server is an ocean away */
+  var peers = new H.Peers(), rtcIn = null, buf = {};
+  peers.attach({
+    ice: H.ICE, on: function (ev, f) { rtcIn = f; },
+    signal: function (to, d) { if (buf[to]) { buf[to].push(d); return; } buf[to] = [d]; setTimeout(function () { var l = buf[to]; delete buf[to]; D.signal(to, { k: 'rtc', l: l }); }, 60); }
+  });
+  peers.allow = function (h) { var c = H.call.current(); return !!c && c.peer === h && c.phase !== 'incoming'; };
+  D.on('signal', function (from, d) {
+    if (!d || !S.me) return;
+    if (from === S.me.id) { if (d.k === 'call') H.call.onMine(d.m || {}); return; }
+    if (!isFriend(from) || S.blocked[from]) return;
+    if (d.k === 'call' && d.m) H.call.onData(from, d.m);
+    if (d.k === 'rtc' && Array.isArray(d.l)) d.l.slice(0, 60).forEach(function (x) { rtcIn(from, x); });
+  });
+
+  /* ================================================================ dialogs */
+  function modal(html, after, wide) {
+    var m = doc.createElement('div'), back = doc.activeElement, shut = false; m.className = 'h-modal'; m.innerHTML = '<div class="box' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div>'; doc.body.appendChild(m);
+    var bx = m.firstChild, h = $('h3', bx); if (h) { h.id = 'h-mt' + H.rid(4); bx.setAttribute('aria-labelledby', h.id); }
+    function close() { if (shut) return; shut = true; ui.onPick = null; doc.removeEventListener('keydown', keys, true); m.classList.add('out'); setTimeout(function () { m.remove(); }, prefs.calm ? 0 : 160); if (back && back.isConnected) back.focus({ preventScroll: true }); }
+    function keys(e) {
+      if (!m.isConnected) { doc.removeEventListener('keydown', keys, true); return; } if (m !== $$('.h-modal:not(.out)').pop() || ui.pop || $('.h-viewer')) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      if (e.key !== 'Tab') return; var f = $$('button,input,textarea,select,a[href]', bx).filter(function (x) { return !x.disabled && x.tabIndex >= 0 && x.offsetParent; }), at = f.indexOf(doc.activeElement);
+      if (f.length && (at < 0 || (e.shiftKey ? at === 0 : at === f.length - 1))) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    }
+    doc.addEventListener('keydown', keys, true); m.addEventListener('pointerdown', function (e) { if (e.target === m) close(); });
+    bx.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) { close(); return; } var p = e.target.closest('[data-pick]'), w = e.target.closest('[data-pickworld]');
+      if (p) { p.classList.toggle('on'); p.setAttribute('aria-pressed', p.classList.contains('on')); if (ui.onPick) ui.onPick(); }
+      if (w) $$('[data-pickworld]', bx).forEach(function (x) { x.classList.toggle('on', x === w); x.setAttribute('aria-pressed', x === w); });
+    });
+    if (after) after(bx, close); var f = $('form input', bx); (f && !COARSE ? f : bx).focus({ preventScroll: true }); return close;
+  }
+  function confirmBox(t, text, ok, fn) {
+    modal('<h3>' + esc(t) + '</h3><p class="sub">' + esc(text) + '</p>' + foot(esc(ok), 1), function (bx, close) { $('#h-ok', bx).onclick = function () { var b = this; busy(b, true); Promise.resolve(fn()).then(close, function (e) { busy(b, false); oops('That didn’t work')(e); }); }; });
   }
 
-  /* ---------------------------------------------------------------- events */
+  /* ================================================================ news from the server */
+  function soon(fn) { var t = 0; return function () { if (!t) t = setTimeout(function () { t = 0; if (ui.gate === 'open' && S.me) fn(); }, 30); }; }
+  var lists = soon(function () { renderRail(); renderSide(); pushStatus(); });
+  D.on('start', function () { if (ui.gate !== 'open') { ui.gate = 'open'; app.innerHTML = ''; toOS('ready'); } render(); });
+  D.on('synced', function () { lists(); var c = S.convs[ui.open]; if (c && ui.view === 'chats' && !c.fresh) D.history(c.id, false).then(function () { if (ui.open === c.id) renderMsgs(atEnd()); }, function () {}); });
+  D.on('conn', function () { renderConn(); S.outbox.forEach(function (o) { progress(o); }); });
+  D.on('convs', lists);
+  D.on('conv', function (id) { var m = $('.h-main', app), c = S.convs[id]; if (c && m && m._chat === id) { $('.h-head .nm').textContent = title(c); $('#h-st').innerHTML = statusLine(c); renderMsgs(atEnd()); } lists(); });
+  D.on('gone', function (id) { if (ui.open === id) { ui.open = null; render(); } });
+  D.on('friends', soon(function () { renderRail(); renderSide(); pushStatus(); var p = openPeer(); if (ui.view === 'friends' || ui.view === 'chats' && (!ui.open || p && !!$('#h-text') !== isFriend(p))) renderMain(); }));
+  D.on('friend-news', function (p) {
+    if (p.state !== 'in' && p.state !== 'friend') return; chime('friend'); var note = $('#h-add-msg'); if (note && p.state === 'friend') note.textContent = 'You and ' + p.name + ' are friends now.'; var asks = p.state === 'in', t = asks ? 'wants to be friends' : 'You’re friends now. Say hi!', f = function () { if (asks) go('friends'); else openDm(p.id); };
+    toast(p.name, t, { av: p.id, btn: asks ? 'See' : '', onClick: f }); desktopNote(p.name, t, f); if (!active()) BR.post({ cmd: 'notify', kind: 'msg', from: '', name: p.name, text: t, id: 'f' + p.id });
+  });
+  D.on('presence', soon(function () { $$('[data-dot]').forEach(function (d) { d.classList.toggle('on', D.online(d.dataset.dot)); }); var c = S.convs[ui.open], s = $('#h-st'); if (c && s) s.innerHTML = statusLine(c); if (ui.view === 'chats' && !ui.open) { var h = $('.h-hero p'); if (h) renderMain(); } }));
+  D.on('typing', function (c, u) { (ui.typing[c] = ui.typing[c] || {})[u] = Date.now(); renderTyping(); lists(); setTimeout(function () { renderTyping(); lists(); }, 5100); });
+  D.on('seen', function (c) { if (c === ui.open) marks(); lists(); });
+  D.on('outbox', function (o, gone) {
+    lists(); if (o.conv !== ui.open || ui.view !== 'chats') return; if (gone) { renderMsgs(atEnd()); return; }
+    var el = $('#h-msgs [data-id="' + o.id + '"]'); if (el && el.classList.contains('sending') && o.state === 'sending') progress(o, el); else putRow(pseudo(o));
+  });
+  D.on('message', function (m, how) {
+    if (how === 'new' && ui.typing[m.c]) delete ui.typing[m.c][m.from]; lists(); if (ui.view === 'invites' && m.kind === 'invite') soonMain(); if (m.c !== ui.open || ui.view !== 'chats') return;
+    putRow(m, how === 'new' && m.from !== S.me.id); renderTyping();
+    if (how === 'changed') S.convs[m.c].msgs.forEach(function (x) { if (x.re === m.id) putRow(x); }); else viewNow();
+  });
+  var soonMain = soon(function () { renderMain(); });
+  D.on('incoming', function (m, c) {
+    if (c.muted || m.kind === 'call') return; var inv = m.kind === 'invite', who = m.who ? m.who.name : 'Someone', t = c.kind === 'group' ? who + ' in ' + c.title : who, pv = inv ? 'Come play ' + (m.meta.wname || '') : preview(m), op = function () { openChat(m.c); };
+    chime(inv ? 'invite' : 'msg'); desktopNote(t, pv, op);
+    if (!active()) { BR.post({ cmd: 'notify', kind: inv ? 'invite' : 'msg', from: m.c, name: t, text: pv, id: m.id, world: m.meta && m.meta.world, wname: m.meta && m.meta.wname, entry: inv ? (OASIS.worlds.get(m.meta.world) || {}).entry : '', note: m.body }); return; }
+    if (ui.open !== m.c || ui.view !== 'chats') toast(t, pv, { av: m.from, btn: inv ? 'Join' : '', life: inv ? 9000 : 4500, onClick: inv ? function () { answer(m.id, true); } : op });
+  });
+  D.on('ended', function () { H.call.hangup(); closeAll(); gate('sign', { mode: 'in', why: 'You were signed out. Sign in to carry on.' }); });
+  function closeAll() { $$('.h-modal,.h-viewer').forEach(function (x) { x.remove(); }); if (ui.pop) ui.pop(); ui.open = null; ui.view = 'chats'; ui.staged = {}; ui.reply = ui.edit = null; ui.settled = false; }
+
+  /* ================================================================ clicks */
+  function flip(t, on) { t.classList.toggle('on', on); t.setAttribute('aria-checked', on); }
+  var ACT = {
+    send: function () { send(); }, wave: function () { send('👋'); }, emoji: function (t) { emoji(t, insert, true); }, attach: attachMenu,
+    noctx: function () { if (ui.edit) { var t = $('#h-text'); t.value = (S.convs[ui.open] || {}).draft || ''; grow(t); } ui.reply = ui.edit = null; renderCtx(); focusText(); },
+    invite: function () { inviteModal(ui.open); }, 'invite-any': function () { inviteModal(null); }, voice: function () { startCall('voice'); }, video: function () { startCall('video'); }, info: details, new: newChat,
+    back: function () { stashDraft(); D.view(null); ui.open = null; render(); }, end: function () { toEnd(true); }, older: function () { older(); }, reload: function () { openChat(ui.open); }, reconnect: function () { if (S.conn !== 'on') D.reconnect(); },
+    copyme: function () { navigator.clipboard.writeText('@' + S.me.handle).then(function () { toast('Copied', '@' + S.me.handle); }, function () {}); }, mictest: function (t) { toggleMicTest(t); },
+    accepting: function (t) { var on = S.me.accept_requests === false; saveProfile({ accept_requests: on }); flip(t, on); },
+    out: function (t) {
+      var all = t.dataset.act === 'outall', n = S.outbox.length;
+      confirmBox(all ? 'Sign out on every device?' : 'Sign out of Huddle?', 'Your chats stay safe on the server. The copy on this computer is removed.' + (n ? ' ' + n + (n > 1 ? ' unsent messages' : ' unsent message') + ' will be lost.' : ''), 'Sign out', function () { H.call.hangup(); return D.leave(all).then(function () { closeAll(); gate('sign', { mode: 'in' }); }); });
+    },
+    pw: function () { secret('Change password', 'You’ll be signed out on your other devices and get a new recovery code.', PW.replace('>Password<', '>Current password<') + field('h-p2', 'New password', 'password', { attr: 'autocomplete="new-password" maxlength="72"', help: 'At least 8 characters.' }), 'Change password', 0, function (a, b) { return cloud.changePassword(a, b).then(function (code) { D.reconnect(); return code; }); }); },
+    newcode: function () { secret('New recovery code', 'Enter your password to replace your old code.', PW, 'Make a new code', 0, function (a) { return cloud.newCode(a); }); },
+    erase: function () { secret('Delete your online account?', 'This permanently removes @' + esc(S.me.handle) + ', your friends list and your access to every chat. Messages you sent stay in other people’s chats without your name. Your worlds, credits and saves on this computer aren’t touched.', PW, 'Delete for good', 1, function (a) { return cloud.deleteOnline(a).then(function () { return D.leave(); }).then(function () { closeAll(); gate('sign', { mode: 'up' }); }); }); }
+  };
+  ACT.outall = ACT.out;
+  var CALL = {
+    mic: function () { H.call.toggleMic(); }, cam: function () { H.call.toggleCam().catch(oops('Couldn’t start the camera')); }, end: function () { H.call.hangup(); }, min: function () { ui.callMin = true; paintCall(); },
+    screen: function () { H.call.toggleScreen().catch(function (er) { if (er && er.name !== 'NotAllowedError') oops('Couldn’t share your screen')(er); }); },
+    invite: function (c) { var cv = dmOf(c.peer); if (cv) inviteModal(cv.id); }, max: function (c) { ui.callMin = false; if (openPeer() !== c.peer) openDm(c.peer); else paintCall(); }
+  };
   doc.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-chat],[data-act],[data-c],[data-pref],[data-theme-pick],[data-mode],[data-req],[data-hue],[data-join],[data-decline],[data-launch],[data-accept],[data-ignore],[data-blockh],[data-cancelreq],[data-unfriend],[data-invitefriend],[data-unblock],[data-pickworld],[data-pickfriend],[data-react],img[data-img]');
-    if (!t || !profile || t.closest('.h-modal')) return;
-    var d = t.dataset;
-    if (t.tagName === 'IMG') { var v = doc.createElement('div'); v.className = 'h-viewer'; v.innerHTML = '<img src="' + t.src + '" alt="Screenshot">'; v.onclick = function () { v.remove(); }; doc.body.appendChild(v); return; }
-    if (t.tagName === 'A') e.preventDefault();
-    if (d.react && ui.open) { var row = t.closest('[data-id]'); if (row) react(ui.open, row.dataset.id, d.react, profile.handle); return; }
-    if (d.go) { if (d.go === 'chats') ui.open = null; go(d.go); return; }
-    if (d.chat) { openChat(d.chat); return; }
-    if (d.join) { joinInvite(t.closest('[data-ih]') ? t.closest('[data-ih]').dataset.ih : ui.open, d.join); return; }
-    if (d.decline) { setInviteState(t.closest('[data-ih]') ? t.closest('[data-ih]').dataset.ih : ui.open, d.decline, 'declined', true); return; }
-    if (d.launch) { var w = OASIS.worlds.get(d.launch); if (w) launch(w); return; }
-    if (d.accept) { acceptFriend(d.accept); return; }
-    if (d.ignore) { delete friends[d.ignore]; saveFriends(); render(); return; }
-    if (d.blockh) { block(d.blockh); toast('Blocked', '@' + d.blockh); return; }
-    if (d.cancelreq) { removeFriend(d.cancelreq, true); return; }
-    if (d.unfriend) { var hh = d.unfriend; confirmBox('Remove @' + hh + '?', 'You will need to send a new request to chat again.', 'Remove', function () { removeFriend(hh); }); return; }
-    if (d.invitefriend) { inviteModal(d.invitefriend); return; }
-    if (d.unblock) { delete blocked[d.unblock]; DB.set('blocked', blocked); render(); return; }
-    if (d.pickworld) { $$('[data-pickworld]').forEach(function (x) { x.classList.toggle('on', x === t); }); return; }
-    if (d.pickfriend) { t.classList.toggle('on'); return; }
-    if (d.themePick) { H.prefs.set('theme', d.themePick); renderMain(); return; }
-    if (d.pref) { H.prefs.set(d.pref, !prefs[d.pref]); if (d.pref === 'notify' && prefs.notify && global.Notification && Notification.permission === 'default') Notification.requestPermission(); renderMain(); return; }
-    if (d.mode) { if (prefs.mode !== d.mode) { prefs.mode = d.mode; DB.set('prefs', prefs); H.call.hangup(); startLink(); } renderMain(); return; }
-    if (d.req) { H.prefs.set('requests', d.req); renderMain(); return; }
-    if (d.hue != null) { profile.hue = +d.hue; DB.set('profile', profile); render(); peersHi(); return; }
-    if (d.c) {
-      var c = H.call.current(); if (!c) return;
-      if (d.c === 'mic') H.call.toggleMic();
-      if (d.c === 'cam') H.call.toggleCam().catch(function (er) { toast('Camera', er.message); });
-      if (d.c === 'screen') H.call.toggleScreen().catch(function (er) { if (er && er.name !== 'NotAllowedError') toast('Screen share', er.message); });
-      if (d.c === 'end') H.call.hangup();
-      if (d.c === 'invite') inviteModal(c.peer);
-      if (d.c === 'min') { ui.callMin = true; paintCall(); }
-      if (d.c === 'max') { ui.callMin = false; if (ui.open !== c.peer || ui.view !== 'chats') openChat(c.peer); else paintCall(); }
-      return;
+    if (e.target.closest('[data-act="os-home"]')) { toOS('home'); return; } if (ui.gate !== 'open') return;
+    var t = e.target.closest('[data-go],[data-chat],[data-dm],[data-act],[data-c],[data-pref],[data-theme-pick],[data-hue],[data-join],[data-decline],[data-launch],[data-fr],[data-pm],[data-unblock],[data-react],[data-t],[data-pic],[data-file],[data-jump],[data-unstage]'); if (!t || t.closest('.h-modal,.h-ring')) return;
+    var d = t.dataset, row = t.closest('.h-row'), id = row && row.dataset.id, m;
+    if (d.t === 'react') quick(row, t); else if (d.t === 'reply') reply(find(id)); else if (d.t === 'menu') msgMenu(row, t); else if (d.t === 'retry') D.retry(id);
+    else if (d.t === 'cancel') { var o = D.cancel(id), tx = $('#h-text'); if (o && o.body && tx && !tx.value && o.kind !== 'invite') { tx.value = o.body; grow(tx); } }
+    else if (d.react) react(id, d.react);
+    else if (d.pic != null) { if (t.classList.contains('broke')) { t.classList.remove('broke'); fill(t); } else if (d.pic) viewer(d.pic); }
+    else if (d.file) { m = find(id); m.files.forEach(function (f) { if (f.path === d.file) download(f.path, f.name, t); }); }
+    else if (d.jump) { var j = $('#h-msgs [data-id="' + d.jump + '"]'); if (j) { j.scrollIntoView({ block: 'center', behavior: prefs.calm ? 'auto' : 'smooth' }); flash(j); } else { ui.jump = d.jump; older(true); } }
+    else if (d.unstage) { ui.staged[ui.open].splice(+d.unstage, 1); renderTray(); }
+    else if (d.go) go(d.go); else if (d.chat) { if (d.at) ui.q = $('#h-q').value = ''; openChat(d.chat, d.at); } else if (d.dm) openDm(d.dm);
+    else if (d.join) answer(d.join, true); else if (d.decline) answer(d.decline, false); else if (d.launch) launch(d.launch);
+    else if (d.fr) {
+      busy(t, true); D.call(d.fr === 'yes' ? 'hud_friend_accept' : 'hud_friend_remove', { p_user: d.u }).then(function () {
+        D.setFriend(Object.assign({}, person(d.u), { state: d.fr === 'yes' ? 'friend' : 'none' })); if (d.fr !== 'yes') return;
+        chime('friend'); toast(nameOf(d.u), 'You’re friends now. Say hi!', { av: d.u, btn: 'Chat', onClick: function () { openDm(d.u); } }); D.beat(); return D.sync();
+      }).catch(function (er) { busy(t, false); oops('That didn’t work')(er); });
     }
-    switch (d.act) {
-      case 'send': sendText(); break;
-      case 'os-home': toOS('home'); break;
-      case 'emoji': emojiPicker(t); break;
-      case 'invite': inviteModal(ui.open); break;
-      case 'invite-any': inviteModal(null); break;
-      case 'voice': startCall(ui.open, 'voice'); break;
-      case 'video': startCall(ui.open, 'video'); break;
-      case 'more': moreMenu(ui.open); break;
-      case 'shot': shotMenu(ui.open); break;
-      case 'add': doAdd(); break;
-      case 'trust': var k = ui.mismatch[ui.open]; friends[ui.open].key = k; saveFriends(); delete ui.mismatch[ui.open]; ui.verify[ui.open] = 'verified'; render(); break;
-      case 'block': block(ui.open); break;
-      case 'back': ui.open = null; app.classList.add('list'); render(); break;
-      case 'demo': global.open(location.pathname + '#demo', '_blank'); break;
-      case 'mictest': toggleMicTest(t); break;
-      case 'server': H.prefs.set('server', $('#h-server').value.trim()); if (prefs.mode === 'cloud') startLink(); toast('Saved', 'Signalling server updated'); break;
-      case 'send-party': {
-        var wsel = $('[data-pickworld].on'), fsel = $$('[data-pickfriend].on').map(function (x) { return x.dataset.pickfriend; });
-        if (!wsel) return; if (!fsel.length) { toast('Pick at least one friend', ''); return; }
-        sendInvite(fsel, wsel.dataset.pickworld, $('#h-inv-note').value.trim()); renderMain(); break;
-      }
-      case 'clear': confirmBox('Clear all chats?', 'This deletes every message and picture in Huddle on this computer. Friends stay.', 'Clear', function () { chats = {}; unread = {}; saveChats(); DB.set('unread', unread); render(); }); break;
-      case 'reset': confirmBox('Reset Huddle?', 'Your username, friends, chats and settings in Huddle are deleted from this computer.', 'Reset', function () { H.call.hangup(); if (link) link.stop(); ['profile', 'friends', 'blocked', 'chats', 'unread', 'prefs', 'reports'].forEach(function (k) { DB.set(k, null); }); location.reload(); }); break;
+    else if (d.pm) personMenu(d.pm, t);
+    else if (d.unblock) { busy(t, true); D.call('hud_unblock', { p_user: d.unblock }).then(function () { delete S.blocked[d.unblock]; D.save(); render(); }, function (er) { busy(t, false); oops('Couldn’t unblock')(er); }); }
+    else if (d.themePick) { H.prefs.set('theme', d.themePick); $$('.h-theme').forEach(function (x) { x.classList.toggle('on', x === t); x.setAttribute('aria-pressed', x === t); }); }
+    else if (d.hue) { saveProfile({ hue: +d.hue }); $$('.h-hues button').forEach(function (x) { x.classList.toggle('on', x === t); x.setAttribute('aria-pressed', x === t); }); $('.h-youcard .h-av').style.setProperty('--c', HUES[+d.hue]); }
+    else if (d.pref) {
+      H.prefs.set(d.pref, !prefs[d.pref]); flip(t, !!prefs[d.pref]);
+      if (d.pref === 'notify' && prefs.notify && Notification.permission !== 'granted') Notification.requestPermission().then(function (p) { if (p !== 'granted') { H.prefs.set('notify', false); flip(t, false); toast('Notifications are blocked', 'Allow them for this page in your browser first.', { bad: 1 }); } });
     }
+    else if (d.c) { var c = H.call.current(); if (c && CALL[d.c]) CALL[d.c](c); }
+    else if (ACT[d.act]) ACT[d.act](t);
   });
-  doc.addEventListener('dblclick', function (e) {
-    var b = e.target.closest('.h-bub'); if (!b || !ui.open) return; var row = b.closest('[data-id]'); if (!row) return;
-    var m = chat(ui.open).find(function (x) { return x.id === row.dataset.id; }); if (!m || (m.re && m.re['❤️'] && m.re['❤️'].indexOf(profile.handle) >= 0)) return;
-    react(ui.open, m.id, '❤️', profile.handle, true);
-  });
-  var EMOJI = '😀 😂 🤣 😊 😍 🥳 😎 🤩 😮 😢 😡 👍 👏 🙌 🙏 💪 🔥 ✨ ⭐ 🎉 ❤️ 💜 💙 💚 🎮 🕹️ 🏆 ⚔️ 🛡️ 🐉 🚗 🏁 🌊 🌙 ☀️ 🌧️ 🍂 ❄️ 🌸 🏜️ 🚀 🌌 👀 💯 ✅ ❓'.split(' ');
-  function emojiPicker(btn) {
-    var old = $('.h-emoji'); if (old) { old.remove(); return; }
-    var pop = doc.createElement('div'); pop.className = 'h-emoji';
-    pop.innerHTML = EMOJI.map(function (e) { return '<button>' + e + '</button>'; }).join('');
-    btn.closest('.h-compose').appendChild(pop);
-    pop.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var ta = $('#h-text'), st = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, st) + b.textContent + ta.value.slice(ta.selectionEnd || st); ta.focus(); ta.selectionStart = ta.selectionEnd = st + b.textContent.length; autosize(ta); };
-    setTimeout(function () { doc.addEventListener('mousedown', function off(ev) { if (!pop.contains(ev.target) && !ev.target.closest('[data-act="emoji"]')) { pop.remove(); doc.removeEventListener('mousedown', off); } }); }, 0);
-  }
-  /* Esc inside Huddle (with nothing else open) closes it and returns to OASIS */
-  doc.addEventListener('keydown', function (e) { if (EMBED && e.key === 'Escape' && !$('.h-modal') && !$('.h-viewer') && !$('.h-emoji') && !$('#h-ring')) toOS('close'); });
-  function peersHi() { Object.keys(friends).forEach(function (h) { if (online(h)) peers.send(h, { t: 'hi', name: profile.name, hue: profile.hue, pub: profile.pub || null, nonce: (ui.nonce && ui.nonce[h]) || H.rid(8) }); }); }
-  function sendText() {
-    var ta = $('#h-text'); if (!ta || !ui.open) return; var v = ta.value.trim(); if (!v) return;
-    sendMsg(ui.open, { type: 'text', text: v.slice(0, 4000) }); ta.value = ''; autosize(ta); ta.focus();
-    var sb = $('[data-act="send"] svg'); if (sb && !prefs.calm) sb.animate([{ transform: 'none' }, { transform: 'translate(14px,-14px) scale(.6)', opacity: 0, offset: .45 }, { transform: 'translate(-10px,10px) scale(.6)', opacity: 0, offset: .46 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.3,.7,.3,1)' });
-  }
-  function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; }
-  var lastTyping = 0;
+  doc.addEventListener('submit', function (e) { if (e.target.dataset.f2 === 'add') { e.preventDefault(); addFriend(e.target); } });
+  doc.addEventListener('dblclick', function (e) { var b = e.target.closest('.h-bub'), r = b && b.closest('.h-row'); if (r && !r.classList.contains('pend') && $('#h-text')) { getSelection().removeAllRanges(); react(r.dataset.id, '❤️', true); } });
+  function rowMenu(r) { msgMenu(r, $('.h-bub,.h-inv', r) || r); }
+  var hold = 0;
+  doc.addEventListener('pointerdown', function (e) { var r = e.pointerType === 'touch' && e.target.closest('.h-row'); clearTimeout(hold); if (r) hold = setTimeout(function () { rowMenu(r); if (navigator.vibrate) navigator.vibrate(12); }, 420); });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { doc.addEventListener(ev, function () { clearTimeout(hold); }); });
+  doc.addEventListener('pointermove', function (e) { if (Math.abs(e.movementY) + Math.abs(e.movementX) > 6) clearTimeout(hold); }, { passive: true });
+  doc.addEventListener('contextmenu', function (e) { var r = e.target.closest('.h-row'); if (r && !e.target.closest('a') && !String(getSelection())) { e.preventDefault(); if (!ui.pop) rowMenu(r); } });
+
+  /* ================================================================ typing, keys, paste, drops */
+  var lastType = 0, findT = 0;
   doc.addEventListener('input', function (e) {
-    if (e.target.id === 'h-text') { autosize(e.target); if (Date.now() - lastTyping > 2000 && ui.open) { lastTyping = Date.now(); peers.send(ui.open, { t: 'typing' }); } }
-    if (e.target.id === 'h-q') { ui.q = e.target.value; renderSide(); }
-    if (e.target.id === 'h-name') { profile.name = e.target.value.trim().slice(0, 20) || profile.handle; DB.set('profile', profile); renderRail(); clearTimeout(ui.nameT); ui.nameT = setTimeout(peersHi, 800); }
-  });
-  doc.addEventListener('keydown', function (e) {
-    if (e.target.id === 'h-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); }
-    if (e.ctrlKey && (e.key === 'd' || e.key === 'D') && H.call.current()) { e.preventDefault(); H.call.toggleMic(); }
-    if (e.ctrlKey && (e.key === 'e' || e.key === 'E') && H.call.current()) { e.preventDefault(); H.call.toggleCam().catch(function () {}); }
+    var id = e.target.id, v = e.target.value; if (ui.gate !== 'open') return;
+    if (id === 'h-text') { grow(e.target); if (!ui.edit && v && Date.now() - lastType > 3500 && S.conn === 'on') { lastType = Date.now(); D.call('hud_typing', { p_conv: ui.open }).catch(function () {}); } }
+    if (id === 'h-name' && v.trim()) saveProfile({ name: v.trim() });
+    if (id !== 'h-q') return; ui.q = v; var q = v.trim().toLowerCase(); renderSide(); clearTimeout(findT);
+    if (q.length > 1) findT = setTimeout(function () { D.call('hud_search', { p_text: q }).then(function (l) { ui.found = { q: q, list: l }; renderSide(); }, function () { ui.found = { fail: q }; renderSide(); }); }, 280);
   });
   doc.addEventListener('change', function (e) {
-    if (e.target.id === 'h-file' && e.target.files[0] && ui.open) { var f = e.target.files[0]; if (!/^image\//.test(f.type)) { toast('Pictures only', 'Huddle can send images.'); return; } fileToData(f).then(function (d) { shotPreview(ui.open, d); }); }
+    var id = e.target.id; if (id === 'h-file') stage(e.target.files);
+    if (id === 'h-loc' || id === 'h-clk') { H.prefs.set(id === 'h-loc' ? 'locale' : 'clock', e.target.value); var y = $('.h-page').scrollTop; render(); $('.h-page').scrollTop = y; $('#' + id).focus({ preventScroll: true }); }
   });
-  doc.addEventListener('paste', function (e) {
-    if (!ui.open || ui.view !== 'chats' || !e.clipboardData) return;
-    var it = Array.prototype.find.call(e.clipboardData.items, function (i) { return i.type.indexOf('image/') === 0; });
-    if (it) { e.preventDefault(); fileToData(it.getAsFile()).then(function (d) { shotPreview(ui.open, d); }); }
+  doc.addEventListener('keydown', function (e) {
+    var k = e.key, t = e.target, mod = e.ctrlKey || e.metaKey, low = k.toLowerCase(), box = $('.h-list'), its, x;
+    if (ui.gate !== 'open') { if (k === 'Escape') toOS('close'); return; } if ($('.h-modal:not(.out)') || $('.h-viewer') || ui.pop) return;
+    if (mod && !e.shiftKey && low === 'k') { e.preventDefault(); if (small() && ui.open) go('chats'); if (small() && ui.view !== 'chats') go('chats'); $('#h-q').focus(); $('#h-q').select(); return; }
+    if (mod && e.shiftKey && low === 'o') { e.preventDefault(); newChat(); return; }
+    if (mod && H.call.current() && (low === 'd' || low === 'e')) { e.preventDefault(); CALL[low === 'd' ? 'mic' : 'cam'](); return; }
+    if (e.altKey && (k === 'ArrowDown' || k === 'ArrowUp')) { e.preventDefault(); var l = sorted(), i = l.map(function (c) { return c.id; }).indexOf(ui.open); x = l[i < 0 ? 0 : i + (k === 'ArrowDown' ? 1 : -1)]; if (x) openChat(x.id); return; }
+    var step = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+    if (t.id === 'h-text') {
+      if (k === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !COARSE) { e.preventDefault(); send(); return; }
+      if (k === 'ArrowUp' && !t.value && !ui.edit) { x = S.convs[ui.open].msgs.filter(function (m) { return m.from === S.me.id && !m.deleted && m.kind === 'text'; }).pop(); if (x) { e.preventDefault(); startEdit(x); } return; }
+    }
+    if (t.id === 'h-q' && k === 'Escape' && t.value) { e.preventDefault(); t.value = ui.q = ''; renderSide(); return; }
+    if (step && (t.id === 'h-q' || box.contains(t))) { its = $$('.h-item', box); e.preventDefault(); (its[its.indexOf(t) + step] || (step < 0 ? $('#h-q') : t)).focus(); return; }
+    if (t.id === 'h-msgs' && k === 'ArrowUp') { its = $$('#h-msgs .h-row'); if (its.length) { e.preventDefault(); its[its.length - 1].focus(); } return; }
+    if (t.classList && t.classList.contains('h-row')) { if (k === 'Enter' || k === ' ') { e.preventDefault(); rowMenu(t); return; } if (step) { its = $$('#h-msgs .h-row'); x = its[its.indexOf(t) + step]; e.preventDefault(); (x || $('#h-text') || t).focus(); return; } }
+    if (k === 'Escape') { e.preventDefault(); if (ui.reply || ui.edit) ACT.noctx(); else toOS('close'); }
   });
-  doc.addEventListener('dragover', function (e) { if (ui.open) e.preventDefault(); });
-  doc.addEventListener('drop', function (e) { if (!ui.open) return; e.preventDefault(); var f = e.dataTransfer.files[0]; if (f && /^image\//.test(f.type)) fileToData(f).then(function (d) { shotPreview(ui.open, d); }); });
-  global.addEventListener('focus', function () { if (ui.open && unread[ui.open] && ui.view === 'chats') { unread[ui.open] = 0; DB.set('unread', unread); render(); } });
-  global.addEventListener('beforeunload', function (e) { if (H.call.current()) { e.preventDefault(); e.returnValue = ''; } });
-  global.addEventListener('pagehide', function () { H.call.hangup(); if (link) link.stop(); });
-  /* O-Account switched in OASIS: follow it (unless this is a test tab or a call is running) */
-  global.addEventListener('storage', function (e) { if (!demo && e.key === 'oasis.accounts.v1' && !H.call.current()) { var cur = (OASIS.store.get('accounts.v1', {}) || {}).current || 'guest'; if (cur !== NS) location.reload(); } });
-  setInterval(function () { if (ui.view === 'chats' && ui.open) { /* refresh expiring invites */ $$('#h-msgs .h-inv').length && Date.now() % 60000 < 1000 && renderMsgs(); } }, 1000);
+  doc.addEventListener('paste', function (e) { var f = e.clipboardData && e.clipboardData.files; if (!f || !f.length || !$('#h-text') || $('.h-modal')) return; e.preventDefault(); stage(f); });
+  var drag = 0; function dz(on) { var w = $('.h-msgwrap'); if (w) w.classList.toggle('drag', on); }
+  doc.addEventListener('dragenter', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0 && $('#h-text')) { drag++; dz(true); } });
+  doc.addEventListener('dragleave', function () { if (drag && !--drag) dz(false); });
+  doc.addEventListener('dragover', function (e) { e.preventDefault(); });
+  doc.addEventListener('drop', function (e) { e.preventDefault(); drag = 0; dz(false); if (e.dataTransfer.files.length) stage(e.dataTransfer.files); });
 
-  /* ---------------------------------------------------------------- go */
-  H.scenes.mount($('#h-scene'));
-  applyLook();
-  H.call.init(peers);
-  if (profile) { ensureKeys(); render(); startLink(); } else render();
-  H.debug = { peers: peers, ui: ui, friends: function () { return friends; }, chats: function () { return chats; }, profile: function () { return profile; } };
+  /* ================================================================ window comings and goings */
+  ['focus', 'blur'].forEach(function (ev) { global.addEventListener(ev, function () { viewNow(); }); }); doc.addEventListener('visibilitychange', function () { viewNow(); });
+  global.addEventListener('beforeunload', function (e) { stashDraft(); if (H.call.current()) { e.preventDefault(); e.returnValue = ''; } });
+  global.addEventListener('pagehide', function () { H.call.hangup(); });
+  global.addEventListener('message', function (e) {
+    var h = e.source === global.parent && e.data && e.data.huddle; if (h !== 'shown' && h !== 'hidden') return;
+    ui.shown = h === 'shown'; H.scenes.pause(!ui.shown); viewNow(); if (!ui.shown || COARSE) return;
+    var f = ui.gate !== 'open' ? $('.h-gate input:not([readonly])') : $('#h-text'); if (f) f.focus({ preventScroll: true });
+  });
+  /* another OASIS window switched, locked or signed out this O-Account: follow it */
+  global.addEventListener('storage', function (e) {
+    if (e.key === 'oasis.accounts.v1') { var cur = (OASIS.store.get('accounts.v1', {}) || {}).current || 'guest'; if (cur !== NS) { H.call.hangup(); D.stop(); location.reload(); } }
+    if (e.key === 'oasis.u.' + NS + '.cloud.session' && !e.newValue && ui.gate === 'open') { H.call.hangup(); D.leave(false).catch(function () {}); closeAll(); gate('sign', { mode: 'in' }); }
+  });
+  setInterval(function () {
+    if (ui.gate !== 'open' || doc.hidden || !ui.shown) return; renderSide(); renderRail();
+    $$('#h-msgs .h-inv .acts').forEach(function (x) { var m = find(x.closest('[data-id]').dataset.id); if (m && Date.parse(m.meta.exp) < D.now()) putRow(m); });
+  }, 60000);
+
+  H.scenes.mount($('#h-scene')); applyLook(); H.scenes.pause(!ui.shown); H.call.init(peers); boot();
 })(window);
