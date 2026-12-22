@@ -30,6 +30,20 @@ changing right now (`land.js`, `creatures.js`, `main.js`, `cine.js`, `tutorial.j
 
 ---
 
+> **Round 8 (2026-12-22/23, same cloud thread): player and landscape.** The creatures stay as round 7 left them.
+> - `land.js` real grass blades: the near card carpet is replaced (not on low tier) by tufts of 9 curved, tapered blades
+>   in a 15 m disc round the hunter (`grassNear` / `blN`, count `Q.grass*0.12`, thinned by `PF.grass`, off below 0.5). Same
+>   biome colour tables as the cards, 3D lit (wrap diffuse, sheen, sun through the blade), wind, parting round the hunter,
+>   pressed flat by big animals, a few seed heads in the land's flower colour. The card field gets a hole (`uHole`) inside the
+>   disc. `land.perfTest({near:0})` hides the blades (A/B). SwiftShader cost ~+15% render time.
+> - `land.js` tree limbs (`limb()`): 10 sides x 5 rings with bark ridges, a root flare and a crook (7x2 on low tier).
+>   Camp tent is a sagging twelve-rib canvas cone (`tentGeo`); the camp sign is a pennant on its pole.
+> - `hunter.js` player fill: `CK.fill` (sky light x0.32, set each frame from the hemisphere light) lights the hunter and
+>   the Skiprunner from the camera side so they never go black against the sun. Only materials made while `CK.fill.on`
+>   is set get it, so the Vharkhal and the wild animals are unchanged. Cleaver: satin steel, five low back teeth, four small
+>   runes and a thin edge line (it used to read as a blue-and-white checker strip).
+> - `dw.css`: the onboarding key hints sit in a pill at bottom 118px (they crossed the hunter's legs).
+
 ## 1. Architecture
 
 ### 1.1 Load order (index.html)

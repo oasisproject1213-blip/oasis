@@ -259,7 +259,7 @@
 #dw-chart .cap span { font-size: 10.5px; }
 #dw-wx { top: 210px; right: 22px; min-width: 0; }
 #kit-hud .k-toasts { top: 22px; }
-#kit-hud .k-hint { top: auto; bottom: 30%; }
+#kit-hud .k-hint { top: auto; bottom: 118px; padding: 6px 16px; border-radius: 999px; background: rgba(12,10,9,.5); }   /* round 8: below the hunter, above the monster panel (30% crossed the hunter's legs) */
 @media (max-width: 1100px) { #kit-hud .k-toasts { top: 22px; } #dw-chart { transform: scale(.82); } #dw-chart:hover { transform: scale(.84); } #dw-wx { top: 186px; } }
 /* lock-on mark (Keen Sight): corner brackets on the target, amber when a wound is in reach for a Rend Strike */
 #dw-lock { left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .12s; --lc: rgba(241,233,220,.92); will-change: transform; }

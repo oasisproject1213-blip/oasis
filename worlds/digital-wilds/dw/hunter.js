@@ -88,7 +88,12 @@
       return (texCache[kind] = t);
     }
     function f3(x) { return (+x).toFixed(3); }
+    /* player fill (round 8): the hunter and the Skiprunner get a soft sky-tinted light from the camera side, the way game
+       characters are lit, so they never turn into a black cut-out when you look into the sun. Only materials made while
+       FILL.on is set get it (the Vharkhal and the wild animals keep their look). FILL.value is set each frame from the sky light. */
+    var FILL = { value: new THREE.Color(0, 0, 0), on: false };
     function patch(m, o) {
+      var fl = FILL.on;
       // bump and albedo strengths are scaled down here so callers can think in 0..2 / 0..1 ranges
       var t = tex(o.kind), S = f3(o.sc || 4), BU = f3((o.bump == null ? 1 : o.bump) * 0.22), VA = f3((o.vary == null ? 0.5 : o.vary) * 0.45), RV = f3(o.rough == null ? 0.4 : o.rough), TN = f3(t.image.width * 0.6);
       /* optional coarse second layer (o.sc2, strength o.k2): the same pattern at a larger size, so big bodies keep
@@ -100,17 +105,17 @@
       var HH = S2 ? '(ckS.r*ckF1 + ckS2.r*ckF2)' : 'ckS.r', AAX = S2 ? '1.0' : '(1.0 - smoothstep(0.3, 1.3, length(fwidth(vCkP*' + S + '))*' + TN + '))';
       m.extensions = { derivatives: true };
       m.onBeforeCompile = function (sh) {
-        sh.uniforms.ckTex = { value: t }; if (o.uniforms) Object.keys(o.uniforms).forEach(function (k) { sh.uniforms[k] = o.uniforms[k]; });
+        sh.uniforms.ckTex = { value: t }; if (fl) sh.uniforms.ckFill = FILL; if (o.uniforms) Object.keys(o.uniforms).forEach(function (k) { sh.uniforms[k] = o.uniforms[k]; });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCkP; varying vec3 vCkN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCkP = position; vCkN = normal;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ckTex; varying vec3 vCkP; varying vec3 vCkN;' + (o.decl || '') +
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ckTex; varying vec3 vCkP; varying vec3 vCkN;' + (fl ? 'uniform vec3 ckFill;' : '') + (o.decl || '') +
           '\nvec3 ckTri(vec3 p, vec3 n){ vec3 w = abs(n); w *= w; w *= w; w /= (w.x + w.y + w.z + 1e-5); return texture2D(ckTex, p.yz).rgb*w.x + texture2D(ckTex, p.zx).rgb*w.y + texture2D(ckTex, p.xy).rgb*w.z; }')
           .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 ckS = ckTri(vCkP*' + S + ', normalize(vCkN)); diffuseColor.rgb *= mix(1.0, ckS.g*2.0, ' + VA + ');' + C2)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (ckS.b - 0.5)*' + RV + ', 0.04, 1.0);')
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 ckDx = dFdx(-vViewPosition), ckDy = dFdy(-vViewPosition); float ckAA = ' + AAX + ' * smoothstep(0.08, 0.4, abs(dot(normal, normalize(vViewPosition)))); float ckHx = dFdx(' + HH + '), ckHy = dFdy(' + HH + '); vec3 ckA1 = cross(ckDy, normal), ckA2 = cross(normal, ckDx); float ckDet = dot(ckDx, ckA1); normal = normalize(abs(ckDet)*normal - sign(ckDet)*(ckHx*ckA1 + ckHy*ckA2)*' + BU + '*ckAA); }')
           // + soft sky-tinted fresnel sheen so characters keep a readable, rounded silhouette on their shadow side
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || '') + '\n{ float ckNV = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.5, 0.56, 0.66) * (ckNV * ckNV * ckNV) * ' + f3(o.rim == null ? 0.55 : o.rim) + '; }');
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || '') + (fl ? '\n{ float ckFV = max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += diffuseColor.rgb * ckFill * (0.3 + 0.7 * ckFV); }' : '') + '\n{ float ckNV = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.5, 0.56, 0.66) * (ckNV * ckNV * ckNV) * ' + f3(o.rim == null ? 0.55 : o.rim) + '; }');
       };
-      m.customProgramCacheKey = function () { return 'ck' + o.kind + S + BU + VA + RV + (S2 ? 'L2' + S2 + K2 : '') + 'rim' + (o.rim == null ? '' : o.rim) + (o.key || ''); };
+      m.customProgramCacheKey = function () { return 'ck' + o.kind + S + BU + VA + RV + (S2 ? 'L2' + S2 + K2 : '') + 'rim' + (o.rim == null ? '' : o.rim) + (o.key || '') + (fl ? 'F' : ''); };
       return m;
     }
     function mat(c, o) { o = o || {}; var m = new THREE.MeshStandardMaterial({ color: c, roughness: o.r == null ? 0.6 : o.r, metalness: o.m || 0, emissive: o.e || 0, emissiveIntensity: o.ei == null ? 1 : o.ei, side: o.side || THREE.FrontSide, vertexColors: true, transparent: !!o.transparent, opacity: o.opacity == null ? 1 : o.opacity, envMapIntensity: o.env == null ? 1 : o.env });
@@ -290,7 +295,7 @@
       return { closed: closed };
     }
     function sub(p) { p.sub = true; return p; }   // sculpt carver (DW.Sculpt smooth subtraction; ignored by the fallback)
-    return { sub: sub, tier: tier, tex: tex, patch: patch, mat: mat, white: white, E: E, C: C, sculpt: sculpt, tube: tube, band: band, shell: shell, plate: plate, rbox: rbox, merge: merge, Batch: Batch, hash: H2, skinRig: skinRig, eyeMat: eyeMat, eye: eye };
+    return { fill: FILL, sub: sub, tier: tier, tex: tex, patch: patch, mat: mat, white: white, E: E, C: C, sculpt: sculpt, tube: tube, band: band, shell: shell, plate: plate, rbox: rbox, merge: merge, Batch: Batch, hash: H2, skinRig: skinRig, eyeMat: eyeMat, eye: eye };
   })();
   function limb(len, r0, r1, m, parent) { var g = new THREE.CylinderGeometry(r1, r0, len, 8); g.translate(0, -len / 2, 0); return mesh(g, m, 0, 0, 0, parent); }
 
@@ -523,7 +528,7 @@
   function buildCleaver(M) {
     var g = new THREE.Group();
     // forged steel: hammer-smoothed, scratched, darker in the spine; bronze guard; leather grip wrap
-    var steel = CK.mat(0xa9afb5, { r: 0.3, m: 1.0, kind: 'metal', sc: 5, bump: 0.45, vary: 0.2, rough: 0.3, env: 1.0 });
+    var steel = CK.mat(0x9ea3a8, { r: 0.4, m: 1.0, kind: 'metal', sc: 5, bump: 0.55, vary: 0.35, rough: 0.4, env: 0.7 });   // round 8: satin forged steel, not a sky mirror
     var dark = CK.mat(0x2a2d33, { r: 0.42, m: 0.9, kind: 'metal', sc: 7, bump: 0.8, vary: 0.6, rough: 0.5 });
     var bronze = CK.mat(0x96703e, { r: 0.34, m: 1.0, kind: 'metal', sc: 8, bump: 0.6, vary: 0.5, rough: 0.45, env: 1.2 });
     var wrap = CK.mat(0x3a2418, { r: 0.8, kind: 'leather', sc: 18, bump: 1.2, vary: 0.6, rough: 0.4 });
@@ -535,7 +540,7 @@
     var sh = new THREE.Shape(); sh.moveTo(-0.14, 0); sh.lineTo(0.17, 0);
     sh.bezierCurveTo(0.24, 0.45, 0.27, 1.1, 0.22, 1.5); sh.quadraticCurveTo(0.17, 1.82, 0.04, 1.98);
     sh.quadraticCurveTo(-0.08, 1.8, -0.15, 1.58);
-    for (var t = 1.48; t > 0.3; t -= 0.09) { sh.lineTo(-0.19, t - 0.015); sh.lineTo(-0.15, t - 0.055); }
+    for (var t = 1.48; t > 0.4; t -= 0.2) { sh.lineTo(-0.175, t - 0.03); sh.lineTo(-0.15, t - 0.11); }   // round 8: five low teeth (13 sharp ones flashed sky light in stripes)
     sh.lineTo(-0.15, 0.22); sh.lineTo(-0.14, 0);
     ext(sh, 0.036, 0.016, steel, 4);
     // darker spine plate riding the back third
@@ -544,15 +549,16 @@
     // fuller channel + rune diamonds on both faces
     var fu = new THREE.Shape(); fu.moveTo(0.0, 0.22); fu.lineTo(0.05, 0.22); fu.quadraticCurveTo(0.08, 0.9, 0.06, 1.42); fu.lineTo(0.03, 1.5); fu.quadraticCurveTo(0.0, 0.9, 0.0, 0.22);
     ext(fu, 0.052, 0.004, dark, 1);
-    for (var r = 0; r < 6; r++) {
-      var y = 0.32 + r * 0.19, rx = 0.03 + Math.sin(r * 0.6) * 0.006, d = new THREE.Shape(); d.moveTo(rx, y - 0.065); d.lineTo(rx + 0.026, y); d.lineTo(rx, y + 0.065); d.lineTo(rx - 0.026, y); d.closePath();
-      ext(d, 0.08, 0.003, M.glow, 1);
+    // round 8: four small runes set into the fuller (six big ones read as a blue-and-white checker strip at play distance)
+    for (var r = 0; r < 4; r++) {
+      var y = 0.42 + r * 0.26, rx = 0.03 + Math.sin(r * 0.6) * 0.006, d = new THREE.Shape(); d.moveTo(rx, y - 0.036); d.lineTo(rx + 0.012, y); d.lineTo(rx, y + 0.036); d.lineTo(rx - 0.012, y); d.closePath();
+      ext(d, 0.06, 0.002, M.glow, 1);
     }
     // glowing edge line following the curve
     var ec = new THREE.CatmullRomCurve3([[0.172, 0.02], [0.215, 0.4], [0.245, 0.85], [0.252, 1.2], [0.222, 1.5], [0.17, 1.78], [0.045, 1.97]].map(function (p) { return new V3(p[0] + 0.019, p[1], 0); }));
-    BS.add(new THREE.TubeGeometry(ec, 64, 0.011, 6, false), M.glow);
+    BS.add(new THREE.TubeGeometry(ec, 64, 0.0055, 6, false), M.glow);   // a thin honed line, not a neon strip (round 8)
     var sc = new THREE.CatmullRomCurve3([[-0.15, 0.25], [-0.15, 0.9], [-0.155, 1.5], [-0.09, 1.78]].map(function (p) { return new V3(p[0], p[1], 0); }));
-    BS.add(new THREE.TubeGeometry(sc, 24, 0.02, 6, false), dark);
+    BS.add(new THREE.TubeGeometry(sc, 24, 0.027, 8, false), dark);   // spine rod covers the teeth roots
     // winged guard with a storm crystal
     var gw = new THREE.Shape(); gw.moveTo(0, -0.04); gw.quadraticCurveTo(0.16, -0.06, 0.3, 0.06); gw.quadraticCurveTo(0.2, 0.03, 0.12, 0.07); gw.quadraticCurveTo(0.22, 0.12, 0.26, 0.2); gw.quadraticCurveTo(0.12, 0.12, 0, 0.06); gw.closePath();
     [1, -1].forEach(function (s2) { var wg = new THREE.ExtrudeGeometry(gw, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 14 }); wg.translate(0, 0, -0.035); wg.scale(s2, 1, 1); wg.deleteAttribute('uv'); wg.computeVertexNormals(); BS.add(wg, bronze, 0, -0.02, 0); });
@@ -594,7 +600,7 @@
 
   /* ---------------------------------------------------------------- the hunter */
   DW.Hunter = function (scene, save) {
-    var R = buildHunter(scene, {});
+    CK.fill.on = true; var R = buildHunter(scene, {}); CK.fill.on = false;
     var H = {
       R: R, pos: new V3(DW.CAMP.x + 2, 0, DW.CAMP.z - 9), vel: new V3(), yaw: 2.4, vy: 0, grounded: true,
       hp: 100, maxHp: 100, st: 1, stWait: 0, state: 'move', st0: 0, t: 0, weapon: 'cleaver', drawn: false, sheatheT: 0,
@@ -701,6 +707,8 @@
     /* ------------------------------------------------ per frame
        io: { input, camYaw, aimPoint, focus, monster, wound (nearest wound in reach or null) } */
     H.update = function (dt, io) {
+      if (!H.hemi) scene.traverse(function (o) { if (o.isHemisphereLight) H.hemi = o; });
+      if (H.hemi) CK.fill.value.copy(H.hemi.color).multiplyScalar(H.hemi.intensity * 0.32);
       var inp = io.input, mv = inp.move(), mouse = inp.mouse;
       H.t += dt; H.st0 += dt; H.iframe = Math.max(0, H.iframe - dt); H.cool = Math.max(0, H.cool - dt); H.knockT = Math.max(0, H.knockT - dt);
       if (H.reload > 0) { H.reload -= dt; if (H.reload <= 0) { H.ammo = H.maxAmmo; K.audio.tone(660, 0.08, { type: 'triangle', vol: 0.05 }); K.audio.tone(990, 0.1, { type: 'triangle', vol: 0.05, delay: 0.08 }); } }
@@ -909,6 +917,7 @@
        hanging from the flanks, bare blue-grey face skin, a keratin casque and hooked beak, wet amber eyes, scaled legs
        with three clawed toes. Saddle: tooled leather seat, woven blanket, girth strap with bronze buckle, stirrups. */
     var E = CK.E, C = CK.C, DS = THREE.DoubleSide, hi = CK.tier() === 'high', lo = CK.tier() === 'low';
+    CK.fill.on = true;   // switched off again once the Skiprunner's materials are made (see Mt below)
     var Mt = {
       plume: CK.mat(0x5c4836, { r: 0.85, kind: 'feather', sc: 3.2, bump: 1.6, vary: 0.9, rough: 0.15 }),
       plumeD: CK.mat(0x2e2620, { r: 0.8, kind: 'feather', sc: 3.6, bump: 1.6, vary: 0.95, rough: 0.15, side: DS }),
@@ -922,7 +931,7 @@
       strap: CK.mat(0x2c211a, { r: 0.55, kind: 'leather', sc: 8, bump: 1.0, vary: 0.5, rough: 0.5, side: DS }),
       trim: CK.mat(0x8a6638, { r: 0.35, m: 0.9, kind: 'metal', sc: 8, bump: 0.5, vary: 0.45, rough: 0.4 }),
       blanket: CK.mat(0x6a2a1c, { r: 0.92, kind: 'cloth', sc: 3, bump: 0.8, vary: 0.6, rough: 0.15, side: DS })
-    };
+    }; CK.fill.on = false;
     var rnd = function (a, b) { return CK.hash(a, b, 911); };
     function tintY(g, y0, y1, lo, hi) { var p = g.attributes.position, c = g.attributes.color; for (var i = 0; i < p.count; i++) { var f = Math.max(0, Math.min(1, (p.getY(i) - y0) / (y1 - y0))); f = f * f * (3 - 2 * f); var bar = 1 - 0.18 * f * Math.max(0, Math.sin(p.getZ(i) * 26 + Math.sin(p.getX(i) * 9) * 1.5)); for (var k = 0; k < 3; k++) c.array[i * 3 + k] *= (lo[k] + (hi[k] - lo[k]) * f) * bar; } c.needsUpdate = true; return g; }
     /* contour feather vane: a small curved, tapered blade lying on the surface (base at b, running along unit d, surface

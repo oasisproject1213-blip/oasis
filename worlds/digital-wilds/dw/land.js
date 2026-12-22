@@ -587,8 +587,18 @@
       }
     }
     /* a tapered branch from a to b (r0 at a, r1 at b) */
+    var limbN = 0;
     function limb(it, a, b, r0, r1, col) {
-      var d = new V3().subVectors(b, a), L = d.length(), g = new Cy(r1, r0, L, 6, 1); g.translate(0, L / 2, 0);
+      // round 8: 10-sided, 5 rings, bark ridges running along the wood and a slight crook, so trunks are not hexagonal posts
+      var d = new V3().subVectors(b, a), L = d.length(), lo = tier === 'low', g = new Cy(r1, r0, L, lo ? 7 : 10, lo ? 2 : 5); g.translate(0, L / 2, 0);
+      var gp = g.attributes.position, sd = ++limbN * 1.7, bx = Math.cos(sd * 2.3), bz = Math.sin(sd * 2.3);
+      for (var q = 0; q < gp.count; q++) {
+        var vx = gp.getX(q), vy = gp.getY(q), vz = gp.getZ(q), t = vy / L, ang = Math.atan2(vz, vx);
+        var f = 1 + 0.07 * Math.sin(ang * 7 + t * 2.5 + sd) + 0.05 * K.noise2(ang * 1.5 + sd, vy * 1.8) + (t < 0.12 && r0 > 0.25 ? (0.12 - t) * 2.2 * Math.max(0, Math.sin(ang * 3 + sd)) : 0);
+        var crook = Math.sin(Math.PI * t) * L * 0.05;
+        gp.setXYZ(q, vx * f + bx * crook, vy, vz * f + bz * crook);
+      }
+      g.computeVertexNormals();
       g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize()))); g.translate(a.x, a.y, a.z);   // r128: no BufferGeometry.applyQuaternion
       it.push({ geo: g, color: col });
     }
@@ -745,11 +755,16 @@
     var b_ = DW.biomeIndex;
     /* --- camps: one per biome. Discover them by walking in; fast travel from the map (M) */
     DW.camps = [];
+    function tentGeo() {
+      var g = new Co(4, 4.2, 24, 6, true), p2 = g.attributes.position;
+      for (var q = 0; q < p2.count; q++) { var x = p2.getX(q), y = p2.getY(q), z = p2.getZ(q), a = Math.atan2(z, x), h = (y + 2.1) / 4.2, sag = 1 - 0.09 * (1 - Math.abs(Math.cos(a * 3))) * Math.sin(Math.PI * Math.min(1, h * 1.15 + 0.05)); p2.setXYZ(q, x * sag, y - (1 - Math.abs(Math.cos(a * 3))) * 0.12 * (h < 0.04 ? 1 : 0), z * sag); }
+      g.computeVertexNormals(); return g;
+    }
     var campGeo = MG([
-      { geo: X(new Co(4, 4.2, 4, 1, true), -6, 2.1, -3, 0, Math.PI / 4, 0), color: 0xc9a06a }, { geo: X(new Cy(0.08, 0.08, 5, 4), -6, 2.5, -3), color: 0x4a3226 },
+      { geo: X(tentGeo(), -6, 2.1, -3), color: 0xb8996c },   // round 8: a twelve-panel canvas tent sagging between six ribs (was a 4-sided pyramid) { geo: X(new Cy(0.08, 0.08, 5, 4), -6, 2.5, -3), color: 0x4a3226 },
       { geo: X(new Bx(3, 1, 1.4), 5, 0.5, -2), color: 0x4a3a30 }, { geo: X(new Bx(1.2, 0.7, 0.9), 5.6, 1.35, -2), color: 0x2a2a2e }, { geo: X(new Bx(0.6, 0.25, 0.5), 4.3, 1.1, -1.9), color: 0xff7a30, emissive: 1 },
       { geo: X(new Cy(1.1, 1.3, 0.25, 10), 0, 0.12, 2), color: 0x555055 }, { geo: X(new Cy(0.1, 0.1, 1.8, 5), 0.3, 0.3, 2, 0, 0, 1.4), color: 0x4a3226 }, { geo: X(new Cy(0.1, 0.1, 1.8, 5), -0.2, 0.3, 2.2, 0.6, 0, 1.4), color: 0x4a3226 },
-      { geo: X(new Bx(0.3, 6, 0.3), 8, 3, 5), color: 0x4a3226 }, { geo: X(new Bx(1.8, 1.1, 0.06), 8.9, 5.3, 5), color: 0x2fb7c8, emissive: 0.6 },
+      { geo: X(new Bx(0.3, 6, 0.3), 8, 3, 5), color: 0x4a3226 }, { geo: X(new Bx(0.05, 1.7, 0.95), 8, 4.95, 5.62), color: 0x2fb7c8, emissive: 0.35 }, { geo: X(new Bx(0.08, 0.08, 1.05), 8, 5.84, 5.6), color: 0x4a3226 },   // pennant on the pole (round 8: was a glowing square floating beside it)
       // hunt board
       { geo: X(new Bx(0.2, 2.4, 0.2), -8.6, 1.2, 8), color: 0x4a3226 }, { geo: X(new Bx(0.2, 2.4, 0.2), -5.8, 1.2, 8), color: 0x4a3226 }, { geo: X(new Bx(3.2, 1.6, 0.12), -7.2, 1.9, 8), color: 0x6a5038 },
       { geo: X(new Bx(0.7, 0.5, 0.02), -8.0, 2.1, 8.07), color: 0xeae0c8 }, { geo: X(new Bx(0.6, 0.6, 0.02), -7.0, 1.8, 8.07), color: 0xeae0c8 }, { geo: X(new Bx(0.5, 0.45, 0.02), -6.2, 2.2, 8.07), color: 0xffd0a0, emissive: 0.3 }
@@ -960,7 +975,7 @@
     var grass = new THREE.Mesh(bl, new THREE.ShaderMaterial({
       uniforms: grassU, side: THREE.DoubleSide, defines: GDEF,
       vertexShader: [
-        'attribute vec4 inst; uniform sampler2D uHM; uniform vec3 uCenter,uPlayer,uMonster; uniform float uTime,uSize,uWind,uDry,uNear; uniform vec2 uWindDir;',
+        'attribute vec4 inst; uniform sampler2D uHM; uniform vec3 uCenter,uPlayer,uMonster; uniform float uTime,uSize,uWind,uDry,uNear,uHole; uniform vec2 uWindDir;',
         'uniform vec3 uBase[' + NB + ']; uniform vec3 uTip[' + NB + ']; uniform vec3 uTip2[' + NB + ']; uniform vec3 uFlower[' + NB + ']; uniform float uGH[' + NB + ']; uniform float uPale[' + NB + ']; varying float vPale; varying float vCf; uniform vec3 uLight; varying vec3 vHue; varying float vLumT;',
         'varying float vT; varying vec3 vWP; varying vec3 vBase; varying vec3 vTipC; varying float vFl; varying vec2 vN; varying vec2 vUv; varying vec2 vLoc; varying float vFade;',
         HM_GLSL,
@@ -976,6 +991,7 @@
         '  vPale = 0.2; float gh = 1.0; vec3 base = uBase[0], tip = uTip[0], tip2 = uTip2[0], fl = uFlower[0];',
         '  for(int i=0;i<' + NB + ';i++){ if(i==bi){ gh=uGH[i]; vPale=uPale[i]; base=uBase[i]; tip=uTip[i]; tip2=uTip2[i]; fl=uFlower[i]; } }',
         '  float flower = step(0.965, inst.z) * step(0.25, g);',
+        '  if(uNear < 0.5) cull += step(dist, uHole*(0.25+0.4*fract(inst.z*5.3+inst.y*2.1)));',   // round 8: the blade tufts own the ground round the hunter
         '  float clump = 0.55 + 0.9*gn(wp*0.09) * (0.7+0.3*gn(wp*0.5));',
         // atlas cell: 0 = tall blade bundle, 1-5 = clumps (stretched up so the steppe grass reaches knee-to-waist)
         '  float pick = fract(inst.x*91.7 + inst.w*13.1); vec4 rc; float wf;',
@@ -1039,15 +1055,94 @@
       ].join('\n')
     }));
     grass.frustumCulled = false; scene.add(grass);
-    /* a second, denser carpet in a ~8 m disc round the hunter (thinning out towards its rim) so the ground near the camera
-       disappears under grass like a real meadow. Shares the blades, shaders and every uniform except its size. Not on low tier. */
-    var GNN = tier === 'low' ? 0 : Math.round(Q.grass * 0.1), GSN = 17, blN = null;
+    /* --- real grass blades round the hunter (round 8). Replaces the near card carpet: tufts of 7 curved, tapered,
+       round-shaded blades that lean out of their tuft, bend over their flat side in the wind, part around the hunter
+       and are pressed flat by big animals. Lit in 3D (wrap diffuse, a waxy sheen, sunlight through the blade when it is
+       behind them) and coloured from the same biome tables as the cards, so the far card field takes over without a seam.
+       The cards thin out inside the blade disc (uHole). Not on low tier: that keeps the old near carpet off. */
+    var GNN = tier === 'low' ? 0 : Math.round(Q.grass * 0.12), BR = 15, blN = null, grassNear = null;
+    grassU.uHole = { value: 0 };
     if (GNN) {
-      blN = new THREE.InstancedBufferGeometry(); ['position', 'normal', 'uv'].forEach(function (an) { blN.setAttribute(an, bl.attributes[an]); }); blN.setIndex(bl.index);
+      var BPT = 9, BSEG = 4, bp = [], bA = [], bO = [], bI = [], brr = K.rng(131);
+      for (var bb = 0; bb < BPT; bb++) {
+        var oa = bb === 0 ? 0 : brr() * 6.2832, off = bb === 0 ? 0 : 0.03 + Math.sqrt(brr()) * 0.07;
+        var la = oa + (brr() - 0.5) * 0.9, lean = bb === 0 ? 0.12 : 0.3 + brr() * 0.8, hs = bb === 0 ? 1.08 : 0.55 + brr() * 0.55, bw = 0.6 + brr() * 0.8, b0 = bp.length / 3;
+        for (var br = 0; br <= BSEG; br++) for (var bc = 0; bc < 2; bc++) { bp.push(bc - 0.5, br / BSEG, 0); bA.push(la, lean, hs, bw); bO.push(Math.cos(oa) * off, Math.sin(oa) * off); }
+        for (br = 0; br < BSEG; br++) { var ba = b0 + br * 2; bI.push(ba, ba + 1, ba + 2, ba + 1, ba + 3, ba + 2); }
+      }
+      blN = new THREE.InstancedBufferGeometry();
+      blN.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); blN.setAttribute('bA', new THREE.Float32BufferAttribute(bA, 4)); blN.setAttribute('bO', new THREE.Float32BufferAttribute(bO, 2)); blN.setIndex(bI);
       var instN = new Float32Array(GNN * 4), grN = K.rng(91); for (var kn = 0; kn < GNN * 4; kn++) instN[kn] = grN();
       blN.setAttribute('inst', new THREE.InstancedBufferAttribute(instN, 4)); blN.instanceCount = GNN;
-      var nearU = Object.assign({}, grassU, { uSize: { value: GSN }, uNear: { value: 1 } });
-      var grassNear = new THREE.Mesh(blN, new THREE.ShaderMaterial({ uniforms: nearU, side: THREE.DoubleSide, defines: GDEF, vertexShader: grass.material.vertexShader, fragmentShader: grass.material.fragmentShader }));
+      grassU.uHole.value = BR;
+      var bladeU = Object.assign({}, grassU, { uSize: { value: BR * 2 }, uR: { value: BR } });
+      grassNear = new THREE.Mesh(blN, new THREE.ShaderMaterial({
+        uniforms: bladeU, side: THREE.DoubleSide,
+        vertexShader: [
+          'attribute vec4 inst; attribute vec4 bA; attribute vec2 bO; uniform sampler2D uHM; uniform vec3 uCenter,uPlayer,uMonster; uniform float uTime,uSize,uWind,uDry,uR; uniform vec2 uWindDir;',
+          'uniform vec3 uBase[' + NB + ']; uniform vec3 uTip[' + NB + ']; uniform vec3 uTip2[' + NB + ']; uniform float uGH[' + NB + ']; uniform float uPale[' + NB + ']; uniform vec3 uFlower[' + NB + ']; uniform vec3 uLight;',
+          'varying float vT; varying vec3 vWP; varying vec3 vCol; varying vec3 vN; varying float vPale; varying vec3 vHue; varying float vLumT; varying float vEdge;',
+          HM_GLSL,
+          'float gh2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }',
+          'float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(gh2(i),gh2(i+vec2(1,0)),f.x), mix(gh2(i+vec2(0,1)),gh2(i+vec2(1,1)),f.x), f.y); }',
+          'void main(){',
+          '  vec2 wp = inst.xy*uSize; wp = mod(wp - uCenter.xz + uSize*0.5, uSize) - uSize*0.5 + uCenter.xz;',
+          '  float an = inst.w*6.2831, cs = cos(an), sn = sin(an); vec2 rp = wp + vec2(bO.x*cs - bO.y*sn, bO.x*sn + bO.y*cs);',
+          '  vec4 hg = hm(wp); float dist = length(wp - uCenter.xz); int bi = int(hg.z+0.5); float g = hg.y, t = position.y;',
+          '  float cull = step(g*3.0, fract(inst.y*7.31)) + step(uR*(0.55+0.45*fract(inst.x*3.7+inst.z)), dist);',
+          '  vPale = 0.2; float gh = 1.0; vec3 base = uBase[0], tip = uTip[0], tip2 = uTip2[0], fl = uFlower[0];',
+          '  for(int i=0;i<' + NB + ';i++){ if(i==bi){ gh=uGH[i]; vPale=uPale[i]; base=uBase[i]; tip=uTip[i]; tip2=uTip2[i]; fl=uFlower[i]; } }',
+          '  float clump = 0.55 + 0.9*gn(wp*0.09) * (0.7+0.3*gn(wp*0.5));',
+          '  float h0 = (0.42+inst.z*0.6)*g*(2.0-g)*gh*clump*0.8;',
+          // thin lands: fewer, but proper knee-high tussocks instead of a stubble of tiny blades
+          '  if(h0 < 0.3){ cull += step(h0*2.6, fract(inst.z*17.3+inst.w*3.1)); h0 = 0.3 + inst.z*0.2; }',
+          '  float hgt = h0*bA.z;',
+          // lean out of the tuft, wind (same gusts as the cards), the hunter parts them, big animals press them down
+          '  float la = bA.x + an; vec2 bend = vec2(cos(la), sin(la))*bA.y;',
+          '  float w = sin(uTime*1.6 + wp.x*0.13 + wp.y*0.09)*0.55 + sin(uTime*3.3 + wp.x*0.7 - wp.y*0.4)*0.22 + sin(uTime*0.7+wp.y*0.05)*0.3;',
+          '  bend += uWindDir*(w*(0.22+uWind*0.45) + uWind*0.7) + vec2(sin(uTime*2.7 + bA.x*5.0 + wp.y), cos(uTime*2.3 + bA.w*7.0 + wp.x))*0.06*(0.4+uWind);',
+          '  vec2 dp = rp - uPlayer.xz; float dl = length(dp); if(dl < 1.15 && dl > 0.001){ float k = 1.0 - dl/1.15; bend += dp/dl*k*2.4; hgt *= 1.0 - 0.3*k; }',
+          '  vec2 dm = rp - uMonster.xz; float dml = length(dm); if(dml < 6.0 && dml > 0.001){ float k = 1.0 - dml/6.0; bend += dm/dml*k*1.6; hgt *= 1.0 - 0.4*k; }',
+          '  float bl = length(bend); vec2 bd = bend/max(bl, 1e-4); float kk = min(bl, 1.45)*0.85, a = kk*t;',
+          '  float up = hgt*t*cos(a), out_ = hgt*t*sin(a);',
+          '  vec3 T = normalize(vec3(bd*(sin(a) + a*cos(a)), cos(a) - a*sin(a)).xzy);',
+          '  vec2 sd = vec2(-bd.y, bd.x); vec3 S3 = vec3(sd.x, 0.0, sd.y);',
+          '  vec3 world = vec3(rp.x, hg.x - 0.03, rp.y) + vec3(bd.x*out_, up, bd.y*out_);',
+          // never paper-thin seen edge-on; blades widen a little with distance so far ones do not shimmer away
+          '  vec3 toC = normalize(cameraPosition - world); float edge = abs(dot(normalize(toC.xz + 1e-4), sd)); vEdge = edge;',
+          '  vec2 sw = normalize(mix(sd, normalize(vec2(-toC.z, toC.x) + 1e-4)*sign(dot(vec2(-toC.z, toC.x), sd) + 1e-4), edge*0.55));',
+          '  float wide = (0.013 + 0.011*bA.w)*(1.0 + dist*0.05)*(1.0 - pow(t, 1.6)*0.92)*(0.75 + 0.5*clamp(h0, 0.0, 1.0));',
+          '  world.xz += sw*position.x*wide;',
+          '  vN = normalize(cross(T, S3) + S3*position.x*1.2);',
+          '  if(g < 0.05 || cull > 0.5) world.y -= 100.0;',
+          // colour: biome base -> tip, some blades dry and pale, roots darker in dense clumps
+          '  float hb = fract(inst.x*91.7 + bA.z*13.1 + bA.x*3.3);',
+          '  vec3 dryT = mix(vec3(0.7,0.58,0.32), vec3(0.84,0.72,0.46), hb);',
+          '  vec3 tc = mix(mix(tip, tip2, inst.w), dryT, clamp(uDry*0.7 + step(hb, 0.12 + uDry*0.25)*0.55, 0.0, 1.0)) * (0.84 + 0.32*inst.y);',
+          '  vec3 bc = mix(base, base*1.3 + vec3(0.05,0.03,0.0), uDry*0.6) * (0.8 + 0.4*gn(wp*0.3));',
+          '  bc = mix(bc, tc*0.78, 0.6*(1.0 - smoothstep(0.15, 0.6, g)));',
+          '  vCol = mix(bc, tc, smoothstep(0.0, 0.85, t)) * mix(0.42, 1.0, smoothstep(0.0, 0.6, t)) * mix(1.0, 0.82, smoothstep(0.9, 1.4, clump)*(1.0 - t));',
+          '  float fh = step(0.955, inst.z)*step(bA.y, 0.13)*step(0.25, g)*smoothstep(0.72, 0.8, t);',   // the tallest blade of a few tufts carries a seed head / flower in the land's flower colour
+          '  vCol = mix(vCol, fl*(0.8 + inst.w*0.5), fh); world.xz += sw*position.x*wide*fh*2.5;',
+          '  vT = t; vec3 lw = vec3(0.3,0.59,0.11); vec3 lt = uLight/max(dot(uLight, lw), 1e-3), thc = tc/max(dot(tc, lw), 1e-3); vHue = mix(thc, thc*lt, 0.3); vLumT = dot(tc*uLight, lw)*0.6;',
+          '  vWP = world; gl_Position = projectionMatrix*viewMatrix*vec4(world, 1.0); }'
+        ].join('\n'),
+        fragmentShader: [
+          'uniform vec3 uLight, uSunDir, uSun; varying float vT; varying vec3 vWP; varying vec3 vCol; varying vec3 vN; varying float vPale; varying vec3 vHue; varying float vLumT; varying float vEdge;',
+          DW.ATMO_GLSL,
+          'void main(){',
+          '  vec3 v = normalize(cameraPosition - vWP), n = normalize(vN); if(dot(n, v) < 0.0) n = -n;',
+          '  vec3 L = normalize(uSunDir); float nl = dot(n, L);',
+          '  float dif = 0.5 + 0.42*max(nl, 0.0) + 0.12*max(-nl, 0.0);',
+          '  vec3 col = vCol*uLight*dif;',
+          // sunlight through the blade (strong at golden hour behind the field) + a waxy sheen on the lit side
+          '  float back = pow(max(dot(-v, L), 0.0), 3.0)*0.55 + max(-nl, 0.0)*0.25;',
+          '  col += uSun*vCol*back*vT*0.7;',
+          '  vec3 hv = normalize(L + v); col += uSun*pow(max(dot(n, hv), 0.0), 36.0)*0.12*vT*(1.0 - vEdge*0.5);',
+          '  col = mix(col, max(dot(col, vec3(0.3,0.59,0.11)), vLumT)*vHue, vPale*0.55);',
+          '  gl_FragColor = vec4(atmo(col, vWP), 1.0); }'
+        ].join('\n')
+      }));
       grassNear.frustumCulled = false; scene.add(grassNear);
     }
     // A/B grass switches: land.perfTest({tuft:0}) round-3 short tufts, {gpale:0} no desat/hue lock, {near:0} no near carpet, {gn:0.5} far card count x0.5
