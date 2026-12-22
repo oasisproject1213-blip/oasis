@@ -12,27 +12,34 @@
   'use strict';
   var K = OASIS.Kit, CL = window.CL;
   var V3 = THREE.Vector3, PI = Math.PI;
-  function ease(t) { return t * t * (3 - 2 * t); }
-  function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+    function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
   /* attacks. keys: weapon pivot [t, rx, ry]. act = hit window. lunge = [t0, t1, speed] */
   var ATTACKS = {
-    slash: { dur: 1.0, keys: [[0, 0.6, -0.2], [0.42, 1.0, -2.0], [0.58, 1.65, 1.2], [1.0, 1.3, 0.6]], act: [0.44, 0.6], range: 2.3, arc: 1.1, mul: 1, power: 1, lunge: [0.38, 0.58, 4.5], cd: 1.4 },
-    slash2: { dur: 0.95, keys: [[0, 1.2, 1.0], [0.4, 1.2, 1.8], [0.56, 1.7, -1.3], [0.95, 1.4, -0.8]], act: [0.42, 0.58], range: 2.3, arc: 1.1, mul: 1, power: 1, lunge: [0.36, 0.56, 4.5], cd: 1.4 },
-    chop: { dur: 1.35, keys: [[0, 0.6, 0], [0.62, -0.85, 0.1], [0.8, 2.35, 0], [1.35, 2.15, 0]], act: [0.66, 0.82], range: 2.6, arc: 0.7, mul: 1.5, power: 2, lunge: [0.6, 0.8, 5], cd: 2.4 },
-    lunge: { dur: 1.1, keys: [[0, 1.2, 0], [0.5, 0.75, 0.2], [0.62, 1.57, 0], [1.1, 1.5, 0]], act: [0.55, 0.78], range: 2.5, arc: 0.6, mul: 1.3, power: 1, lunge: [0.52, 0.76, 13], cd: 2.2, red: true, unblockable: true },
-    shoot: { dur: 1.5, keys: [[0, 1.4, 0.3], [1.5, 1.4, 0.3]], shoot: 0.95, cd: 2.2 },
+    slash: { dur: 1.0, act: [0.44, 0.6], range: 2.3, arc: 1.1, mul: 1, power: 1, lunge: [0.38, 0.58, 4.5], cd: 1.4 },
+    slash2: { dur: 0.95, act: [0.42, 0.58], range: 2.3, arc: 1.1, mul: 1, power: 1, lunge: [0.36, 0.56, 4.5], cd: 1.4 },
+    chop: { dur: 1.35, act: [0.66, 0.82], range: 2.6, arc: 0.7, mul: 1.5, power: 2, lunge: [0.6, 0.8, 5], cd: 2.4 },
+    lunge: { dur: 1.1, act: [0.55, 0.78], range: 2.5, arc: 0.6, mul: 1.3, power: 1, lunge: [0.52, 0.76, 13], cd: 2.2, red: true, unblockable: true },
+    shoot: { dur: 1.5, shoot: 0.95, cd: 2.2 },
     // the Warden
-    sweep: { dur: 1.45, keys: [[0, 1.2, -0.6], [0.6, 1.25, -2.4], [0.82, 1.6, 1.9], [1.45, 1.4, 1.4]], act: [0.62, 0.84], range: 4.6, arc: 1.7, mul: 1, power: 1, lunge: [0.55, 0.8, 4], cd: 1.6 },
-    slam: { dur: 1.9, keys: [[0, 0.8, 0], [0.85, -0.95, 0.1], [1.02, 2.4, 0], [1.9, 2.2, 0]], act: [0.88, 1.04], range: 3.6, arc: 0.6, mul: 1.6, power: 2, quake: 7, lunge: [0.85, 1.0, 6], cd: 2.4, red: true },
-    combo: { dur: 2.3, keys: [[0, 0.6, -0.4], [0.45, 1.0, -2.1], [0.62, 1.6, 1.4], [0.98, 1.2, 1.9], [1.15, 1.7, -1.4], [1.55, -0.8, 0.1], [1.75, 2.35, 0], [2.3, 2.15, 0]], acts: [[0.46, 0.64], [1.0, 1.17], [1.58, 1.78]], range: 3.8, arc: 1.3, mul: 0.85, power: 1, lunges: [[0.4, 0.62, 5], [0.95, 1.15, 5], [1.55, 1.76, 6]], cd: 2.2 },
-    charge: { dur: 1.9, keys: [[0, 1.4, -0.6], [0.7, 1.3, -0.8], [1.5, 1.5, -0.6], [1.9, 1.5, -0.4]], act: [0.7, 1.5], range: 2.4, arc: PI, mul: 1.3, power: 2, dash: [0.7, 1.5, 15], cd: 2.6, red: true, unblockable: true },
+    sweep: { dur: 1.45, act: [0.62, 0.84], range: 4.6, arc: 1.7, mul: 1, power: 1, lunge: [0.55, 0.8, 4], cd: 1.6 },
+    slam: { dur: 1.9, act: [0.88, 1.04], range: 3.6, arc: 0.6, mul: 1.6, power: 2, quake: 7, lunge: [0.85, 1.0, 6], cd: 2.4, red: true },
+    combo: { dur: 2.3, acts: [[0.46, 0.64], [1.0, 1.17], [1.58, 1.78]], range: 3.8, arc: 1.3, mul: 0.85, power: 1, lunges: [[0.4, 0.62, 5], [0.95, 1.15, 5], [1.55, 1.76, 6]], cd: 2.2 },
+    charge: { dur: 1.9, act: [0.7, 1.5], range: 2.4, arc: PI, mul: 1.3, power: 2, dash: [0.7, 1.5, 15], cd: 2.6, red: true, unblockable: true },
     // wolves: a snapping bite and a leaping pounce (the pounce can't be blocked, dodge it)
-    bite: { dur: 0.8, keys: [[0, 0, 0]], act: [0.32, 0.46], range: 1.9, arc: 0.9, mul: 1, power: 1, lunge: [0.24, 0.46, 8], cd: 1.1 },
-    pounce: { dur: 1.25, keys: [[0, 0, 0]], act: [0.55, 0.85], range: 2.2, arc: 0.8, mul: 1.5, power: 2, dash: [0.5, 0.85, 13], cd: 2.6, red: true, unblockable: true },
-    howl: { dur: 1.6, keys: [[0, 0, 0]], howl: 0.5, cd: 4 },
-    nova: { dur: 2.2, keys: [[0, 1.0, 0], [1.25, -0.4, 0], [1.4, 2.4, 0], [2.2, 2.2, 0]], nova: 1.4, radius: 7.5, mul: 1.8, cd: 3, red: true }
+    bite: { dur: 0.8, act: [0.32, 0.46], range: 1.9, arc: 0.9, mul: 1, power: 1, lunge: [0.24, 0.46, 8], cd: 1.1 },
+    pounce: { dur: 1.25, act: [0.55, 0.85], range: 2.2, arc: 0.8, mul: 1.5, power: 2, dash: [0.5, 0.85, 13], cd: 2.6, red: true, unblockable: true },
+    howl: { dur: 1.6, howl: 0.5, cd: 4 },
+    nova: { dur: 2.2, nova: 1.4, radius: 7.5, mul: 1.8, cd: 3, red: true }
   };
+  /* difficulty, chosen in the hero book. took = damage the knight takes, dealt = damage the knight deals,
+     pace = how quickly foes attack again, crowd = how many may swing at once, parry / roll = seconds of forgiveness */
+  CL.DIFFS = {
+    squire: { name: 'Squire', d: 'Relaxed. Foes hit softly, wounds close by themselves and nothing is lost when you fall.', took: .4, dealt: 1.55, pace: .66, crowd: 1, parry: .34, roll: .5, heal: 1, keep: 1 },
+    knight: { name: 'Knight', d: 'A fair fight. Parry, roll and drink in time.', took: .8, dealt: 1.1, pace: .9, crowd: 2, parry: .24, roll: .42 },
+    warlord: { name: 'Warlord', d: 'For those who have already killed a queen.', took: 1.3, dealt: .9, pace: 1.15, crowd: 3, parry: .18, roll: .36 }
+  };
+  CL.diff = CL.DIFFS.squire;
   var TYPES = {
     cutthroat: { name: 'Redfang Cutthroat', hp: 60, dmg: 11, speed: 4.4, scale: 1.0, weapon: 'sword', look: 'bandit', xp: 32, crowns: [5, 11], poise: 30, attacks: ['slash', 'slash2'], aggro: 20 },
     brute: { name: 'Redfang Brute', hp: 150, dmg: 20, speed: 3.4, scale: 1.2, weapon: 'axe', look: 'brute', xp: 70, crowns: [12, 22], poise: 90, attacks: ['chop', 'slash'], aggro: 18 },
@@ -47,136 +54,60 @@
   TYPES.greymane = { name: 'Old Greymane', hp: 900, dmg: 21, speed: 7.2, scale: 2.0, weapon: 'none', look: 'greymane', xp: 650, crowns: [180, 180], poise: 260, attacks: ['bite', 'pounce', 'pounce', 'howl'], aggro: 24, beast: true, night: true, elite: true, h: 1.8 };
   TYPES.captain = { name: 'Captain Hask', hp: 820, dmg: 21, speed: 5.0, scale: 1.18, weapon: 'axe', look: 'captain', xp: 720, crowns: [220, 220], poise: 220, attacks: ['chop', 'slash', 'lunge', 'slash2'], elite: true, aggro: 24 };
   CL.FOE_TYPES = TYPES;
+  /* looks: outfits from cl/data with a palette (slots in human.js), weapon and shield. Several entries = random variety */
   var LOOKS = {
-    bandit: { skin: 0xb88a6a, tunic: 0x6a4a32, pants: 0x3a3028, boots: 0x2a2018, hood: 0x8a2420, sash: 0xa02a22, metal: 0x8a8a88 },
-    brute: { skin: 0xa87a5a, tunic: 0x4a3a2a, pants: 0x2e2a24, boots: 0x22180e, fur: 0x5a4430, sash: 0x8a2420, metal: 0x7a7a78, bald: true, beard: 0x3a2618 },
-    bowman: { skin: 0xc8987a, tunic: 0x4a5032, pants: 0x3a3428, boots: 0x2a2018, hood: 0x5a4a30, sash: 0x8a2420, metal: 0x8a8a88, quiver: true },
-    chief: { skin: 0xb88a6a, tunic: 0x3a2a22, pants: 0x2a2420, boots: 0x1a120c, fur: 0x6a5a4a, sash: 0xc02a22, metal: 0xa0a4a8, cape: 0x9a1e1a, pauldron: true, hood: 0x5a4a3a },
-    hollow: { skin: 0x7a8088, tunic: 0x2e2a30, pants: 0x26242a, boots: 0x1a181e, eyes: 0xb070ff, metal: 0x6a5a4a, ribs: true, rags: 0x3a3440 },
-    gravewarden: { skin: 0x6a7078, tunic: 0x1e1a24, pants: 0x1a1820, boots: 0x121016, eyes: 0xc080ff, metal: 0x4a4450, ribs: true, rags: 0x2a2234, horns: 0x4a4450, crown: 0x9a70ff },
-    captain: { skin: 0xa87a5a, tunic: 0x2a2a30, pants: 0x221e1c, boots: 0x16100a, fur: 0x8a8278, sash: 0x2a4a8a, metal: 0xb0b4b8, cape: 0x1e2e5a, pauldron: true, plate: 0x6a6e74, beard: 0x5a3a22, bald: true },
-    wolf: { fur: 0x6a625a, belly: 0xa89c8a, dark: 0x3a342e, eyes: 0xffb040 },
-    direwolf: { fur: 0x3e3a38, belly: 0x6a625a, dark: 0x1e1a18, eyes: 0xff7020 },
-    greymane: { fur: 0x9a9a98, belly: 0xc8c4bc, dark: 0x4a4848, eyes: 0x8ad0ff },
-    warden: { skin: 0x3a3634, tunic: 0x2a2624, pants: 0x221e1c, boots: 0x161210, eyes: 0xff7a30, metal: 0x5a5654, plate: 0x4e4a48, embers: 0xff6a20, cape: 0x1a1414, horns: 0x2a2624, pauldron: true }
+    bandit: [
+      { c: 'bandit', pal: { 0: 0x6a5236, 6: 0x7a2420, 4: 0x4a3222 }, w: 'sword', t: 0, sh: { k: 'round', device: 'planks', pal: { 0: 0x6a4a30, 6: 0x7a2a22 } } },
+      { c: 'bandit2', pal: { 0: 0x5a5440, 6: 0x8a2a22, 4: 0x3e2a1c }, w: 'axe', hair: 0x3a2a1c },
+      { c: 'bandit', pal: { 0: 0x4e4634, 6: 0x5e2220, 4: 0x3a281a }, w: 'axe', sh: { k: 'round', device: 'quarter', pal: { 0: 0x7a2a22, 6: 0x2a2420 } } },
+      { c: 'bandit2', pal: { 0: 0x7a6a4c, 6: 0x6e2420, 4: 0x503824 }, w: 'sword', t: 0, hair: 0x7a5a34, tint: 0xe8d8cc }],
+    brute: [{ c: 'brute', pal: { 0: 0x4a3c2c, 4: 0x3c2819, 8: 0x4a3826 }, w: 'greataxe' }],
+    bowman: [{ c: 'bowman', pal: { 0: 0x4a5236, 6: 0x5a4a32, 4: 0x4a3222 }, w: 'bow' }, { c: 'bowman', pal: { 0: 0x5a4a38, 6: 0x6e2c24 }, w: 'bow' }],
+    chief: [{ c: 'chief', pal: { 0: 0x5a1c18, 4: 0x2c1c14, 6: 0x9a2a20, 8: 0x5a4a3a, 1: 0x9aa0a6, 3: 0x5c6066 }, w: 'sword', t: 2, cape: 0x7a1a16, hair: 0x5a3a24, sh: { k: 'round', device: 'chevron', pal: { 0: 0x2a2020, 6: 0xa02a20 } } }],
+    captain: [{ c: 'captain', pal: { 0: 0x22335c, 1: 0x9ea4ac, 2: 0x8a7a54, 3: 0x6a6e76, 8: 0x8a8278 }, w: 'greataxe', cape: 0x1e2c52, hair: 0xa09a90 }],
+    hollow: [{ c: 'hollow', pal: { 0: 0x4a4450, 3: 0x5a4a3e, 1: 0x6a5a4c, 4: 0x2e2622 }, w: 'sword', t: 0, und: 1 }, { c: 'hollow2', pal: { 0: 0x3e3e4a, 6: 0x36303c, 3: 0x5c4e42, 1: 0x6a5c50, 4: 0x2e2622 }, w: 'axe', und: 1 }],
+    gravewarden: [{ c: 'gravewarden', pal: { 0: 0x2c2440, 6: 0x241e34, 1: 0x6a6472, 2: 0x7a6a9a, 3: 0x4a4654, 11: 0x9a90a0, 12: 0x9a60ff }, w: 'greataxe', cape: 0x241c38, eyes: 0xa060ff, und: 1 }],
+    warden: [{ c: 'warden', pal: { 0: 0x2a2422, 1: 0x4c4846, 2: 0x6a5038, 3: 0x3a3634, 11: 0x3c3632, 12: 0xff5a18, 7: 0x1c1816 }, w: 'greatsword', cape: 0x1c1412 }],
+    guard: [{ c: 'guard', pal: { 0: 0x2f4468, 1: 0xa8aeb6, 3: 0x8a9097 }, w: 'spear', sh: { device: 'pale', pal: { 0: 0x2f4468, 6: 0xb8a888 } } }],
+    wolf: { fur: .05, eyes: 0xffb040 },
+    direwolf: { fur: .06, eyes: 0xff7020 },
+    greymane: { fur: .075, eyes: 0x8ad0ff }
+  };
+  CL.FOE_LOOKS = LOOKS;
+  /* each attack as motion capture: c = clip, m = [attack time, clip time] so the clip's impact meets the hit window */
+  var ANIM = {
+    slash: { c: 'one-hand-slash-combo', m: [[0, 0], [.34, .34], [.44, .40], [.52, .46], [.6, .55], [1, .66]] },
+    slash2: { c: 'sword-regular-b', m: [[0, 0], [.34, .17], [.42, .2], [.5, .27], [.58, .35], [.95, .54]] },
+    chop: { c: 'two-handed-overhead-slam', m: [[0, .02], [.55, .52], [.66, .62], [.74, .72], [.82, .8], [1.35, 1.2]] },
+    lunge: { c: 'sword-dash-rm', m: [[0, 0], [.3, .2], [.5, .28], [.58, .34], [.78, .5], [1.1, 1.0]] },
+    sweep: { c: 'two-handed-horizontal-swing', m: [[0, 0], [.52, .42], [.62, .47], [.74, .58], [.84, .68], [1.45, 1.1]] },
+    slam: { c: 'two-handed-overhead-slam', m: [[0, 0], [.6, .44], [.86, .58], [.95, .68], [1.04, .8], [1.4, 1.05], [1.9, 1.5]] },
+    combo: { c: 'one-hand-slash-combo', m: [[0, 0], [.46, .38], [.64, .55], [1, .97], [1.17, 1.12], [1.58, 1.18], [1.78, 1.34], [2.3, 1.6]] },
+    charge: { c: 'shield-dash-rm', m: [[0, 0], [.5, .06], [.7, .1], [1.5, .42], [1.9, .8]] },
+    nova: { c: 'attack-ground-pound', m: [[0, 0], [.9, 1.15], [1.25, 1.45], [1.4, 1.6], [1.8, 2.0], [2.2, 2.6]] },
+    shoot: { c: 'bow-pull', m: [[0, .2], [.85, 2.1], [.95, 2.3], [1.5, 2.45]], up: true }
+  };
+  var SETS = {
+    calm: { idle: 'idle-a', walk: 'walk', run: 'jog', sprint: 'sprint', back: 'walk-backwards' }, fight: { idle: 'idle-sword', walk: 'walk', run: 'jog', sprint: 'sprint', back: 'walk-backwards' },
+    big: { idle: 'polearm-idle', walk: 'walk-large', run: 'jog', sprint: 'sprint', back: 'walk-backwards' }, dead: { idle: 'zombie-idle', walk: 'zombie-walk', run: 'zombie-run', back: 'walk-backwards' }, bow: { idle: 'idle-subtle', walk: 'walk-cautious', run: 'jog', back: 'walk-backwards' }
   };
 
-  var mergedMat = null;
-  var curTable = {};
-  function lookTable(L) {   // which surface each part colour gets: cloth, leather, metal (skin stays smooth)
-    var S = CL.S, t = {}, roles = { tunic: S.CLOTH, pants: S.CLOTH, hood: S.CLOTH, sash: S.CLOTH, rags: S.CLOTH, cape: S.CLOTH, boots: S.LEATHER, fur: S.LEATHER, beard: S.LEATHER, metal: S.METAL, plate: S.METAL, horns: S.ROUGH };
-    Object.keys(roles).forEach(function (k) { if (L[k] != null && t[L[k]] == null) t[L[k]] = roles[k]; });
-    t[0x3a2418] = t[0x4a3020] = t[0x5a3a22] = S.WOOD; t[0x1a1210] = S.LEATHER; t[0x3a3230] = t[0x3a3634] = S.METAL; t[0xc8c0b0] = S.ROUGH;
-    return t;
-  }
-  function part(items, parent, x, y, z) { var m = new THREE.Mesh(CL.surfMerge(items, curTable, 0), mergedMat); m.castShadow = true; m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; }
-  function cyl(rt, rb, h, seg) { var g = new THREE.CylinderGeometry(rt, rb, h, seg || 8); g.translate(0, -h / 2, 0); return g; }
-  function boxAt(w, h, d, x, y, z, rx, ry, rz) { return K.xf(new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); }
-  function sph(r, x, y, z, sx, sy, sz) { return K.xf(new THREE.SphereGeometry(r, 10, 8), x, y, z, 0, 0, 0, sx || 1, sy || 1, sz || 1); }
-
-  /* a quadruped: torso, neck + head with jaw, four two-part legs, a tail. Same R shape as the humanoid rig so the AI can drive it */
+  /* wolves: cl/beasts.js body. R keeps the fields the AI reads */
   function buildWolf(scene, T, L) {
-    var S = CL.S; curTable = {}; curTable[L.fur] = S.LEATHER; curTable[L.belly] = S.LEATHER; curTable[L.dark] = S.LEATHER;
-    var root = new THREE.Group(); root.scale.setScalar(T.scale); scene.add(root);
-    var body = new THREE.Group(); body.position.y = 0.62; root.add(body);
-    var tor = [{ geo: sph(0.2, 0, 0.02, 0.18, 1.0, 1.08, 1.5), color: L.fur }, { geo: sph(0.17, 0, 0.0, -0.22, 0.95, 0.95, 1.4), color: L.fur }, { geo: sph(0.13, 0, -0.1, 0.0, 1.0, 0.7, 2.4), color: L.belly }];
-    for (var r = 0; r < 7; r++) tor.push({ geo: K.xf(new THREE.ConeGeometry(0.05, 0.16, 4), (r % 3 - 1) * 0.06, 0.2 - Math.abs(r % 3 - 1) * 0.03, 0.3 - r * 0.07, -1.2, 0, 0), color: L.dark });   // hackles
-    part(tor, body);
-    var chest = new THREE.Group(); chest.position.set(0, 0.06, 0.38); body.add(chest);
-    var neck = new THREE.Group(); neck.position.set(0, 0.05, 0.05); chest.add(neck); neck.rotation.x = -0.5;
-    part([{ geo: K.xf(new THREE.CylinderGeometry(0.1, 0.14, 0.32, 9), 0, 0.12, 0.04, 0.5, 0, 0), color: L.fur }, { geo: sph(0.13, 0, 0.0, -0.02, 1.15, 1.0, 1.0), color: L.fur }], neck);
-    var head = new THREE.Group(); head.position.set(0, 0.26, 0.12); neck.add(head);
-    var hd = [{ geo: sph(0.12, 0, 0, 0, 1.0, 0.9, 1.05), color: L.fur }, { geo: K.xf(new THREE.CylinderGeometry(0.045, 0.085, 0.24, 8), 0, -0.03, 0.17, Math.PI / 2 + 0.15, 0, 0), color: L.fur }, { geo: sph(0.028, 0, -0.005, 0.3), color: 0x141210 }];
-    [-1, 1].forEach(function (sd) { hd.push({ geo: K.xf(new THREE.ConeGeometry(0.045, 0.12, 4), sd * 0.065, 0.12, -0.03, -0.25, 0, sd * 0.2), color: L.dark }, { geo: sph(0.018, sd * 0.055, 0.035, 0.09), color: L.eyes, emissive: 1 }); });
-    part(hd, head);
-    var jaw = new THREE.Group(); jaw.position.set(0, -0.07, 0.07); head.add(jaw);
-    part([{ geo: K.xf(new THREE.BoxGeometry(0.08, 0.03, 0.2), 0, -0.01, 0.1), color: L.belly }, { geo: K.xf(new THREE.ConeGeometry(0.008, 0.03, 4), 0.025, 0.015, 0.17), color: 0xeae4d8 }, { geo: K.xf(new THREE.ConeGeometry(0.008, 0.03, 4), -0.025, 0.015, 0.17), color: 0xeae4d8 }], jaw);
-    var tail = new THREE.Group(); tail.position.set(0, 0.08, -0.48); body.add(tail);
-    part([{ geo: K.xf(new THREE.ConeGeometry(0.075, 0.5, 7), 0, 0, -0.22, -Math.PI / 2, 0, 0), color: L.fur }, { geo: K.xf(new THREE.ConeGeometry(0.04, 0.12, 6), 0, 0, -0.46, -Math.PI / 2, 0, 0), color: L.dark }], tail);
-    function leg(x, z, front) {
-      var hp = new THREE.Group(); hp.position.set(x, -0.04, z); body.add(hp);
-      part([{ geo: cyl(front ? 0.065 : 0.085, 0.045, 0.3), color: L.fur }], hp);
-      var kn = new THREE.Group(); kn.position.y = -0.3; hp.add(kn);
-      part([{ geo: cyl(0.04, 0.032, 0.28), color: L.fur }, { geo: K.xf(new THREE.BoxGeometry(0.07, 0.04, 0.1), 0, -0.29, 0.03), color: L.dark }], kn);
-      kn.rotation.x = front ? -0.15 : 0.4; hp.rotation.x = front ? 0.1 : -0.35;
-      return { hp: hp, kn: kn, front: front };
-    }
-    var legs = [leg(0.11, 0.3, true), leg(-0.11, 0.3, true), leg(0.11, -0.3, false), leg(-0.11, -0.3, false)];
-    var wmat = { emissive: new THREE.Color() };
-    var dummy = new THREE.Group(); body.add(dummy);
-    var nop = { sh: dummy, el: dummy };
-    return { root: root, body: body, chest: chest, head: head, neck: neck, jaw: jaw, tail: tail, legs: legs, wolf: true, cape: null, armL: nop, armR: nop, legL: legs[2], legR: legs[3], wp: dummy, wmat: wmat };
+    var b = CL.Beast('wolf', { coat: T.look, scale: T.scale, eye: L.eyes, eyeK: T.elite ? 2.5 : .5, fur: L.fur }), d = new THREE.Group(), glow = new THREE.Color();
+    glow.setHex = function () { b.glow(0, 0, 0); }; glow.setRGB = function (r, g, c) { b.glow(r, g, c); }; scene.add(b.root);
+    return { root: b.root, body: d, beast: b, wolf: true, cape: null, wmat: { emissive: glow }, seed: Math.random() };
   }
 
+  /* a person: cl/human.js body + weapon. R keeps the fields the AI reads */
   function buildRig(scene, type) {
-    var T = TYPES[type], L = LOOKS[T.look]; curTable = lookTable(L);
+    var T = TYPES[type], L = LOOKS[T.look];
     if (T.beast) return buildWolf(scene, T, L);
-    var root = new THREE.Group(); root.scale.setScalar(T.scale); scene.add(root);
-    var body = new THREE.Group(); body.position.y = 0.95; root.add(body);
-    var chest = new THREE.Group(); chest.position.y = 0.08; body.add(chest);
-    var head = new THREE.Group(); head.position.y = 0.6; chest.add(head);
-    var E = function (c) { return { geo: null, color: c, emissive: 1 }; };
-    // pelvis + skirt
-    var pel = [{ geo: sph(0.17, 0, 0, 0, 1.15, 0.7, 0.9), color: L.pants }, { geo: K.xf(new THREE.TorusGeometry(0.17, 0.03, 6, 14), 0, 0.03, 0, PI / 2), color: L.sash || L.tunic }];
-    if (L.rags || L.cape) pel.push({ geo: K.xf(new THREE.CylinderGeometry(0.18, 0.27, 0.42, 9, 1, true), 0, -0.2, 0), color: L.rags || L.tunic });
-    else pel.push({ geo: K.xf(new THREE.CylinderGeometry(0.18, 0.23, 0.3, 9, 1, true), 0, -0.12, 0), color: L.tunic });
-    if (L.plate) pel.push({ geo: boxAt(0.36, 0.26, 0.06, 0, -0.12, 0.14, -0.15), color: L.plate }, { geo: boxAt(0.36, 0.26, 0.06, 0, -0.12, -0.14, 0.15), color: L.plate });
-    part(pel, body);
-    // torso
-    var tor = [{ geo: K.xf(new THREE.CylinderGeometry(0.2, 0.16, 0.5, 10), 0, 0.27, 0, 0, 0, 0, 1.1, 1, 0.8), color: L.ribs ? L.skin : L.tunic }];
-    if (L.ribs) { for (var r = 0; r < 4; r++) tor.push({ geo: K.xf(new THREE.TorusGeometry(0.17 - r * 0.01, 0.014, 4, 12, PI), 0, 0.42 - r * 0.07, 0.02, 0, 0, PI, 1, 1, 0.9), color: 0xc8c0b0 }); tor.push({ geo: boxAt(0.32, 0.18, 0.2, 0, 0.12, 0, 0, 0, 0.1), color: L.rags }); }
-    if (L.plate) { tor.push({ geo: K.xf(new THREE.SphereGeometry(0.24, 12, 8, 0, PI * 2, 0, PI * 0.62), 0, 0.3, 0.01, 0, 0, 0, 1.1, 1.12, 0.88), color: L.plate }); for (var e = 0; e < 4; e++) tor.push({ geo: boxAt(0.012, 0.16, 0.01, -0.1 + e * 0.065, 0.28 + (e % 2) * 0.05, 0.2, 0, 0, (e - 1.5) * 0.3), color: L.embers, emissive: 1 }); }
-    else if (!L.ribs) tor.push({ geo: boxAt(0.26, 0.04, 0.3, 0, 0.12, 0, 0, 0, 0.5), color: L.sash });
-    if (L.fur) tor.push({ geo: K.xf(new THREE.TorusGeometry(0.2, 0.09, 6, 12), 0, 0.52, 0, PI / 2, 0, 0, 1, 1, 0.8), color: L.fur });
-    if (L.pauldron) [-1, 1].forEach(function (s) { tor.push({ geo: K.xf(new THREE.SphereGeometry(0.15, 10, 8, 0, PI * 2, 0, PI * 0.55), s * 0.28, 0.52, 0, 0, 0, -s * 0.5, 1.2, 1, 1.1), color: L.plate || L.metal }); });
-    if (L.quiver) tor.push({ geo: K.xf(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 8), 0.1, 0.32, -0.2, 0.3, 0, -0.3), color: 0x5a3a22 }, { geo: K.xf(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 8), 0.16, 0.6, -0.27, 0.3, 0, -0.3), color: 0xd8d0c0 });
-    part(tor, chest);
-    var cape = null;
-    if (L.cape) { var cg = new THREE.PlaneGeometry(0.5, 0.9, 2, 4); cg.translate(0, -0.45, 0); cape = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: L.cape, roughness: 0.9, side: THREE.DoubleSide })); cape.position.set(0, 0.55, -0.2); cape.castShadow = true; chest.add(cape); }
-    // head
-    var hd = [{ geo: K.xf(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8), 0, 0.02, 0), color: L.skin }, { geo: sph(0.115, 0, 0.15, 0.01, 0.95, 1.08, 1), color: L.skin }];
-    if (L.hood) hd.push({ geo: K.xf(new THREE.SphereGeometry(0.14, 12, 8, 0, PI * 2, 0, PI * 0.6), 0, 0.16, -0.015, -0.2, 0, 0, 1, 1.1, 1.05), color: L.hood }, { geo: K.xf(new THREE.ConeGeometry(0.06, 0.16, 6), 0, 0.22, -0.13, -1.9), color: L.hood });
-    if (T.look === 'bandit' || T.look === 'chief') hd.push({ geo: boxAt(0.2, 0.08, 0.06, 0, 0.1, 0.09), color: L.sash });   // face scarf
-    if (L.beard) hd.push({ geo: boxAt(0.16, 0.12, 0.08, 0, 0.07, 0.08), color: L.beard });
-    if (L.eyes) { [-1, 1].forEach(function (s) { hd.push({ geo: sph(0.018, s * 0.04, 0.17, 0.105), color: L.eyes, emissive: 1 }); }); hd.push({ geo: boxAt(0.14, 0.06, 0.04, 0, 0.07, 0.085), color: 0x2a2428 }); }
-    if (T.look === 'warden') { hd.push({ geo: K.xf(new THREE.CylinderGeometry(0.135, 0.145, 0.32, 12), 0, 0.15, 0), color: L.plate }, { geo: boxAt(0.18, 0.025, 0.02, 0, 0.18, 0.138), color: L.eyes, emissive: 1 }); }
-    if (L.horns) [-1, 1].forEach(function (s) { hd.push({ geo: K.xf(new THREE.ConeGeometry(0.035, 0.32, 6), s * 0.15, 0.32, -0.02, 0, 0, -s * 0.7), color: L.horns }); });
-    if (L.crown) for (var cn = 0; cn < 5; cn++) { var ca = cn / 5 * PI * 2; hd.push({ geo: K.xf(new THREE.ConeGeometry(0.02, 0.12, 4), Math.sin(ca) * 0.11, 0.3, Math.cos(ca) * 0.11), color: L.crown, emissive: 1 }); }
-    part(hd, head);
-    function arm(s) {
-      var sh = new THREE.Group(); sh.position.set(s * 0.27, 0.5, 0); sh.rotation.order = 'YXZ'; chest.add(sh);
-      var up = [{ geo: cyl(0.065, 0.055, 0.29), color: L.ribs ? L.skin : L.tunic }];
-      if (L.plate) up.push({ geo: K.xf(new THREE.CylinderGeometry(0.075, 0.07, 0.18, 8), 0, -0.12, 0), color: L.plate });
-      part(up, sh);
-      var el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-      part([{ geo: cyl(0.055, 0.045, 0.26), color: L.ribs || L.plate ? L.skin : L.skin }, { geo: K.xf(new THREE.CylinderGeometry(0.065, 0.055, 0.14, 8), 0, -0.15, 0), color: L.plate || L.boots }, { geo: sph(0.05, 0, -0.3, 0), color: L.plate ? L.plate : L.skin }], el);
-      return { sh: sh, el: el };
-    }
-    function leg(s) {
-      var hp = new THREE.Group(); hp.position.set(s * 0.1, -0.04, 0); body.add(hp);
-      part([{ geo: cyl(0.09, 0.07, 0.44), color: L.pants }].concat(L.plate ? [{ geo: K.xf(new THREE.CylinderGeometry(0.1, 0.085, 0.24, 8), 0, -0.16, 0.01), color: L.plate }] : []), hp);
-      var kn = new THREE.Group(); kn.position.y = -0.44; hp.add(kn);
-      part([{ geo: cyl(0.07, 0.06, 0.43), color: L.ribs ? L.skin : L.pants }, { geo: K.xf(new THREE.CylinderGeometry(0.078, 0.07, 0.22, 8), 0, -0.3, 0), color: L.boots }, { geo: boxAt(0.11, 0.08, 0.26, 0, -0.45, 0.05), color: L.boots }], kn);
-      return { hp: hp, kn: kn };
-    }
-    var R = { root: root, body: body, chest: chest, head: head, cape: cape, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
-    // weapon on a pivot at the right shoulder (own material so the windup can glow)
-    var wmat = CL.surface(K.mergedMaterial({ roughness: 0.45, metalness: 0.6, glow: 2.5 }), { attr: true, local: true, scale: 3.5, bump: 0.02 }); wmat.emissive = new THREE.Color(0x000000);
-    var wp = new THREE.Group(); wp.position.set(-0.27, 0.5, 0); wp.rotation.order = 'YXZ'; chest.add(wp);
-    var w = [], wc = L.metal;
-    if (T.weapon === 'sword') w.push({ geo: K.xf(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), 0, 0.6, 0), color: 0x3a2418 }, { geo: boxAt(0.2, 0.03, 0.04, 0, 0.69, 0), color: wc }, { geo: boxAt(0.06, 0.8, 0.014, 0, 1.1, 0), color: wc });
-    if (T.weapon === 'axe') w.push({ geo: K.xf(new THREE.CylinderGeometry(0.025, 0.028, 1.1, 6), 0, 0.95, 0), color: 0x4a3020 }, { geo: K.xf(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 12, 1, false, 0, PI), 0, 1.35, -0.02, 0, 0, PI / 2), color: wc }, { geo: boxAt(0.05, 0.12, 0.08, 0, 1.38, 0), color: wc });
-    if (T.weapon === 'greatsword') w.push({ geo: K.xf(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 6), 0, 0.62, 0), color: 0x1a1210 }, { geo: boxAt(0.36, 0.05, 0.07, 0, 0.8, 0), color: 0x3a3230 }, { geo: boxAt(0.12, 1.5, 0.025, 0, 1.58, 0), color: 0x3a3634 }, { geo: boxAt(0.02, 1.4, 0.03, 0.05, 1.56, 0), color: 0xff6a20, emissive: 1 }, { geo: boxAt(0.02, 1.4, 0.03, -0.05, 1.56, 0), color: 0xff6a20, emissive: 1 });
-    var weapon = w.length ? new THREE.Mesh(CL.surfMerge(w, curTable, CL.S.METAL), wmat) : null; if (weapon) { weapon.castShadow = true; wp.add(weapon); }
-    R.wp = wp; R.wmat = wmat;
-    if (T.weapon === 'bow') {
-      var bow = new THREE.Group(); bow.position.set(0, -0.3, 0.05); R.armL.el.add(bow);
-      var bc = new THREE.TorusGeometry(0.55, 0.018, 5, 18, PI * 0.8); bc.rotateZ(PI * 0.6);
-      var bm = new THREE.Mesh(K.merge([{ geo: K.xf(bc, 0, 0, 0, PI / 2, 0, 0), color: 0x5a3a22 }, { geo: boxAt(0.005, 0.005, 1.05, 0.3, 0, 0), color: 0xe8e0d0 }]), wmat); bm.rotation.set(0, 0, 0); bow.add(bm); bm.rotation.y = PI / 2; bm.rotation.x = PI / 2;
-      R.bow = bow;
-    } else if (T.look === 'bandit' || T.look === 'chief') {
-      part([{ geo: K.xf(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 14), 0, 0, 0, PI / 2), color: 0x5a3a22 }, { geo: K.xf(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 8), 0, 0, 0.03, PI / 2), color: L.metal }], R.armL.el, 0.06, -0.24, 0.06).rotation.y = PI / 2;
-    }
+    var k = L[Math.floor(Math.random() * L.length)], man = CL.Human(k.c, { pal: k.pal, scale: T.scale, hair: k.hair, eyes: k.eyes, tint: k.tint, mud: .8 }), R = { man: man, root: man.root, body: new THREE.Group(), look: k, wmat: { emissive: null } };
+    scene.add(man.root); var w = CL.arms.weapon(k.w, k.t || 0); (k.w === 'bow' ? man.gripL : man.gripR).add(w.obj); R.weapon = w; R.wmat.emissive = w.glow;
+    if (k.sh) { var s = CL.arms.shield(k.sh.k || 'kite', k.sh); man.armL.add(s.obj); R.shield = s; }
+    if (k.cape) R.cape = CL.arms.Cape(scene, man, k.cape);
+    R.set = k.und ? SETS.dead : k.w === 'bow' ? SETS.bow : /great/.test(k.w) ? SETS.big : SETS.fight; R.calm = k.und ? SETS.dead : SETS.calm;
     return R;
   }
 
@@ -193,7 +124,6 @@
     };
     f.pos.y = CL.ground(x, z); R.root.position.copy(f.pos);
     var tmp = new V3();
-    var aPose = { rx: 0.6, ry: -0.2 };
     f.stagger = function (t, from) {
       if (!f.alive || f.state === 'dead' || f.state === 'collapse') return;
       endAttack(); f.state = 'stagger'; f.st0 = 0; f.stagT = t * (f.boss ? 0.6 : 1);
@@ -218,6 +148,7 @@
         if (T.reassemble && !f.rose && kind !== 'fire' && kind !== 'heavy' && Math.random() < 0.55) { f.hp = 1; endAttack(); f.state = 'collapse'; f.st0 = 0; res.collapsed = true; return res; }
         f.hp = 0; die(); res.killed = true; return res;
       }
+      if (R.man) { var hy = Math.atan2(f.pos.x - from.x, f.pos.z - from.z) - f.yaw; R.man.hitFrom(Math.sin(hy), Math.cos(hy), Math.min(9, 3 + (poiseDmg || 10) * .12)); }
       f.poise -= poiseDmg || 10;
       if (f.poise <= 0) { f.poise = T.poise; f.stagger(f.boss ? 1.3 : 1.1, from); res.broke = true; }
       else if (!f.elite && (f.state === 'idle' || f.state === 'chase' || f.state === 'recover')) { f.state = 'flinch'; f.st0 = 0; tmp.set(f.pos.x - from.x, 0, f.pos.z - from.z).normalize(); f.vel.copy(tmp).multiplyScalar(2.5); }
@@ -229,7 +160,7 @@
     f.reset = function (full) {
       endAttack(); f.alive = true; f.hp = f.maxHp; f.poise = T.poise; f.state = 'idle'; f.aggro = false; f.rose = false; f.phase2 = false; f.st0 = 0; f.deadT = 0;
       if (full) { f.pos.set(f.home.x, CL.ground(f.home.x, f.home.z), f.home.z); }
-      R.root.visible = true; R.body.rotation.set(0, 0, 0); R.body.position.y = 0.95; R.root.position.copy(f.pos);
+      R.root.visible = true; akey = ''; if (R.man) R.man.stop(0); if (R.beast) R.beast.stop(0); R.body.rotation.set(0, 0, 0); R.body.position.y = 0.95; R.root.position.copy(f.pos); f.yelled = false;
     };
     f.free = function () { endAttack(); };
 
@@ -246,9 +177,9 @@
 
     /* per frame: io = { knight, dt, foes, onEvent, shake, arrows } */
     f.update = function (dt, io) {
-      var kn = io.knight; f.t += dt; f.st0 += dt; f.cd -= dt;
+      var kn = f.foe && f.foe.alive ? f.foe : io.knight; f.t += dt; f.st0 += dt; f.cd -= dt * CL.diff.pace;
       var dx = kn.pos.x - f.pos.x, dz = kn.pos.z - f.pos.z, dist = Math.hypot(dx, dz), toK = Math.atan2(dx, dz);
-      var near = dist < 120;
+      var near = dist < 150; f.camD = CL.camPos ? Math.hypot(CL.camPos.x - f.pos.x, CL.camPos.z - f.pos.z) : dist;
       R.root.visible = near && (f.state !== 'gone');
       if (!near && f.state !== 'dead') { return; }
       var nightK = T.night && CL.sky ? CL.sky.night : 0, want = 0, face = null, spd = T.speed * (f.phase2 ? 1.2 : 1) * (1 + nightK * 0.2), kAlive = kn.state !== 'dead';
@@ -320,7 +251,7 @@
           f.state = 'chase';
           var range = T.ranged ? 16 : ATTACKS[T.attacks[0]].range * 0.85 + kn.R0;
           f.strafeT -= dt; if (f.strafeT <= 0) { f.strafeT = 1.5 + Math.random() * 2; f.strafe = -f.strafe; }
-          var canAtk = f.cd <= 0 && (f.elite || CL.foeTokens < 2 || f.token);
+          var canAtk = f.cd <= 0 && (f.elite || CL.foeTokens < CL.diff.crowd || f.token);
           if (T.ranged) {
             face = toK;
             if (dist < 8) { want = -spd * 0.8; } else if (dist > 22) want = spd; else want = 0;
@@ -369,79 +300,55 @@
     };
 
     /* ------------------------------------------------ animation */
+    var akey = '', atkN = 0, turnLod = 0;
     function animate(dt, sp) {
       if (R.wolf) return animateWolf(dt, sp);
-      var st = f.state, sc = f.scale;
-      f.phase += dt * (sp > 0.2 ? 2.4 + sp / sc * 1.05 : 0);
-      var amp = Math.min(1, sp / (4 * sc)), s = Math.sin(f.phase), c = Math.cos(f.phase);
-      var bodyY = 0.95 + Math.abs(c) * 0.04 * amp, bodyRx = 0.06 * amp, bodyRz = 0;
-      if (T.undead && st !== 'dead' && st !== 'collapse') { bodyRx += 0.18; bodyRz = Math.sin(f.t * 1.3) * 0.06; }
-      if (st === 'dead' || st === 'collapse') { var k = Math.min(1, f.st0 / 0.5); bodyRx = st === 'collapse' ? 0.3 : -1.5 * k; bodyY = 0.95 - (st === 'collapse' ? 0.75 : 0.72) * k; if (st === 'collapse' && f.st0 > 3.4) { var up = Math.min(1, (f.st0 - 3.4) / 0.8); bodyY = 0.2 + up * 0.75; bodyRx = 0.3 * (1 - up); } }
-      if (st === 'stagger') { bodyRx = -0.35 + Math.sin(f.st0 * 12) * 0.06; bodyRz = Math.sin(f.st0 * 7) * 0.12; }
-      if (st === 'flinch') bodyRx = -0.3 * Math.sin(Math.min(1, f.st0 / 0.32) * PI);
-      if (f.dormant) { bodyY = 0.55; bodyRx = 0.35; }
-      if (st === 'intro') { var ki = Math.min(1, f.st0 / 1.2); bodyY = 0.55 + ki * 0.4; bodyRx = 0.35 * (1 - ki) - (f.st0 > 1.4 && f.st0 < 2.4 ? 0.3 : 0); }
-      R.body.position.y = K.damp(R.body.position.y, bodyY, 12, dt);
-      R.body.rotation.x = K.damp(R.body.rotation.x, bodyRx, 10, dt); R.body.rotation.z = K.damp(R.body.rotation.z, bodyRz, 10, dt);
-      var lL = -s * 0.8 * amp, lR = s * 0.8 * amp, kL = Math.max(0, -c) * amp + 0.05, kR = Math.max(0, c) * amp + 0.05;
-      if (st === 'attack') { lL = -0.45; lR = 0.35; kL = 0.5; kR = 0.2; }
-      if (f.dormant || (st === 'intro' && f.st0 < 1.2)) { lL = -1.4; lR = 0.2; kL = 1.6; kR = 1.4; }
-      if (st === 'collapse' && f.st0 < 3.4) { lL = -1.5; lR = -1.5; kL = kR = 2.2; }
-      R.legL.hp.rotation.x = K.damp(R.legL.hp.rotation.x, lL, 16, dt); R.legR.hp.rotation.x = K.damp(R.legR.hp.rotation.x, lR, 16, dt);
-      R.legL.kn.rotation.x = K.damp(R.legL.kn.rotation.x, kL, 16, dt); R.legR.kn.rotation.x = K.damp(R.legR.kn.rotation.x, kR, 16, dt);
-      var tx = T.ranged ? 1.3 : 0.7 + s * 0.06 * amp, ty = T.ranged ? 0.2 : -0.25, lam = 10;
-      if (f.aggro && !T.ranged && st === 'chase') { tx = 1.0; ty = -0.5; }
-      if (st === 'attack' && f.atk) {
-        var kk = f.atk.A.keys, t = f.atk.t, kf = kk[kk.length - 1];
-        for (var i = 0; i < kk.length - 1; i++) if (t < kk[i + 1][0]) { var a = kk[i], b = kk[i + 1], e = ease((t - a[0]) / (b[0] - a[0])); kf = [t, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e]; break; }
-        if (t <= kk[0][0]) kf = kk[0];
-        tx = kf[1]; ty = kf[2]; lam = 50;
-        var A = f.atk.A, nextAct = A.act ? A.act[0] : A.acts ? A.acts[0][0] : A.nova || A.shoot || 0;
-        if (t < nextAct) { var g = 0.5 + 0.5 * Math.sin(f.t * 22); if (A.red) R.wmat.emissive.setRGB(1.2 + g, 0.15, 0.05); else R.wmat.emissive.setRGB(0.5 + g * 0.4, 0.42 + g * 0.3, 0.3); } else R.wmat.emissive.setRGB(0, 0, 0);
+      var man = R.man, st = f.state, cs = Math.cos(f.yaw), sn = Math.sin(f.yaw), vf = f.vel.x * sn + f.vel.z * cs, vs = f.vel.x * cs - f.vel.z * sn, key = f.dormant ? 'dormant' : st;
+      var dist = f.camD == null ? 20 : f.camD; man.camD = dist; man.setLod(dist < 26 * Math.max(1, f.scale) ? 0 : 1);
+      if (st === 'attack' && f.atk) { if (!f.atk.id) f.atk.id = ++atkN; key = 'attack' + f.atk.id; } else if (st === 'chase' || st === 'idle' || st === 'return' || st === 'recover') key = 'go';
+      if (key !== akey) {
+        var was = akey; akey = key;
+        if (st === 'attack' && f.atk) { var A = ANIM[f.atk.name] || ANIM.slash; man.act(A.c, { map: A.m, hold: true, upper: A.up, fade: .14 }); }
+        else if (key === 'go') man.stop(.25);
+        else if (key === 'dormant') man.act('kneel', { map: [[0, 1.9], [9, 1.9]], hold: true, fade: 0 });
+        else if (st === 'intro') man.act('kneel', { map: [[0, 1.9], [1.2, .1]], hold: true, fade: .1 });
+        else if (st === 'dead') man.act(T.undead ? 'death-b' : ['death-a', 'death-b', 'death-c', 'death-d'][f.id % 4], { hold: true, fade: .12, rate: 1.3 });
+        else if (st === 'collapse') man.act('death-b', { hold: true, fade: .1, rate: 1.5 });
+        else if (st === 'stagger') man.act('idle-shield-break', { map: [[0, 0], [.35, .4], [Math.max(.6, f.stagT), 1.0]], hold: true, fade: .07 });
+        else if (st === 'flinch') man.act('hit-head', { map: [[0, .05], [.32, .42]], hold: true, fade: .05 });
       }
-      if (st === 'dead' || st === 'stagger' || st === 'collapse' || f.dormant) { tx = 2.4; ty = -0.6; }
-      if (st === 'intro' && f.st0 > 1.4 && f.st0 < 2.4) { tx = -0.4; ty = 0; }
-      aPose.rx = st === 'attack' ? tx : K.damp(aPose.rx, tx, lam, dt); aPose.ry = st === 'attack' ? ty : K.damp(aPose.ry, ty, lam, dt);
-      R.wp.rotation.set(aPose.rx, aPose.ry, 0);
-      R.armR.sh.rotation.set(aPose.rx + PI - 0.08, aPose.ry, 0); R.armR.el.rotation.x = -0.12;
-      if (T.ranged) { var draw = st === 'attack' && f.atk && f.atk.t < f.atk.A.shoot ? Math.min(1, f.atk.t / 0.7) : 0; R.armL.sh.rotation.set(-1.5, 0.15, -0.1); R.armL.el.rotation.x = 0; R.armR.sh.rotation.set(-1.5, -0.3 - draw * 0.2, 0.3 + draw * 0.4); R.armR.el.rotation.x = -1.2 * draw - 0.3; R.wp.visible = false; }
-      else { R.armL.sh.rotation.x = K.damp(R.armL.sh.rotation.x, st === 'attack' ? -0.6 : s * 0.5 * amp - (f.aggro ? 0.5 : 0.1), 10, dt); R.armL.sh.rotation.z = 0.15; R.armL.el.rotation.x = K.damp(R.armL.el.rotation.x, f.aggro ? -1.0 : -0.3, 10, dt); }
-      R.chest.rotation.y = K.damp(R.chest.rotation.y, st === 'attack' ? -aPose.ry * 0.3 : 0, 14, dt);
-      if (R.cape) R.cape.rotation.x = K.damp(R.cape.rotation.x, 0.15 + Math.min(1, sp * 0.12) + Math.sin(f.t * 2.5) * 0.05, 5, dt);
+      if (st === 'intro' && f.st0 > 1.25 && !f.yelled) { f.yelled = true; man.act('zombie-yell', { map: [[0, .6], [1.35, 2.6]], hold: true, fade: .2 }); }
+      if (st === 'collapse' && f.st0 > 2.2 && !f.rising) { f.rising = true; man.act('zombie-rise', { map: [[0, 1.2], [2.0, 3.7]], hold: true, fade: .45 }); } else if (st !== 'collapse') f.rising = false;
+      if (st === 'attack' && f.atk) {
+        var t = f.atk.t, AA = f.atk.A, nextAct = AA.act ? AA.act[0] : AA.acts ? AA.acts[0][0] : AA.nova || AA.shoot || 0;
+        if (t < nextAct) { var g = 0.5 + 0.5 * Math.sin(f.t * 22), ks = Math.min(1, t / .2); if (AA.red) R.wmat.emissive.setRGB((1.0 + g) * ks, 0.08 * ks, 0.03 * ks); else R.wmat.emissive.setRGB((0.16 + g * 0.12) * ks, (0.11 + g * 0.08) * ks, 0.06 * ks); } else R.wmat.emissive.setRGB(0, 0, 0);
+      }
+      if (R.weapon.draw) { var dr = st === 'attack' && f.atk && f.atk.t < f.atk.A.shoot ? Math.min(1, Math.max(0, f.atk.t - .15) / 0.6) : 0; R.weapon.draw(dr); R.weapon.arrow.visible = dr > 0; }
+      if (T.undead && man.mat.e) man.mat.e.emissiveIntensity = f.alive && st !== 'collapse' ? 5 : 0;
+      if (f.boss) man.mat.g.userData.u.uHeat.value = f.phase2 ? 2.2 : f.dormant ? -.85 : 0;
+      man.spinePitch = f.aggro && f.knightPitch ? f.knightPitch : 0;
+      if (st !== 'dead' || f.st0 < 5) { man.loco(dt, vf, vs, f.aggro ? R.set : R.calm); man.update(dt, st === 'dead' || st === 'collapse' ? null : CL.ground); }
+      if (R.cape) R.cape.update(dt);
     }
     function animateWolf(dt, sp) {
-      var st = f.state, sc = f.scale, run = sp / sc;
-      f.phase += dt * (run > 0.2 ? 3 + run * 1.25 : 0);
-      var amp = Math.min(1, run / 5), s = Math.sin(f.phase), c = Math.cos(f.phase), gallop = run > 3.5;
-      var by = 0.62 + Math.abs(s) * 0.06 * amp, brx = gallop ? s * 0.12 * amp : 0, brz = 0, neckX = -0.5 + (f.aggro ? 0.35 : 0), jaw = f.aggro ? 0.15 + Math.max(0, Math.sin(f.t * 9)) * 0.1 : 0.02, tailX = f.aggro ? 0.2 : -0.5 + Math.sin(f.t * 2) * 0.1;
-      if (st === 'attack' && f.atk) {
-        var t = f.atk.t, A = f.atk.A;
-        if (A.howl) { neckX = -1.3 * Math.min(1, t / 0.4); jaw = 0.4; by = 0.58; brx = -0.2; }
-        else { var w0 = A.act[0], k1 = Math.min(1, t / w0); brx = -0.15 * k1; by = 0.62 - 0.12 * k1; neckX = 0.05; jaw = 0.1 + k1 * 0.5;
-          if (t > w0) { var k2 = Math.min(1, (t - w0) / 0.15); brx = A.dash ? -0.35 * (1 - k2) + 0.1 : 0.15; by = A.dash && t < A.act[1] ? 0.95 : 0.62; neckX = 0.35; jaw = 0.55 * (1 - k2) + 0.02; } }
+      var b = R.beast, st = f.state, key = st, D = f.camD == null ? 20 : f.camD; b.setLod(D < 15 * Math.max(1, f.scale) ? 0 : 1);
+      if (st === 'attack' && f.atk) { if (!f.atk.id) f.atk.id = ++atkN; key = 'attack' + f.atk.id; } else if (st === 'chase' || st === 'idle' || st === 'return' || st === 'recover') key = 'go';
+      if (key !== akey) {
+        akey = key; if (st === 'attack' && f.atk) { var A = f.atk.A; if (A.howl) b.act('howl', { map: [[0, 0], [.4, .9], [1.6, 2.3]], hold: true, fade: .15 }); else if (A.dash) b.act('jump', { map: [[0, .1], [A.dash[0], .55], [A.dash[1], 1.25], [A.dur, 1.95]], hold: true, fade: .1 }); else b.act('bite', { map: [[0, 0], [A.act[0], .32], [A.act[1], .5], [A.dur, .83]], hold: true, fade: .08 }); }
+        else if (st === 'dead') b.act('death', { hold: true, fade: .1, rate: 1.4 }); else if (st === 'stagger') b.act('shake-off', { map: [[0, .3], [Math.max(.6, f.stagT), 1.3]], hold: true, fade: .08 }); else if (st === 'flinch') b.act('sneak', { map: [[0, .1], [.3, .3]], hold: true, fade: .05 }); else b.stop(.18);
       }
-      if (st === 'stagger' || st === 'flinch') { brz = Math.sin(f.st0 * 18) * 0.15; brx = 0.2; neckX = -0.1; }
-      if (st === 'dead') { var kd = Math.min(1, f.st0 / 0.45); brz = 1.45 * kd; by = 0.62 - 0.38 * kd; neckX = 0.3; jaw = 0.2; tailX = 0; }
-      if (st === 'return' || st === 'idle') { if (run < 0.3) { neckX = -0.75 + Math.sin(f.t * 0.6) * 0.15; } }
-      R.body.position.y = K.damp(R.body.position.y, by, 14, dt); R.body.rotation.x = K.damp(R.body.rotation.x, brx, 12, dt); R.body.rotation.z = K.damp(R.body.rotation.z, brz, 10, dt);
-      R.neck.rotation.x = K.damp(R.neck.rotation.x, neckX, 10, dt); R.jaw.rotation.x = K.damp(R.jaw.rotation.x, jaw, 20, dt);
-      R.tail.rotation.x = K.damp(R.tail.rotation.x, tailX, 6, dt); R.tail.rotation.y = Math.sin(f.t * (f.aggro ? 3 : 1.5)) * 0.25;
-      R.legs.forEach(function (L2, i) {
-        var ph = gallop ? (L2.front ? 0 : 1.2) + (i % 2) * 0.35 : (i === 0 || i === 3 ? 0 : PI), sw = Math.sin(f.phase + ph), cw = Math.cos(f.phase + ph);
-        var hx = (L2.front ? 0.1 : -0.35) + sw * 0.55 * amp, kx = (L2.front ? -0.15 : 0.4) + Math.max(0, cw) * 0.7 * amp * (L2.front ? -1 : 1);
-        if (st === 'dead') { hx = L2.front ? 0.9 : -0.9; kx = 0.2; }
-        if (st === 'attack' && f.atk && f.atk.A.dash && f.atk.t > f.atk.A.act[0] && f.atk.t < f.atk.A.act[1]) { hx = L2.front ? 1.1 : -1.0; kx = 0.1; }
-        L2.hp.rotation.x = K.damp(L2.hp.rotation.x, hx, 18, dt); L2.kn.rotation.x = K.damp(L2.kn.rotation.x, kx, 18, dt);
-      });
+      if (key === 'go' && !f.aggro && sp < .3 && !b.action && f.t % 23 > 14 && R.seed > .45) b.act(R.seed > .75 ? 'sit' : 'sleep', { map: [[0, 0], [1.4, R.seed > .75 ? 1.4 : 3.6]], hold: true, fade: .5 }); else if (key === 'go' && b.action && (f.aggro || sp > .3 || f.t % 23 <= 14)) b.stop(.3);
+      if (st === 'attack' && f.atk && f.atk.A.act) { var A2 = f.atk.A, k = f.atk.t < A2.act[0] ? Math.min(1, f.atk.t / .2) * (.7 + .3 * Math.sin(f.t * 22)) : 0; if (A2.red) b.glow(1.3 * k, .1 * k, .04 * k); else b.glow(.1 * k, .07 * k, .04 * k); }
+      b.alert = f.aggro; b.jaw = st === 'attack' ? .15 : f.aggro ? .12 + Math.max(0, Math.sin(f.t * 9)) * .1 : .02;
+      if (st === 'dead' && f.st0 > 4) return; b.loco(dt, sp); R.skip = (R.skip || 0) + dt; if (D > 50 && R.skip < .05) return; b.update(R.skip, st === 'attack' && f.atk && f.atk.A.dash ? null : CL.ground); R.skip = 0;
     }
     return f;
   }
 
   /* ---------------------------------------------------------------- arrows */
   function Arrows(scene) {
-    var pool = [], g = K.merge([{ geo: K.xf(new THREE.CylinderGeometry(0.012, 0.012, 0.8, 4), 0, 0, 0, PI / 2), color: 0x6a4a2a }, { geo: K.xf(new THREE.ConeGeometry(0.03, 0.1, 4), 0, 0, 0.44, PI / 2), color: 0x9a9a9a }, { geo: boxAt(0.004, 0.06, 0.14, 0, 0, -0.34), color: 0xe8e0d0 }]);
-    var m = K.mergedMaterial({ roughness: 0.7 });
-    for (var i = 0; i < 10; i++) { var a = new THREE.Mesh(g, m); a.visible = false; scene.add(a); pool.push({ m: a, on: false, pos: new V3(), vel: new V3(), life: 0, from: null, dmg: 0 }); }
+    var pool = [];
+    for (var n = 0; n < 24; n++) { var am = CL.arms.arrow(); am.visible = false; scene.add(am); pool.push({ m: am, on: false, pos: new V3(), vel: new V3(), life: 0, from: null, dmg: 0 }); }
     var tmp = new V3();
     return {
       fire: function (f, kn) {
@@ -467,10 +374,9 @@
 
   /* ---------------------------------------------------------------- the host: spawns, respawns, per-frame */
   CL.Foes = function (scene, save) {
-    mergedMat = CL.surface(K.mergedMaterial({ roughness: 0.72, glow: 3.0 }), { attr: true, local: true, scale: 3.2, bump: 0.025, fade: 40 });
     CL.foeTokens = 0;
     var list = [], arrows = Arrows(scene), P = CL.PLACES;
-    var host = { list: list, onEvent: null, chief: null, gravewarden: null, warden: null };
+    var host = { add: add, arrows: arrows, list: list, onEvent: null, chief: null, gravewarden: null, warden: null };
     function add(type, x, z, o) { var f = Foe(scene, type, x, z, o); f.group = o && o.group; list.push(f); return f; }
     // Redfang Camp: a ring of fighters around the fire, bowmen on the edge
     var C = P.camp;
@@ -508,7 +414,7 @@
     host.update = function (dt, knight, shake) {
       var io = { knight: knight, foes: list, onEvent: host.onEvent, shake: shake, arrows: arrows };
       for (var i = 0; i < list.length; i++) {
-        var f = list[i]; f.update(dt, io);
+        var f = list[i]; f.update(dt, io); if (f.temp && f.state === 'gone') { list.splice(i--, 1); f.R.root.parent && f.R.root.parent.remove(f.R.root); if (f.R.man) f.R.man.dispose(); if (f.R.cape) scene.remove(f.R.cape.mesh); continue; }
         // respawn the rank and file a while after they fall, out of sight
         if ((f.state === 'gone' || f.state === 'dead') && !f.elite) { f.respawn += dt; if (f.respawn > 150 && Math.hypot(knight.pos.x - f.home.x, knight.pos.z - f.home.z) > 70) { f.respawn = 0; f.reset(true); } }
       }

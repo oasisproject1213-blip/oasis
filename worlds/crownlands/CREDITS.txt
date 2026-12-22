@@ -1,0 +1,10 @@
+CROWNLANDS: third-party material and its licences
+--------------------------------------------------
+People (bodies, clothes fitting data)   MakeHuman base mesh and targets, CC0 1.0 (makehumancommunity.org)
+Motion (people and animals)             Mesh2Motion animation packs and rigs, CC0 1.0 (mesh2motion.org)
+Trees                                   ez-tree by Daniel Greenheck, MIT. Licence: lib/ez-tree/LICENSE
+Grass approach                          Quick_Grass by SimonDev, MIT. Licence: lib/licenses/quick-grass.txt
+Water waves reference                   Licence: lib/licenses/waves.txt
+Rendering                               three.js r128, MIT. Licence: lib/three-r128
+
+Everything else (animal bodies, armour, buildings, terrain, textures made in code, story, names) was made for OASIS.

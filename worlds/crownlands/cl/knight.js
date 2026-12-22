@@ -6,6 +6,8 @@
    Space        dodge roll (brief invulnerability)          Shift  sprint
    1 / 2 / 3    Whirlwind · Fireball · War Cry (cost Arcana, have cooldowns)
    R            drink a potion
+   B            bow in hand / sword in hand. With the bow: hold RMB (or LMB) to aim and draw, LMB to loose
+   G            whistle for the horse (steed.js). Riding: sword and bow both work from the saddle
 
    The knight never decides what an enemy is: it sweeps an arc in front of it during each
    strike's active window and calls onHit(foe, damage, kind, point). main.js does the rest.
@@ -16,25 +18,18 @@
   var K = OASIS.Kit, CL = window.CL;
   var V3 = THREE.Vector3, PI = Math.PI;
   function ease(t) { return t * t * (3 - 2 * t); }
+  var moveN = 0;
   function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
-  function mat(c, o) { o = o || {}; return new THREE.MeshStandardMaterial({ color: c, roughness: o.r == null ? 0.6 : o.r, metalness: o.m || 0, emissive: o.e || 0x000000, emissiveIntensity: o.ei == null ? 1 : o.ei, side: o.side || THREE.FrontSide }); }
-  function mesh(g, m, x, y, z, parent) { var o = new THREE.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; if (parent) parent.add(o); return o; }
-  function limb(len, r0, r1, m, parent) { var g = new THREE.CylinderGeometry(r1, r0, len, 8); g.translate(0, -len / 2, 0); return mesh(g, m, 0, 0, 0, parent); }
 
   /* sword pivot keys: [t, rx, ry, roll]. rx 0 = blade up, PI/2 = forward, PI = down. ry swings it sideways
      (+ = toward the knight's left). active = hit window, reach in metres, arc = half angle, lunge = [t0, t1, speed] */
   var MOVES = {
-    cut1: { dur: 0.56, keys: [[0, 1.05, -1.2, 1.4], [0.12, 1.0, -1.95, 1.5], [0.27, 1.62, 1.25, 1.6], [0.56, 1.5, 0.9, 1.5]], active: [0.13, 0.28], dmg: 1.0, reach: 2.5, arc: 1.25, poise: 14, lunge: [0.08, 0.24, 4.2], next: 0.26, swing: 0.12, st: 0.09 },
-    cut2: { dur: 0.58, keys: [[0, 1.45, 1.0, -1.5], [0.12, 1.35, 1.75, -1.6], [0.28, 1.75, -1.4, -1.6], [0.58, 1.55, -1.0, -1.5]], active: [0.13, 0.29], dmg: 1.05, reach: 2.5, arc: 1.25, poise: 14, lunge: [0.08, 0.24, 4.2], next: 0.28, swing: 0.12, st: 0.09 },
-    cut3: { dur: 0.78, keys: [[0, 0.6, 0.2, 0], [0.2, -0.75, 0.1, 0], [0.36, 2.25, 0, 0], [0.78, 2.0, 0, 0]], active: [0.27, 0.42], dmg: 1.6, reach: 2.8, arc: 0.85, poise: 34, lunge: [0.2, 0.38, 6.0], next: 0.5, swing: 0.26, st: 0.12 },
-    heavy: { dur: 0.86, keys: [[0, -0.9, 0.1, 0], [0.16, 2.45, 0, 0], [0.86, 2.2, 0, 0]], active: [0.07, 0.22], dmg: 2.3, reach: 3.0, arc: 0.75, poise: 70, lunge: [0.04, 0.2, 5.0], swing: 0.06, st: 0 }
+    cut1: { dur: 0.56, active: [0.13, 0.28], dmg: 1.0, reach: 2.5, arc: 1.25, poise: 14, lunge: [0.08, 0.24, 4.2], next: 0.26, swing: 0.12, st: 0.09 },
+    cut2: { dur: 0.58, active: [0.13, 0.29], dmg: 1.05, reach: 2.5, arc: 1.25, poise: 14, lunge: [0.08, 0.24, 4.2], next: 0.28, swing: 0.12, st: 0.09 },
+    cut3: { dur: 0.78, active: [0.27, 0.42], dmg: 1.6, reach: 2.8, arc: 0.85, poise: 34, lunge: [0.2, 0.38, 6.0], next: 0.5, swing: 0.26, st: 0.12 },
+    heavy: { dur: 0.86, active: [0.07, 0.22], dmg: 2.3, reach: 3.0, arc: 0.75, poise: 70, lunge: [0.04, 0.2, 5.0], swing: 0.06, st: 0 }
   };
   var COMBO = ['cut1', 'cut2', 'cut3'];
-  function keyAt(mv, t) {
-    var k = mv.keys; if (t <= k[0][0]) return k[0];
-    for (var i = 0; i < k.length - 1; i++) if (t < k[i + 1][0]) { var a = k[i], b = k[i + 1], f = ease((t - a[0]) / (b[0] - a[0])); return [t, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f]; }
-    return k[k.length - 1];
-  }
   /* skills: key, Arcana cost, cooldown, the level that unlocks it */
   var SKILLS = [
     { id: 'whirl', name: 'Whirlwind', key: 'Digit1', cost: 28, cd: 6, lvl: 1, desc: 'Spin with your blade out, striking everything around you.' },
@@ -43,117 +38,23 @@
   ];
   CL.SKILLS = SKILLS;
 
-  /* gear looks by tier (index = tier) */
-  var ARMOUR = [
-    { plate: 0x5c3b24, pm: 0.05, pr: 0.75, cloth: 0x34442a, trim: 0x7a5a30 },
-    { plate: 0x7c8188, pm: 0.6, pr: 0.55, cloth: 0x2c3d64, trim: 0x8a8070 },
-    { plate: 0x6a2e2a, pm: 0.2, pr: 0.6, cloth: 0x2a3a62, trim: 0xa89060 },
-    { plate: 0xb4bac2, pm: 0.85, pr: 0.32, cloth: 0x223468, trim: 0xc8a050 },
-    { plate: 0xd2d6dc, pm: 0.9, pr: 0.25, cloth: 0x1c2c66, trim: 0xffcf6a }
+  /* gear looks by tier: outfit in cl/data, palette, cape and shield */
+  var LOOK = [
+    { c: 'knight0', pal: { 0: 0x5a5138, 4: 0x4a3222, 8: 0x4a3322 }, sh: { k: 'round', device: 'planks', pal: { 0: 0x5a4a34, 6: 0x4a3a28, 3: 0x5a5652, 1: 0x8a8680 } } },
+    { c: 'knight1', pal: { 0: 0x2f4468, 1: 0xaab0b8, 3: 0x8a9097, 8: 0x4a3322 }, sh: { device: 'pale', pal: { 0: 0x2f4468, 6: 0xb8a888, 3: 0x6a6c70 } } },
+    { c: 'knight2', pal: { 0: 0x6e2822, 1: 0xb8bec6, 2: 0x9a7a44, 3: 0x8a9097, 7: 0x3a3a42 }, cape: 0x5a1e1c, sh: { device: 'chevron', pal: { 0: 0x6e2822, 6: 0xcbb98e, 3: 0x7a6a48 } } },
+    { c: 'knight3', pal: { 0: 0x2a3c6c, 1: 0xc4cad2, 2: 0xb48a48, 3: 0x90969e }, cape: 0x24345e, sh: { device: 'cross', pal: { 0: 0x24345e, 2: 0xc8a050, 3: 0x9a7a40 } } },
+    { c: 'knight4', pal: { 0: 0x7a1c20, 1: 0xdce2ea, 2: 0xe0b04c, 3: 0xa0a6ae }, cape: 0x7a1c20, sh: { device: 'sun', pal: { 0: 0x7a1c20, 2: 0xe6b858, 3: 0xc89840 } } }
   ];
-  var BLADES = [
-    { c: 0x8a6e58, m: 0.45, r: 0.75, e: 0x000000, ei: 0 },
-    { c: 0x9ca2aa, m: 0.8, r: 0.45, e: 0x000000, ei: 0 },
-    { c: 0xc8d0d8, m: 0.9, r: 0.3, e: 0x000000, ei: 0 },
-    { c: 0xdde6f2, m: 0.95, r: 0.2, e: 0x5a8aff, ei: 0.35 },
-    { c: 0xffe4a8, m: 0.95, r: 0.18, e: 0xffa830, ei: 1.1 }
-  ];
-
-  function buildKnight(scene) {
-    var M = {
-      plate: mat(0x7c8188, { r: 0.5, m: 0.6 }), trim: mat(0xc8a050, { r: 0.3, m: 0.9 }), cloth: mat(0x2c3d64, { r: 0.85 }),
-      leather: mat(0x4a3324, { r: 0.7 }), mail: mat(0x55595e, { r: 0.55, m: 0.7 }), dark: mat(0x16181c, { r: 0.5, m: 0.4 }),
-      blade: mat(0xc8d0d8, { r: 0.3, m: 0.9 }), plume: mat(0xb02a2a, { r: 0.9 }), shield: mat(0x24386e, { r: 0.6, m: 0.15 }), visor: mat(0x050506, { r: 0.4 })
-    };
-    var S = CL.S;
-    CL.surface(M.plate, { id: S.METAL, local: true, scale: 5, bump: 0.02, fade: 30 }); CL.surface(M.trim, { id: S.METAL, local: true, scale: 9, bump: 0.012, albedo: 0.6, fade: 25 });
-    CL.surface(M.mail, { id: S.MAIL, local: true, scale: 1.3, bump: 0.012, fade: 18 }); CL.surface(M.cloth, { id: S.CLOTH, local: true, scale: 1.6, bump: 0.02, fade: 25 });
-    CL.surface(M.leather, { id: S.LEATHER, local: true, scale: 3, bump: 0.02, fade: 25 }); CL.surface(M.blade, { id: S.METAL, local: true, scale: 3, bump: 0.008, albedo: 0.5, fade: 20 });
-    CL.surface(M.shield, { id: S.WOOD, local: true, scale: 2.2, bump: 0.02, albedo: 0.7, fade: 30 }); CL.surface(M.plume, { id: S.CLOTH, local: true, scale: 3, bump: 0.02 });
-    var root = new THREE.Group(); scene.add(root);
-    var spin = new THREE.Group(); root.add(spin);
-    var body = new THREE.Group(); body.position.y = 0.95; spin.add(body);
-    mesh(new THREE.SphereGeometry(0.17, 12, 8).scale(1.15, 0.7, 0.9), M.mail, 0, 0, 0, body);
-    var belt = mesh(new THREE.TorusGeometry(0.175, 0.03, 6, 18), M.leather, 0, 0.03, 0, body); belt.rotation.x = PI / 2;
-    mesh(new THREE.BoxGeometry(0.07, 0.06, 0.03), M.trim, 0, 0.03, 0.17, body);
-    // tabard skirt front/back (cloth) + tassets
-    var skirtG = new THREE.PlaneGeometry(0.3, 0.46, 1, 3); skirtG.translate(0, -0.23, 0);
-    M.cloth.side = THREE.DoubleSide; var skirtF = mesh(skirtG, M.cloth, 0, 0.0, 0.16, body);
-    var skirtB = mesh(skirtG, M.cloth, 0, 0.0, -0.15, body);
-    [-1, 1].forEach(function (s) { var t = mesh(new THREE.BoxGeometry(0.14, 0.22, 0.05), M.plate, s * 0.15, -0.1, 0.1, body); t.rotation.set(-0.12, s * 0.4, s * 0.16); });
-    var chest = new THREE.Group(); chest.position.y = 0.08; body.add(chest);
-    mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.5, 10).translate(0, 0.27, 0).scale(1.12, 1, 0.8), M.mail, 0, 0, 0, chest);
-    mesh(new THREE.SphereGeometry(0.235, 16, 10, 0, PI * 2, 0, PI * 0.62).scale(1.08, 1.12, 0.86), M.plate, 0, 0.3, 0.01, chest);
-    mesh(new THREE.BoxGeometry(0.3, 0.36, 0.02), M.cloth, 0, 0.2, 0.2, chest);                          // tabard
-    mesh(new THREE.BoxGeometry(0.05, 0.22, 0.012), M.trim, 0, 0.24, 0.215, chest);                      // gold cross on the tabard
-    mesh(new THREE.BoxGeometry(0.16, 0.05, 0.012), M.trim, 0, 0.28, 0.215, chest);
-    mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 16), M.mail, 0, 0.56, 0, chest).rotation.x = PI / 2;   // gorget
-    [-1, 1].forEach(function (s) {
-      var pd = mesh(new THREE.SphereGeometry(0.135, 12, 8, 0, PI * 2, 0, PI * 0.55).scale(1.2, 0.95, 1.12), M.plate, s * 0.27, 0.52, 0, chest); pd.rotation.z = -s * 0.5;
-      var pd2 = mesh(new THREE.SphereGeometry(0.12, 12, 8, 0, PI * 2, 0, PI * 0.45).scale(1.15, 0.8, 1.05), M.plate, s * 0.3, 0.46, 0, chest); pd2.rotation.z = -s * 0.75;
-      mesh(new THREE.TorusGeometry(0.115, 0.011, 4, 14, PI), M.trim, s * 0.28, 0.5, 0, chest).rotation.set(0, PI / 2, -s * 0.5);
-    });
-    var head = new THREE.Group(); head.position.y = 0.6; chest.add(head);
-    // great helm: flat-topped barrel with a visor slit and breaths, a crest ridge and a plume
-    mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.3, 14), M.plate, 0, 0.15, 0, head);
-    mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.03, 14), M.plate, 0, 0.31, 0, head);
-    mesh(new THREE.BoxGeometry(0.19, 0.025, 0.02), M.visor, 0, 0.19, 0.13, head);
-    mesh(new THREE.BoxGeometry(0.02, 0.14, 0.03), M.trim, 0, 0.13, 0.135, head);
-    for (var b = 0; b < 3; b++) mesh(new THREE.BoxGeometry(0.012, 0.012, 0.02), M.visor, 0.05, 0.1 - b * 0.025, 0.13, head);
-    mesh(new THREE.BoxGeometry(0.02, 0.05, 0.26), M.trim, 0, 0.335, 0, head);
-    var plume = new THREE.Group(); plume.position.set(0, 0.35, -0.02); head.add(plume);
-    for (var p = 0; p < 5; p++) { var pf = mesh(new THREE.ConeGeometry(0.035, 0.36, 5), M.plume, 0, 0.08, -p * 0.035, plume); pf.rotation.x = -0.9 - p * 0.22; }
-    // cape
-    var capeG = new THREE.PlaneGeometry(0.46, 0.78, 4, 8); capeG.translate(0, -0.39, 0);
-    var cape = mesh(capeG, CL.surface(mat(0x7a1e24, { r: 0.9, side: THREE.DoubleSide }), { id: CL.S.CLOTH, local: true, scale: 1.4, bump: 0.025 }), 0, 0.55, -0.19, chest);
-    var capeBase = capeG.attributes.position.array.slice(0);
-    function arm(s) {
-      var sh = new THREE.Group(); sh.position.set(s * 0.27, 0.5, 0); sh.rotation.order = 'YXZ'; chest.add(sh);
-      limb(0.29, 0.055, 0.065, M.mail, sh);
-      mesh(new THREE.CylinderGeometry(0.07, 0.065, 0.16, 8), M.plate, 0, -0.12, 0, sh);
-      var el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-      mesh(new THREE.SphereGeometry(0.06, 8, 6), M.plate, 0, 0, 0.01, el);
-      limb(0.26, 0.045, 0.055, M.mail, el);
-      mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.18, 8), M.plate, 0, -0.14, 0, el);
-      mesh(new THREE.BoxGeometry(0.09, 0.1, 0.1), M.plate, 0, -0.3, 0, el);
-      return { sh: sh, el: el };
-    }
-    function leg(s) {
-      var hp = new THREE.Group(); hp.position.set(s * 0.1, -0.04, 0); body.add(hp);
-      limb(0.44, 0.07, 0.09, M.mail, hp);
-      mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.26, 8), M.plate, 0, -0.16, 0.012, hp);
-      var kn = new THREE.Group(); kn.position.y = -0.44; hp.add(kn);
-      mesh(new THREE.SphereGeometry(0.065, 8, 6), M.plate, 0, 0, 0.05, kn);
-      limb(0.43, 0.06, 0.07, M.mail, kn);
-      mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.28, 8), M.plate, 0, -0.24, 0.008, kn);
-      mesh(new THREE.BoxGeometry(0.11, 0.08, 0.27), M.plate, 0, -0.45, 0.05, kn);
-      return { hp: hp, kn: kn };
-    }
-    var R = { root: root, spin: spin, body: body, chest: chest, head: head, cape: cape, capeBase: capeBase, plume: plume, skirtF: skirtF, skirtB: skirtB, M: M, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1) };
-    // sword pivot at the right shoulder; the arm follows it so the blade reads as an extension of the swing
-    var wp = new THREE.Group(); wp.position.set(-0.27, 0.5, 0); wp.rotation.order = 'YXZ'; chest.add(wp);
-    var roll = new THREE.Group(); wp.add(roll);
-    var sword = new THREE.Group(); roll.add(sword);
-    mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.18, 8).translate(0, 0.6, 0), M.leather, 0, 0, 0, sword);
-    mesh(new THREE.SphereGeometry(0.035, 8, 6), M.trim, 0, 0.5, 0, sword);
-    mesh(new THREE.BoxGeometry(0.26, 0.035, 0.05), M.trim, 0, 0.7, 0, sword);
-    var bs = new THREE.Shape(); bs.moveTo(-0.032, 0); bs.lineTo(0.032, 0); bs.lineTo(0.026, 0.82); bs.lineTo(0, 0.95); bs.lineTo(-0.026, 0.82); bs.closePath();
-    var bg = new THREE.ExtrudeGeometry(bs, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 1 }); bg.translate(0, 0.72, -0.006);
-    mesh(bg, M.blade, 0, 0, 0, sword);
-    mesh(new THREE.BoxGeometry(0.008, 0.7, 0.026), M.dark, 0, 1.08, 0, sword);   // fuller
-    R.wp = wp; R.roll = roll; R.sword = sword;
-    // kite shield on a pivot that moves between the arm (rest) and in front of the chest (block)
-    var sp = new THREE.Group(); chest.add(sp); sp.position.set(0.36, 0.26, 0.04);
-    var ks = new THREE.Shape(); ks.moveTo(0, 0.42); ks.quadraticCurveTo(0.3, 0.42, 0.3, 0.28); ks.lineTo(0.27, 0.02); ks.quadraticCurveTo(0.2, -0.32, 0, -0.56); ks.quadraticCurveTo(-0.2, -0.32, -0.27, 0.02); ks.lineTo(-0.3, 0.28); ks.quadraticCurveTo(-0.3, 0.42, 0, 0.42);
-    var kg = new THREE.ExtrudeGeometry(ks, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.02, bevelSegments: 2, curveSegments: 8 });
-    var shield = mesh(kg, M.shield, 0, 0, 0, sp);
-    var rim = new THREE.Shape(); rim.moveTo(-0.05, 0.42); rim.lineTo(0.05, 0.42); rim.lineTo(0.05, -0.5); rim.lineTo(0, -0.55); rim.lineTo(-0.05, -0.5); rim.closePath();
-    mesh(new THREE.ExtrudeGeometry(rim, { depth: 0.01, bevelEnabled: false }), M.trim, 0, 0, 0.065, sp);
-    mesh(new THREE.BoxGeometry(0.5, 0.08, 0.01), M.trim, 0, 0.18, 0.068, sp);
-    mesh(new THREE.SphereGeometry(0.06, 10, 8, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), M.trim, 0, 0.18, 0.07, sp);
-    R.shieldPivot = sp; R.shield = shield;
-    return R;
-  }
+  CL.KNIGHT_LOOKS = LOOK;
+  /* the strikes as motion capture: [strike time, clip time]. The clip's own impact lines up with MOVES.active */
+  var ANIM = {
+    cut1: { c: 'sword-regular-a', m: [[0, .10], [.13, .185], [.21, .26], [.28, .33], [.42, .42], [.56, .42]], f: .07 },
+    cut2: { c: 'sword-regular-b', m: [[0, .10], [.13, .19], [.22, .26], [.29, .34], [.44, .46], [.58, .54]], f: .06 },
+    cut3: { c: 'sword-regular-c', m: [[0, .42], [.2, .56], [.27, .61], [.34, .67], [.42, .76], [.6, .95], [.78, 1.2]], f: .08 },
+    heavy: { c: 'sword-attack', m: [[0, .42], [.07, .47], [.14, .54], [.22, .62], [.45, .85], [.86, 1.12]], f: .05 }
+  };
+  var IDLE_CALM = { idle: 'idle-a', walk: 'walk', run: 'jog', sprint: 'sprint', back: 'walk-backwards' }, IDLE_FIGHT = { idle: 'idle-sword', walk: 'walk', run: 'jog', sprint: 'sprint', back: 'walk-backwards' }, IDLE_RIDE = { idle: 'mount-idle' };
 
   /* sword trail ribbon */
   function Trail(scene) {
@@ -177,14 +78,16 @@
   }
 
   CL.Knight = function (scene) {
-    var R = buildKnight(scene), trail = Trail(scene);
+    var R = { root: new THREE.Group(), body: new THREE.Group(), shieldPivot: null, sword: null, armL: { el: null } }, trail = Trail(scene), man = null, cape = null, blade = null, shield = null, bow = null;
     var H = {
       R: R, pos: new V3(), vel: new V3(), yaw: 0, vy: 0, grounded: true,
       R0: 0.42, hp: 100, maxHp: 100, st: 1, stWait: 0, mana: 60, maxMana: 60, state: 'move', st0: 0, t: 0,
       combo: -1, queued: false, move: null, hitSet: null, charge: 0, iframe: 0, potions: 3, maxPotions: 3,
       blocking: false, blockT: 0, buff: 0, cd: [0, 0, 0], level: 1, speed: 0, phase: 0, sprinting: false, knockT: 0,
-      stats: { str: 0, vit: 0, arc: 0 }, sword: 0, armour: 0, onHit: null, onNote: null, onParry: null, onSkill: null
+      stats: { str: 0, vit: 0, arc: 0 }, sword: 0, armour: 0, onHit: null, onNote: null, onParry: null, onSkill: null,
+      perk: {}, bowOut: false, draw: 0, aiming: false, arrows: 20, bow: 0, mount: null, undyingT: 0
     };
+    function pk(k) { return H.perk[k] || 0; }          // talents, relics and boons, summed by saga.js
     var tmp = new V3(), tmp2 = new V3(), tipW = new V3(), baseW = new V3(), handW = new V3();
     var fireballs = [], fbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 2.6, 0.8) });
     for (var i = 0; i < 6; i++) { var fm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), fbMat); fm.visible = false; scene.add(fm); fireballs.push({ m: fm, on: false, pos: new V3(), vel: new V3(), life: 0 }); }
@@ -192,62 +95,69 @@
 
     /* ------------------------------------------------ derived stats */
     H.setGear = function (sword, armour) {
-      H.sword = sword; H.armour = armour;
-      var A = ARMOUR[armour], B = BLADES[sword];
-      R.M.plate.color.setHex(A.plate); R.M.plate.metalness = A.pm; R.M.plate.roughness = A.pr;
-      R.M.cloth.color.setHex(A.cloth); R.M.trim.color.setHex(A.trim);
-      R.M.trim.emissive.setHex(armour >= 4 ? 0x6a4010 : 0); R.M.trim.emissiveIntensity = armour >= 4 ? 0.6 : 0;
-      R.M.mail.color.setHex(armour === 0 ? 0x4a4236 : 0x55595e); R.M.mail.metalness = armour === 0 ? 0.05 : 0.7; R.M.mail.roughness = armour === 0 ? 0.9 : 0.55;
-      R.M.blade.color.setHex(B.c); R.M.blade.metalness = B.m; R.M.blade.roughness = B.r; R.M.blade.emissive.setHex(B.e); R.M.blade.emissiveIntensity = B.ei;
+      var L = LOOK[armour];
+      if (!man || H.armour !== armour || !H.dressed) {
+        var old = man; man = H.man = CL.Human(L.c, { pal: L.pal, hair: 0x6a5038 }); scene.add(man.root); man.root.position.copy(H.pos); man.root.rotation.y = H.yaw;
+        if (old) { old.dispose(); } if (cape) { scene.remove(cape.mesh); cape = null; } blade = null;
+        shield = CL.arms.shield(L.sh.k || 'kite', L.sh); man.armL.add(shield.obj); if (L.cape) cape = CL.arms.Cape(scene, man, L.cape);
+        bow = CL.arms.weapon('bow'); bow.obj.visible = false; man.gripL.add(bow.obj);
+        R.root = man.root; R.shieldPivot = shield.obj; R.armL.el = man.B.handL; H.dressed = true; akey = '';
+      }
+      if (!blade || H.sword !== sword) { if (blade) man.gripR.remove(blade.obj); blade = CL.arms.weapon('sword', sword); man.gripR.add(blade.obj); R.sword = blade.obj; }
+      gearVis(); H.sword = sword; H.armour = armour; H.blade = blade; H.cape = cape;
       trail.color.setRGB(sword >= 4 ? 2.2 : 1.4, sword >= 4 ? 1.4 : 1.4, sword >= 4 ? 0.5 : sword >= 3 ? 1.9 : 1.25);
       H.recalc();
     };
     H.setStats = function (s, level) { H.stats = s; H.level = level || H.level; H.recalc(); };
     H.recalc = function () {
       var rh = H.hp / H.maxHp, rm = H.mana / H.maxMana;
-      H.maxHp = Math.round(100 + H.stats.vit * 14 + H.armour * 22 + (H.level - 1) * 4);
-      H.maxMana = Math.round(60 + H.stats.arc * 10);
+      H.maxHp = Math.round(100 + H.stats.vit * 14 + H.armour * 22 + (H.level - 1) * 4 + pk('hp'));
+      H.maxMana = Math.round(60 + H.stats.arc * 10 + pk('mana'));
       H.hp = Math.max(1, Math.min(H.maxHp, H.maxHp * (isFinite(rh) ? rh : 1))); H.mana = H.maxMana * (isFinite(rm) ? rm : 1);
     };
-    H.dmgMul = function () { return (1 + H.stats.str * 0.08) * [1, 1.3, 1.65, 2.05, 2.55][H.sword] * (H.buff > 0 ? 1.35 : 1); };
-    H.arcMul = function () { return (1 + H.stats.arc * 0.1) * (1 + H.level * 0.03) * (H.buff > 0 ? 1.2 : 1); };
-    H.armourCut = function () { return Math.min(0.55, H.armour * 0.1 + H.stats.vit * 0.01); };
+    H.dmgMul = function () { return (1 + H.stats.str * 0.08) * [1, 1.3, 1.65, 2.05, 2.55][H.sword] * (H.buff > 0 ? 1.35 : 1) * (1 + pk('might')); };
+    H.bowMul = function () { return (1 + H.stats.str * 0.03 + H.stats.arc * 0.04 + H.level * 0.03) * [1, 1.35, 1.75, 2.2][H.bow] * (H.buff > 0 ? 1.35 : 1) * (1 + pk('bow') + pk('might') * .5); };
+    H.arcMul = function () { return (1 + H.stats.arc * 0.1) * (1 + H.level * 0.03) * (H.buff > 0 ? 1.2 : 1) * (1 + pk('arcp')); };
+    H.armourCut = function () { return Math.min(0.72, Math.min(0.55, H.armour * 0.1 + H.stats.vit * 0.01) + pk('cut') + (pk('ironwill') && H.hp < H.maxHp * .25 ? .3 : 0)); };
     H.skillReady = function (i) { var s = SKILLS[i]; return H.level >= s.lvl && H.cd[i] <= 0 && H.mana >= s.cost; };
 
     /* sword points in world space */
-    H.bladeTip = function () { R.sword.updateMatrixWorld(true); baseW.set(0, 0.78, 0).applyMatrix4(R.sword.matrixWorld); tipW.set(0, 1.62, 0).applyMatrix4(R.sword.matrixWorld); return tipW; };
+    H.bladeTip = function () { R.sword.updateWorldMatrix(true, false); baseW.set(0, blade.base + .12, 0).applyMatrix4(R.sword.matrixWorld); tipW.set(0, blade.tip, 0).applyMatrix4(R.sword.matrixWorld); return tipW; };
 
     /* ------------------------------------------------ taking hits. returns 'miss' | 'parry' | 'block' | 'break' | 'hit' */
     H.hurt = function (dmg, from, power, o) {
       o = o || {};
-      if (H.state === 'dead' || H.iframe > 0) return 'miss';
+      if (H.state === 'dead' || H.iframe > 0) return 'miss'; var riding = !!H.mount;
       var toA = Math.atan2(from.x - H.pos.x, from.z - H.pos.z), facing = Math.abs(wrap(toA - H.yaw)) < 1.3;
+      dmg *= CL.diff.took; H.hurtT = H.t;
       if (H.blocking && facing && !o.unblockable) {
-        R.shieldPivot.updateMatrixWorld(true); handW.set(0, 0.1, 0.1).applyMatrix4(R.shieldPivot.matrixWorld);
-        if (H.blockT < 0.2) {   // perfect parry
+        R.shieldPivot.updateWorldMatrix(true, false); handW.set(0, 0.1, 0.1).applyMatrix4(R.shieldPivot.matrixWorld);
+        if (H.blockT < CL.diff.parry) {   // perfect parry
           CL.fx.burst(handW, 30, 7, 0xffe0a0, 0.45, 0.13, 6); K.audio.tone(1568, 0.5, { type: 'triangle', vol: 0.12, slide: 1900 }); K.audio.noise(0.2, { vol: 0.15, type: 'highpass', freq: 3000 });
           H.st = Math.min(1, H.st + 0.15); if (H.onParry) H.onParry(o.foe); return 'parry';
         }
-        var cost = (0.1 + dmg * 0.009) * (power >= 2 ? 1.6 : 1) * (1 - H.armour * 0.06);
+        var cost = (0.1 + dmg * 0.009) * (power >= 2 ? 1.6 : 1) * (1 - H.armour * 0.06) * (1 - pk('wall'));
         CL.fx.burst(handW, 14, 5, 0xffc070, 0.35, 0.1, 8); K.audio.noise(0.18, { vol: 0.16, type: 'bandpass', freq: 1800, q: 2 }); K.audio.tone(320, 0.18, { type: 'square', vol: 0.05, slide: 200 });
         tmp.set(H.pos.x - from.x, 0, H.pos.z - from.z).normalize(); H.vel.addScaledVector(tmp, power >= 2 ? 6 : 3); H.knockT = 0.15;
         if (H.st >= cost) { H.st -= cost; H.stWait = 0.8; H.hp = Math.max(1, H.hp - dmg * 0.12); return 'block'; }
         H.st = 0; H.stWait = 1.2; H.blocking = false; H.state = 'stagger'; H.st0 = 0; H.hp = Math.max(0, H.hp - dmg * 0.5);
         K.audio.tone(140, 0.4, { type: 'sawtooth', vol: 0.06, slide: 60 }); if (H.hp <= 0) { H.state = 'dead'; H.st0 = 0; } return 'break';
       }
-      dmg *= 1 - H.armourCut();
+      dmg *= 1 - H.armourCut(); if (H.hp - dmg <= 0 && pk('undying') && H.t > H.undyingT) { H.undyingT = H.t + 180; dmg = Math.max(0, H.hp - 1); H.hp = 1; H.heal(H.maxHp * .35); H.iframe = 1.5; dmg = 0; if (H.onNote) H.onNote('Undying: you refuse to fall'); CL.fx.burst(tmp.copy(H.pos).setY(H.pos.y + 1), 50, 6, 0xffe0a0, .8, .2, -1); }
       H.hp = Math.max(0, H.hp - dmg); H.knockT = 0.3;
       tmp.set(H.pos.x - from.x, 0, H.pos.z - from.z); if (tmp.lengthSq() < 1e-4) tmp.set(0, 0, 1); tmp.normalize();
+      if (riding && H.hp > 0 && !(power >= 2 && Math.random() < .5)) { man.hitFrom(0, -1, 6); K.audio.thud(.5); return 'hit'; } if (riding && H.dismount) H.dismount(true); H.draw = 0;
       H.vel.copy(tmp).multiplyScalar(power >= 2 ? 10 : 4.5); if (power >= 2) { H.vy = 5; H.grounded = false; }
+      man.hitFrom(Math.sin(Math.atan2(tmp.x, tmp.z) - H.yaw), Math.cos(Math.atan2(tmp.x, tmp.z) - H.yaw), power >= 2 ? 9 : 6);
       H.move = null; H.combo = -1; H.charge = 0; H.blocking = false;
       if (H.hp <= 0) { H.state = 'dead'; H.st0 = 0; } else if (H.state !== 'whirl') { H.state = power >= 2 ? 'down' : 'hurt'; H.st0 = 0; }
       K.audio.thud(power >= 2 ? 1 : 0.55); K.audio.tone(150, 0.2, { type: 'square', vol: 0.05, slide: 80 });
       return 'hit';
     };
     H.heal = function (v) { H.hp = Math.min(H.maxHp, H.hp + v); };
-    H.revive = function (x, z) { H.pos.set(x, CL.ground(x, z), z); H.vel.set(0, 0, 0); H.hp = H.maxHp; H.st = 1; H.mana = H.maxMana; H.state = 'move'; H.st0 = 0; H.move = null; R.body.rotation.set(0, 0, 0); R.body.position.y = 0.95; };
+    H.revive = function (x, z) { H.pos.set(x, CL.ground(x, z), z); H.vel.set(0, 0, 0); H.hp = H.maxHp; H.st = 1; H.mana = H.maxMana; H.state = 'move'; H.st0 = 0; H.move = null; akey = ''; man.stop(0); if (cape) cape.reset(); };
 
-    function startMove(name, mul) { H.move = { name: name, mv: MOVES[name], t: 0, mul: mul || 1, swung: false }; H.hitSet = {}; H.state = 'attack'; H.queued = false; }
+    function startMove(name, mul) { H.move = { id: ++moveN, name: name, mv: MOVES[name], t: 0, mul: mul || 1, swung: false }; H.hitSet = {}; H.state = 'attack'; H.queued = false; }
     function spendSt(v) { if (H.st < v * 0.6) return false; H.st = Math.max(0, H.st - v); H.stWait = 0.7; return true; }
     function sfxSwing(heavy) { K.audio.noise(heavy ? 0.4 : 0.24, { vol: heavy ? 0.13 : 0.09, type: 'bandpass', freq: heavy ? 450 : 700, slide: heavy ? 1800 : 2600, q: 1.5 }); }
 
@@ -288,7 +198,7 @@
     }
     function launchFireball(io) {
       var fb = null; for (var k = 0; k < fireballs.length; k++) if (!fireballs[k].on) { fb = fireballs[k]; break; } if (!fb) fb = fireballs[0];
-      R.armL.el.updateMatrixWorld(true); fb.pos.set(0, -0.35, 0.1).applyMatrix4(R.armL.el.matrixWorld);
+      man.gripL.updateWorldMatrix(true, false); fb.pos.set(0, 0, 0.15).applyMatrix4(man.gripL.matrixWorld);
       var tgt = io.lock && io.lock.alive ? io.lock : null;
       if (!tgt) { var ty = softTarget({ foes: io.foes, lock: null }); }
       if (tgt) fb.vel.set(tgt.pos.x - fb.pos.x, tgt.pos.y + tgt.h * 0.5 - fb.pos.y, tgt.pos.z - fb.pos.z).normalize().multiplyScalar(30);
@@ -317,15 +227,16 @@
     }
 
     /* ------------------------------------------------ per frame. io: { input, camYaw, camPitch, foes, lock, ui } */
-    var stepPh = 0;
     H.update = function (dt, io) {
       var inp = io.input, mv = inp.move(), mouse = inp.mouse;
       H.t += dt; H.st0 += dt; H.iframe = Math.max(0, H.iframe - dt); H.knockT = Math.max(0, H.knockT - dt); H.buff = Math.max(0, H.buff - dt);
       for (var c = 0; c < 3; c++) H.cd[c] = Math.max(0, H.cd[c] - dt);
-      H.stWait -= dt; if (H.stWait <= 0 && !H.sprinting && !H.blocking) H.st = Math.min(1, H.st + dt * (H.buff > 0 ? 0.55 : 0.36));
+      H.stWait -= dt; if (H.stWait <= 0 && !H.sprinting && !H.blocking) H.st = Math.min(1, H.st + dt * (H.buff > 0 ? 0.55 : 0.36) * (1 + pk('wind')));
       if (H.blocking) H.st = Math.min(1, H.st + dt * 0.08);
-      H.mana = Math.min(H.maxMana, H.mana + dt * (1.6 + H.stats.arc * 0.15));
-      updateFireballs(dt, io);
+      H.mana = Math.min(H.maxMana, H.mana + dt * (1.6 + H.stats.arc * 0.15) * (1 + pk('well')));
+      if (CL.diff.heal && H.state !== 'dead' && H.t - (H.hurtT || -9) > 5) H.hp = Math.min(H.maxHp, H.hp + H.maxHp * .05 * dt);
+      if (pk('regen') && H.state !== 'dead') H.hp = Math.min(H.maxHp, H.hp + pk('regen') * dt);
+      updateFireballs(dt, io); updateArrows(dt, io);
 
       var cy = io.camYaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
       var wx = fx * mv.y + rx * mv.x, wz = fz * mv.y + rz * mv.x, wl = Math.hypot(wx, wz);
@@ -335,6 +246,32 @@
       H.sprinting = false;
       var wasBlocking = H.blocking; H.blocking = false;
 
+      H.aiming = false;
+      if (free && inp.hit('KeyB') && (H.state === 'move' || H.state === 'ride')) H.setBow(!H.bowOut);
+      if (H.bowOut && (H.state === 'move' || H.state === 'aim' || H.state === 'ride')) {
+        var rmb = rmbDown, hold = rmb || lmbDown, was = H.draw;
+        if (hold && H.arrows > 0 && H.nockT <= 0) { H.aiming = true; H.draw = Math.min(1, H.draw + dt / .75 * (1 + pk('quick'))); if (was < 1 && H.draw >= 1) K.audio.tone(620, .06, { type: 'triangle', vol: .03 }); if (was === 0) K.audio.noise(.5, { vol: .04, type: 'bandpass', freq: 500, slide: 900, q: 3 }); }
+        else if (hold && H.arrows <= 0 && (lmbHit || mouse.hit[2]) && H.onNote) H.onNote('No arrows left. Bryn sells more, and spent arrows can be picked up');
+        else if (hold) H.aiming = true;
+        if (H.draw > .22 && ((rmb && lmbHit) || (!rmb && !lmbDown))) { loose(io); }
+        else if (!hold) H.draw = Math.max(0, H.draw - dt * 4);
+        H.nockT = Math.max(0, (H.nockT || 0) - dt);
+        if (H.state !== 'ride') { if (H.aiming || H.nockT > .15) H.state = 'aim'; else if (H.state === 'aim') H.state = 'move'; }
+        lmbHit = false; lmbDown = false; rmbDown = false;
+      } else H.draw = 0;
+      if (H.state === 'ride') {                       // the horse does the walking; the rider still fights
+        if (H.mount) H.mount.drive(dt, io, wx, wz, wl, free);
+        if (H.st <= 0) H.st = 0;
+        if (lmbHit && !H.rideCut && spendSt(.07)) { H.rideCut = { t: 0, side: (H.rideSide = -(H.rideSide || 1)) }; H.hitSet = {}; sfxSwing(true); man.act(H.rideSide > 0 ? 'sword-regular-a' : 'sword-regular-b', { map: [[0, .10], [.16, .19], [.3, .34], [.55, .46]], upper: true, fade: .08 }); }
+        if (H.rideCut) { H.rideCut.t += dt; if (H.rideCut.t > .14 && H.rideCut.t < .34) sweep(io, 3.0, 2.2, 13 * 1.35 * (1 + Math.min(1, H.speedNow / 13)) * H.dmgMul(), 'cut3', 34); if (H.rideCut.t > .58) H.rideCut = null; }
+        if (free && inp.hit('KeyR') && H.potions > 0 && H.hp < H.maxHp) { H.potions--; H.heal(H.maxHp * .45); K.audio.success(); }
+        animate(dt, io); return;
+      }
+      if (H.state === 'aim') {
+        want = 2.4; faceTo = null; H.yaw = K.dampAngle(H.yaw, io.camYaw + PI, 18, dt);
+        tmp.set(wl > .1 ? wx / Math.max(1, wl) * want : 0, 0, wl > .1 ? wz / Math.max(1, wl) * want : 0); H.vel.x += (tmp.x - H.vel.x) * Math.min(1, 12 * dt); H.vel.z += (tmp.z - H.vel.z) * Math.min(1, 12 * dt);
+        if (inp.hit('Space') && spendSt(.2)) { H.draw = 0; dodge(wl > .1 ? tmp2.set(wx / wl, 0, wz / wl) : tmp2.set(-Math.sin(H.yaw), 0, -Math.cos(H.yaw))); }
+      }
       if (H.state === 'dead') { H.vel.multiplyScalar(Math.exp(-4 * dt)); }
       else if (H.state === 'hurt') { if (H.st0 > 0.42) H.state = 'move'; }
       else if (H.state === 'stagger') { if (H.st0 > 0.9) H.state = 'move'; }
@@ -359,7 +296,7 @@
           H.vel.x = Math.sin(H.yaw) * ls; H.vel.z = Math.cos(H.yaw) * ls;
         } else { H.vel.x *= Math.exp(-12 * dt); H.vel.z *= Math.exp(-12 * dt); }
         if (m.t > md.active[0] && m.t < md.active[1]) {
-          var n = sweep(io, md.reach, md.arc, 13 * md.dmg * m.mul * H.dmgMul(), m.name === 'heavy' ? 'heavy' : m.name === 'cut3' ? 'cut3' : 'cut', md.poise * m.mul);
+          var n = sweep(io, md.reach * (1 + pk('reach')), md.arc, 13 * md.dmg * m.mul * H.dmgMul(), m.name === 'heavy' ? 'heavy' : m.name === 'cut3' ? 'cut3' : 'cut', md.poise * m.mul);
           if (m.name === 'heavy' && !m.quake) { m.quake = true; var tp = H.bladeTip(); CL.dust.burst(new V3(tp.x, CL.height(tp.x, tp.z) + 0.1, tp.z), 18, 4, 0x8a7a60, 1.2, 0.7, -0.4); K.audio.thud(0.8); if (io.shake) io.shake(0.35); }
         }
         if (lmbHit && m.t > md.next * 0.35 && H.combo >= 0) H.queued = true;
@@ -371,9 +308,9 @@
       }
       else if (H.state === 'whirl') {
         H.whirlTick -= dt; want = 3.4;
-        if (H.whirlTick <= 0) { H.whirlTick = 0.22; H.hitSet = {}; var n2 = sweep(io, 3.1, PI * 2, 11 * H.arcMul() * (1 + H.stats.str * 0.04), 'whirl', 12, true); if (n2) K.audio.noise(0.1, { vol: 0.1, type: 'bandpass', freq: 2200 }); }
+        if (H.whirlTick <= 0) { H.whirlTick = 0.22; H.hitSet = {}; var n2 = sweep(io, 3.1 * (1 + pk('storm')), PI * 2, 11 * H.arcMul() * (1 + H.stats.str * 0.04), 'whirl', 12, true); if (n2) K.audio.noise(0.1, { vol: 0.1, type: 'bandpass', freq: 2200 }); }
         if (Math.random() < 0.7) { var tp2 = H.bladeTip(); CL.fx.spawn(tp2.x, tp2.y, tp2.z, 0, 0.3, 0, H.sword >= 4 ? 0xffc050 : 0xc8e0ff, 0.25, 0.18, 0, 1); }
-        if (H.st0 > 1.35) { H.state = 'move'; R.spin.rotation.y = 0; }
+        if (H.st0 > 1.35) { H.state = 'move'; }
       }
       else if (H.state === 'cast') {
         if (H.st0 > 0.28 && !H.cast) { H.cast = true; launchFireball(io); }
@@ -396,7 +333,7 @@
         H.blocking = rmbDown;
         if (H.blocking && !wasBlocking) { H.blockT = 0; K.audio.noise(0.1, { vol: 0.05, type: 'lowpass', freq: 900 }); } else if (H.blocking) H.blockT += dt;
         if (sprint && wl > 0.1 && H.st > 0.02 && !H.blocking) { H.sprinting = true; H.st = Math.max(0, H.st - dt * 0.15); H.stWait = 0.5; }
-        want = H.blocking ? 2.3 : H.sprinting ? 8.4 : lockYaw != null ? 4.2 : 5.2;
+        want = (H.blocking ? 2.3 : H.sprinting ? 8.4 : lockYaw != null ? 4.2 : 5.2) * (1 + pk('haste'));
         if (H.wading) want *= 0.55;
         if (wl > 0.1) faceTo = Math.atan2(wx, wz);
         if (lockYaw != null && !H.sprinting) faceTo = lockYaw;
@@ -439,84 +376,86 @@
       if (H.wading && Math.random() < Math.hypot(H.vel.x, H.vel.z) * dt * 3) CL.dust.spawn(H.pos.x, CL.WATER + 0.1, H.pos.z, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 0xd8eef0, 0.6, 0.25, 9, 1);
       animate(dt, io);
     };
+    /* ------------------------------------------------ archery */
+    var quiver = [], ray = new V3();
+    for (i = 0; i < 28; i++) { var am = CL.arms.arrow(); am.visible = false; scene.add(am); quiver.push({ m: am, on: false, stuck: 0, pos: new V3(), vel: new V3(), life: 0, draw: 1 }); }
+    H.setBow = function (on) { if (on === H.bowOut) return; H.bowOut = on; H.draw = 0; H.move = null; H.combo = -1; gearVis(); K.audio.noise(.18, { vol: .06, type: 'bandpass', freq: on ? 700 : 2400, q: 2 }); man.act('weapon-draw', { map: [[0, .3], [.35, .8]], upper: true, fade: .1 }); if (H.onNote) H.onNote(on ? 'Bow in hand · hold right mouse to aim, left mouse to loose' : 'Sword and shield'); };
+    function gearVis() { if (!man) return; bow.obj.visible = H.bowOut; shield.obj.visible = !H.bowOut; blade.obj.visible = !H.bowOut; }
+    H.gearVis = gearVis;
+    function loose(io) {
+      var a = quiver[0]; for (var i = 0; i < quiver.length; i++) { if (!quiver[i].on && !quiver[i].stuck) { a = quiver[i]; break; } if (quiver[i].stuck > a.stuck) a = quiver[i]; }
+      H.arrows--; a.draw = H.draw; H.nockT = .42; bow.obj.updateWorldMatrix(true, false); a.pos.set(0, 0, .1).applyMatrix4(bow.obj.matrixWorld);
+      // aim where the crosshair looks
+      var cp = Math.cos(io.camPitch), dir = ray.set(-Math.sin(io.camYaw) * cp, -Math.sin(io.camPitch), -Math.cos(io.camYaw) * cp), c = CL.camPos, far = 90;
+      (io.foes || []).concat(CL.shootables || []).forEach(function (f) { if (f.alive === false) return; var ox = f.pos.x - c.x, oy = f.pos.y + (f.h || 1) * .5 - c.y, oz = f.pos.z - c.z, t = ox * dir.x + oy * dir.y + oz * dir.z; if (t < 3 || t > far) return; var dx = ox - dir.x * t, dy = oy - dir.y * t, dz = oz - dir.z * t; if (Math.hypot(dx, dz) < (f.r || .5) * 1.1 && Math.abs(dy) < (f.h || 1) * .6) far = t; });
+      for (var g = 4; g < far; g += 2) if (c.y + dir.y * g < CL.height(c.x + dir.x * g, c.z + dir.z * g)) { far = g; break; }
+      var sp = 28 + 40 * H.draw, tx = c.x + dir.x * far - a.pos.x, ty = c.y + dir.y * far - a.pos.y, tz = c.z + dir.z * far - a.pos.z, tt = Math.hypot(tx, ty, tz) / sp;
+      a.vel.set(tx, ty + 4.9 * tt * tt * .9, tz).normalize().multiplyScalar(sp); if (H.mount) a.vel.addScaledVector(H.vel, .5);
+      a.on = true; a.stuck = 0; a.life = 5; a.m.visible = true; a.m.position.copy(a.pos); a.m.lookAt(ray.copy(a.pos).add(a.vel)); H.draw = 0;
+      man.act('bow-release', { map: [[0, 0], [.4, .4]], upper: true, fade: .04 }); K.audio.noise(.22, { vol: .1, type: 'highpass', freq: 1800, slide: 700 }); K.audio.tone(210, .16, { type: 'triangle', vol: .08, slide: 120 }); if (io.shake) io.shake(.06);
+    }
+    function updateArrows(dt, io) {
+      quiver.forEach(function (a) {
+        if (a.stuck) { a.stuck += dt; if (Math.hypot(a.pos.x - H.pos.x, a.pos.z - H.pos.z) < 1.3 && Math.abs(a.pos.y - H.pos.y) < 2 && a.stuck > .6 && H.arrows < CL.maxArrows()) { H.arrows++; a.stuck = 0; a.m.visible = false; K.audio.tone(940, .07, { type: 'triangle', vol: .04 }); } else if (a.stuck > 60) { a.stuck = 0; a.m.visible = false; } return; }
+        if (!a.on) return; var n = 3, h = dt / n;
+        for (var q = 0; q < n && a.on; q++) {
+          a.vel.y -= 9.8 * h; a.pos.addScaledVector(a.vel, h); a.life -= h;
+          var L = io.foes, k, f, hit = null; for (k = 0; k < L.length; k++) { f = L[k]; if (!f.alive || f.state === 'gone') continue; if (f.arrowTest ? f.arrowTest(a.pos) : Math.hypot(f.pos.x - a.pos.x, f.pos.z - a.pos.z) < f.r + (CL.diff.heal ? .3 : .12) && a.pos.y > f.pos.y && a.pos.y < f.pos.y + f.h + .1) { hit = f; break; } }
+          if (hit) { a.on = false; a.m.visible = false; var head = !hit.boss && a.pos.y > hit.pos.y + hit.h * .8, sneak = !hit.aggro; if (H.onHit) H.onHit(hit, 24 * (.35 + .65 * a.draw) * H.bowMul() * (head ? 1.8 : 1) * (sneak ? 1.6 : 1), 'arrow', a.pos.clone(), 16 * a.draw * (head ? 2 : 1), { head: head, sneak: sneak }); break; }
+          var S = CL.shootables || []; for (k = 0; k < S.length; k++) { f = S[k]; if (f.alive === false) continue; if (Math.hypot(f.pos.x - a.pos.x, f.pos.z - a.pos.z) < f.r && a.pos.y > f.pos.y - .1 && a.pos.y < f.pos.y + f.h) { f.hit(a.pos.clone(), a.draw, a.vel); if (f.sticks) { a.on = false; a.stuck = .01; } else { a.on = false; a.m.visible = false; } break; } }
+          if (!a.on) break;
+          if (a.pos.y < CL.ground(a.pos.x, a.pos.z)) { a.on = false; if (CL.height(a.pos.x, a.pos.z) < CL.WATER - .2) { a.m.visible = false; if (CL.ripple) CL.ripple(a.pos.x, a.pos.z, .5); } else { a.stuck = .01; CL.dust.burst(a.pos, 5, 1.5, 0x8a7a60, .5, .15, 1); K.audio.noise(.07, { vol: .04, type: 'lowpass', freq: 900 }); } }
+          else if (a.life <= 0) { a.on = false; a.m.visible = false; }
+        }
+        if (a.m.visible) { a.m.position.copy(a.pos); if (a.on) a.m.lookAt(ray.copy(a.pos).add(a.vel)); }
+      });
+    }
     function dodge(dir) {
-      H.state = 'dodge'; H.st0 = 0; H.dodgeDir = dir.clone(); H.iframe = 0.38; H.move = null; H.combo = -1; H.pendingAtk = false; H.charge = 0; H.blocking = false;
+      H.state = 'dodge'; H.st0 = 0; H.dodgeDir = dir.clone(); H.iframe = CL.diff.roll; H.move = null; H.combo = -1; H.pendingAtk = false; H.charge = 0; H.blocking = false;
       H.yaw = Math.atan2(dir.x, dir.z); K.audio.noise(0.3, { vol: 0.08, freq: 600, slide: 200 }); K.audio.noise(0.12, { vol: 0.05, type: 'highpass', freq: 2600, delay: 0.25 });
       for (var q = 0; q < 10; q++) CL.dust.spawn(H.pos.x, H.pos.y + 0.2, H.pos.z, (Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3, 0x9a8a6a, 0.9, 0.6, 0, 1.5);
     }
 
-    /* ------------------------------------------------ animation */
-    var cur = { wrx: 0.5, wry: -0.2, wroll: 0 };
+    /* ------------------------------------------------ animation: states pick motion-capture clips, the body blends */
+    var akey = '', spinY = 0, stride = 0, lastYaw = 0, turn = 0, spd0 = 0;
     function animate(dt, io) {
-      var sp = Math.hypot(H.vel.x, H.vel.z), st = H.state;
-      R.root.position.copy(H.pos); R.root.rotation.y = H.yaw;
-      if (st === 'whirl') R.spin.rotation.y += dt * 15; else R.spin.rotation.y = K.dampAngle(R.spin.rotation.y, 0, 20, dt);
-      var prevPh = H.phase;
-      H.phase += dt * (sp > 0.2 ? 2.4 + sp * 1.05 : 0);
-      if (H.grounded && sp > 1 && Math.floor(prevPh / PI) !== Math.floor(H.phase / PI)) K.audio.step(sp < 3);
-      var amp = Math.min(1, sp / 5) * (H.sprinting ? 1.25 : 0.85), s = Math.sin(H.phase), c = Math.cos(H.phase);
-      // body
-      var bodyY = 0.95 + Math.abs(c) * 0.05 * amp - (st === 'charge' ? 0.1 : 0) - (H.blocking ? 0.06 : 0), bodyRx = (H.sprinting ? 0.2 : 0.05 * amp) + (H.blocking ? 0.12 : 0);
-      if (st === 'dodge') { var k = Math.min(1, H.st0 / 0.5); bodyRx = ease(k) * PI * 2; bodyY = 0.95 - Math.sin(k * PI) * 0.45; }
-      if (st === 'down') { var kd = Math.min(1, H.st0 / 0.25), up = H.st0 > 0.8 ? Math.min(1, (H.st0 - 0.8) / 0.4) : 0; bodyRx = -1.45 * kd * (1 - up); bodyY = 0.95 - 0.7 * kd * (1 - up); }
-      if (st === 'dead') { bodyRx = -1.5 * Math.min(1, H.st0 / 0.4); bodyY = 0.95 - 0.72 * Math.min(1, H.st0 / 0.4); }
-      if (st === 'hurt') bodyRx = -0.35 * Math.sin(Math.min(1, H.st0 / 0.42) * PI);
-      if (st === 'stagger') { bodyRx = -0.3 + Math.sin(H.st0 * 14) * 0.05; bodyY = 0.9; }
-      if (st === 'cry') { bodyRx = -0.25 * Math.sin(Math.min(1, H.st0 / 0.9) * PI); }
-      if (st === 'attack' && H.move) bodyRx += Math.sin(Math.min(1, H.move.t / H.move.mv.dur) * PI) * (H.move.name === 'heavy' || H.move.name === 'cut3' ? 0.3 : 0.1);
-      R.body.position.y = K.damp(R.body.position.y, bodyY, st === 'dodge' ? 40 : 14, dt);
-      R.body.rotation.x = st === 'dodge' ? bodyRx : K.damp(R.body.rotation.x, bodyRx, 12, dt);
-      // legs
-      var lL = -s * 0.85 * amp, lR = s * 0.85 * amp, kL = Math.max(0, -c) * 1.1 * amp + 0.05, kR = Math.max(0, c) * 1.1 * amp + 0.05;
-      if (st === 'charge' || (st === 'attack' && H.move && H.move.t > H.move.mv.swing)) { lL = -0.55; lR = 0.4; kL = 0.6; kR = 0.2; }
-      if (H.blocking && sp < 0.5) { lL = -0.3; lR = 0.3; kL = 0.35; kR = 0.35; }
-      if (st === 'dodge') { lL = lR = -1.4; kL = kR = 2.0; }
-      if (st === 'whirl') { lL = -0.35; lR = 0.35; kL = kR = 0.45; }
-      if (st === 'down' || st === 'dead') { lL = -0.3; lR = 0.1; kL = 0.5; kR = 0.2; }
-      R.legL.hp.rotation.x = K.damp(R.legL.hp.rotation.x, lL, 20, dt); R.legR.hp.rotation.x = K.damp(R.legR.hp.rotation.x, lR, 20, dt);
-      R.legL.kn.rotation.x = K.damp(R.legL.kn.rotation.x, kL, 20, dt); R.legR.kn.rotation.x = K.damp(R.legR.kn.rotation.x, kR, 20, dt);
-      // sword pose
-      var tx = 0.55 + s * 0.08 * amp, ty = -0.15, troll = 0.2, lam = 14;   // low guard, blade forward-up
-      if (H.sprinting) { tx = 2.4; ty = -0.4; troll = 0; }
-      if (H.blocking) { tx = 0.9; ty = -0.55; troll = 1.4; }
-      if (st === 'attack' && H.move) { var kf = keyAt(H.move.mv, H.move.t); tx = kf[1]; ty = kf[2]; troll = kf[3]; lam = 60; }
-      if (st === 'charge') { tx = -0.95 - Math.sin(H.t * 30) * 0.02 * (H.chargeFull ? 1 : 0); ty = 0.1; troll = 0; lam = 10; }
-      if (st === 'whirl') { tx = PI / 2; ty = -PI / 2; troll = 1.57; lam = 30; }
-      if (st === 'cry') { tx = -0.2; ty = 0; troll = 0; lam = 18; }
-      if (st === 'cast') { tx = 0.4; ty = -0.6; }
-      if (st === 'down' || st === 'dead' || st === 'stagger') { tx = 2.2; ty = -0.8; }
-      if (st === 'attack' && H.move) { cur.wrx = tx; cur.wry = ty; cur.wroll = troll; }
-      else { cur.wrx = K.damp(cur.wrx, tx, lam, dt); cur.wry = K.damp(cur.wry, ty, lam, dt); cur.wroll = K.damp(cur.wroll, troll, lam, dt); }
-      R.wp.rotation.set(cur.wrx, cur.wry, 0); R.roll.rotation.y = cur.wroll;
-      var aR = [cur.wrx + PI - 0.08, cur.wry, 0];
-      R.armR.sh.rotation.set(aR[0], aR[1], aR[2]); R.armR.el.rotation.x = K.damp(R.armR.el.rotation.x, -0.12, 20, dt);
-      // shield arm + shield pivot
-      var shieldUp = H.blocking || st === 'stagger';
-      var aL, elL, spx, spy, spz, sry, srx = 0;
-      if (shieldUp) { aL = [-1.15, 0.2, -0.35]; elL = -1.1; spx = 0.1; spy = 0.36; spz = 0.4; sry = 0.12; srx = -0.08; }
-      else if (st === 'cast') { aL = [-1.6 + Math.sin(Math.min(1, H.st0 / 0.3) * PI) * -0.3, 0, -0.1]; elL = -0.1; spx = 0.4; spy = 0.24; spz = 0.0; sry = PI / 2 - 0.2; }
-      else if (st === 'potion') { aL = [-2.3, 0.4, -0.2]; elL = -1.6; spx = 0.38; spy = 0.24; spz = 0.0; sry = PI / 2 - 0.2; }
-      else if (st === 'cry') { aL = [-2.7, 0, 0.35]; elL = -0.2; spx = 0.42; spy = 0.5; spz = 0.0; sry = PI / 2 - 0.25; }
-      else { aL = [s * 0.5 * amp - 0.25, 0, 0.18]; elL = -0.45; spx = 0.38; spy = 0.24 - (s * 0.5 * amp) * 0.06; spz = 0.04 + (s * 0.5 * amp) * 0.08; sry = PI / 2 - 0.28; }
-      if (st === 'dodge' || st === 'down' || st === 'dead') { aL = [-0.4, 0, 0.3]; elL = -0.6; }
-      var la = shieldUp ? 28 : 14;
-      R.armL.sh.rotation.set(K.damp(R.armL.sh.rotation.x, aL[0], la, dt), K.damp(R.armL.sh.rotation.y, aL[1], la, dt), K.damp(R.armL.sh.rotation.z, aL[2], la, dt));
-      R.armL.el.rotation.x = K.damp(R.armL.el.rotation.x, elL, la, dt);
-      var spv = R.shieldPivot; spv.position.set(K.damp(spv.position.x, spx, la, dt), K.damp(spv.position.y, spy, la, dt), K.damp(spv.position.z, spz, la, dt));
-      spv.rotation.y = K.damp(spv.rotation.y, sry, la, dt); spv.rotation.x = K.damp(spv.rotation.x, srx, la, dt);
-      // chest twist, head, cape, plume
-      var twist = st === 'attack' && H.move ? -cur.wry * 0.3 : H.blocking ? 0.25 : -s * 0.07 * amp;
-      R.chest.rotation.y = K.damp(R.chest.rotation.y, twist, 18, dt);
-      R.chest.rotation.x = K.damp(R.chest.rotation.x, st === 'attack' && H.move ? Math.max(-0.12, Math.min(0.3, (cur.wrx - 1) * 0.12)) : st === 'cry' ? -0.25 : 0, 14, dt);
-      R.head.rotation.x = K.damp(R.head.rotation.x, st === 'cry' ? -0.45 : 0, 10, dt);
-      R.cape.rotation.x = K.damp(R.cape.rotation.x, 0.12 + Math.min(1.0, sp * 0.1) + (st === 'whirl' ? 0.9 : 0), 6, dt);
-      var cp = R.cape.geometry.attributes.position, cb = R.capeBase;
-      for (var v = 0; v < cp.count; v++) { var yv = cb[v * 3 + 1], xv = cb[v * 3]; cp.array[v * 3 + 2] = cb[v * 3 + 2] + Math.sin(H.t * 4 + yv * 5 + xv * 3) * 0.035 * (-yv) * (0.4 + sp * 0.12); }
-      cp.needsUpdate = true;
-      R.skirtF.rotation.x = K.damp(R.skirtF.rotation.x, -Math.max(0, -lL, -lR) * 0.6, 14, dt); R.skirtB.rotation.x = K.damp(R.skirtB.rotation.x, Math.max(0, lL, lR) * 0.5, 14, dt);
-      R.plume.rotation.x = K.damp(R.plume.rotation.x, -Math.min(0.5, sp * 0.06) + Math.sin(H.t * 5) * 0.04, 6, dt);
+      var st = H.state, cs = Math.cos(H.yaw), sn = Math.sin(H.yaw), f = H.vel.x * sn + H.vel.z * cs, s = H.vel.x * cs - H.vel.z * sn, sp = Math.hypot(f, s);
+      man.root.position.copy(H.pos); man.root.rotation.y = H.yaw;
+      var ride = st === 'ride' && H.mount, fight = (io.lock && io.lock.alive) || H.danger > 0, key = st; if (ride) { f = s = 0; key = H.aiming || H.nockT > .2 ? 'rideaim' : 'ride'; } H.speedNow = Math.hypot(H.vel.x, H.vel.z);
+      if (st === 'attack' && H.move) key = 'attack' + H.move.id; else if (st === 'move') key = H.blocking ? 'block' : 'move';
+      if (key !== akey) {
+        var was = akey; akey = key;
+        if (st === 'attack' && H.move) { var A = ANIM[H.move.name]; man.act(A.c, { map: A.m, hold: true, fade: A.f }); }
+        else if (key === 'move') man.stop(/attack/.test(was) ? .26 : .2);
+        else if (key === 'block') man.act('idle-shield', { upper: true, loop: true, fade: .1 });
+        else if (st === 'charge') man.act('sword-attack', { map: [[0, .1], [.3, .40], [9, .43]], hold: true, fade: .14 });
+        else if (st === 'whirl') man.act('two-handed-horizontal-swing', { map: [[0, .42], [.12, .60], [1.1, .66], [9, .7]], hold: true, fade: .1 });
+        else if (st === 'dodge') man.act('roll', { map: [[0, .16], [.42, 1.12], [.62, 1.5]], hold: true, fade: .05 });
+        else if (st === 'cast') man.act('spell-simple-shoot', { map: [[0, 0], [.25, .1], [.32, .22], [.7, .58]], hold: true, upper: true, fade: .12 });
+        else if (st === 'cry') man.act('cheer-one-arms', { map: [[0, .1], [.3, .5], [.95, 1.15]], hold: true, upper: true, fade: .14 });
+        else if (st === 'potion') man.act('consume', { map: [[0, 0], [1.05, 1.29]], hold: true, upper: true, fade: .15 });
+        else if (st === 'hurt') man.act('hit-chest', { map: [[0, .04], [.42, .38]], hold: true, fade: .05 });
+        else if (st === 'stagger') man.act('idle-shield-break', { map: [[0, 0], [.9, 1.0]], hold: true, fade: .06 });
+        else if (st === 'down') man.act('hit-knockback', { map: [[0, .08], [.4, .62], [9, .62]], hold: true, fade: .06 });
+        else if (st === 'dead') man.act(['death-a', 'death-b', 'death-c', 'death-d'][Math.floor(Math.random() * 4)], { hold: true, fade: .12, rate: 1.25 });
+        else if (st === 'aim' || key === 'rideaim') man.act('bow-pull-hold', { upper: true, loop: true, fade: .16 });
+        else if (key === 'ride') man.stop(.2);
+      }
+      if (st === 'down' && H.st0 > .55 && !H.gotUp) { H.gotUp = true; man.act('laytoidle', { map: [[0, .15], [.65, 1.4]], hold: true, fade: .12 }); } else if (st !== 'down') H.gotUp = false;
+      // whirlwind spins the whole rig
+      if (st === 'whirl') spinY += dt * 15; else spinY = K.dampAngle(spinY, 0, 16, dt);
+      man.rig.rotation.y = spinY;
+      // lean into turns and speed changes
+      var dy = wrap(H.yaw - lastYaw) / Math.max(dt, 1e-3); lastYaw = H.yaw; turn += (Math.max(-6, Math.min(6, dy)) - turn) * Math.min(1, dt * 7); var ac = (sp - spd0) / Math.max(dt, 1e-3); spd0 = sp;
+      man.lean = -turn * Math.min(1, sp / 7) * .035; man.leanF += (Math.max(-.12, Math.min(.16, ac * .006)) + (H.sprinting ? .06 : 0) - man.leanF) * Math.min(1, dt * 6);
+      man.headYaw += ((io.lock && io.lock.alive ? 0 : Math.max(-.9, Math.min(.9, wrap(io.camYaw + PI - H.yaw)))) * (st === 'move' ? .7 : 0) - man.headYaw) * Math.min(1, dt * 5);
+      var pp = man.phase; man.spinePitch += ((H.aiming ? io.camPitch * .85 : 0) - man.spinePitch) * Math.min(1, dt * 12); man.spineYaw += ((ride && H.aiming ? Math.max(-1.7, Math.min(1.7, wrap(io.camYaw + PI - H.yaw))) : 0) - man.spineYaw) * Math.min(1, dt * 10);
+      man.loco(dt, f, s, ride ? IDLE_RIDE : fight || H.blocking ? IDLE_FIGHT : IDLE_CALM); if (bow.draw) { bow.draw(H.draw); bow.arrow.visible = H.bowOut && H.aiming && H.arrows > 0 && H.nockT <= 0; } man.update(dt, H.grounded && st !== 'dodge' && st !== 'dead' && st !== 'down' && st !== 'ride' ? CL.ground : null);
+      if (H.grounded && sp > 1 && st !== 'dodge' && st !== 'ride' && Math.floor(pp * 2) !== Math.floor(man.phase * 2)) K.audio.step(sp < 3);
+      if (ride) H.mount.seat(man, dt);
+      if (cape) cape.update(dt);
       // trail + buff glow
-      var live = (st === 'attack' && H.move && H.move.t > H.move.mv.active[0] - 0.06 && H.move.t < H.move.mv.active[1] + 0.06) || st === 'whirl';
+      var live = (st === 'attack' && H.move && H.move.t > H.move.mv.active[0] - 0.06 && H.move.t < H.move.mv.active[1] + 0.06) || st === 'whirl' || (H.rideCut && H.rideCut.t > .06 && H.rideCut.t < .4);
       H.bladeTip(); trail.push(baseW, tipW, live);
       if (H.buff > 0 && Math.random() < 0.4) CL.fx.spawn(H.pos.x + (Math.random() - 0.5) * 0.8, H.pos.y + Math.random() * 1.8, H.pos.z + (Math.random() - 0.5) * 0.8, 0, 1.2, 0, 0xffb040, 0.6, 0.1, -0.5, 1);
       if (st === 'charge' && H.chargeFull && Math.random() < 0.5) CL.fx.spawn(tipW.x, tipW.y, tipW.z, (Math.random() - 0.5), Math.random(), (Math.random() - 0.5), 0xffe0a0, 0.3, 0.1, 0, 1);
