@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  OASIS ARCADE · a section of small, odd games. Plain files, no npm, works from a double-click.
+  Files: arcade.css (look) · arcade.js (wall of games, helpers, credits) · games/*.js (the games)
+         home.js (adds the OASIS Arcade button to OASIS.html; not loaded here) · vendor/matter.min.js (physics, MIT)
+  A new game is one ARC.add({...}) call; see the top of arcade.js.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OASIS Arcade</title>
+  <link rel="icon" href="../../assets/brand/mobius-logo.webp">
+  <link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+  <div id="wall"></div>
+  <div id="game" hidden></div>
+  <div id="pops" aria-live="polite"></div>
+  <script src="../../os/js/core.js"></script>
+  <script src="../../os/js/account.js"></script>
+  <script src="../../os/js/wallet.js"></script>
+  <script src="arcade.js"></script>
+  <script src="games/absurd.js"></script>
+  <script src="games/pot.js"></script>
+  <script src="games/draw.js"></script>
+  <script src="games/wonder.js"></script>
+  <script src="games/money.js"></script>
+  <script src="games/people.js"></script>
+  <script>ARC.start();</script>
+</body>
+</html>
