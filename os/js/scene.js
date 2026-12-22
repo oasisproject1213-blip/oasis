@@ -148,6 +148,27 @@
     '}'
   ].join('\n').replace('fwidthFallback(z)', '(z*0.02+0.02)').replace('SKY_FN', SKY_FN);
 
+  /* living sky state: computed from the clock. Shared, because the opening flight ends in this same sky (os/opening) */
+  var SKY_PRESET = { day: 10.5 * 60, sunrise: 6 * 60 + 14, sunset: 17 * 60 + 46, night: 21 * 60 + 40 };
+  function skyMinutes() {
+    var mode = OASIS.settings.get('skyMode');
+    if (SKY_PRESET[mode] != null) return SKY_PRESET[mode];
+    var d = new Date();
+    if (OASIS.settings.get('skyClock') === 'local') return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+    return ((d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60) + 330) % 1440;   // IST = UTC+5:30
+  }
+  function skyNow(o) {
+    var m = skyMinutes(), mm = (m - 1080 + 1440) % 1440, C = OASIS.util.clamp; o = o || {};
+    o.se = Math.sin(Math.PI * (m - 360) / 720); o.sp = C((m - 360) / 720, -0.1, 1.1); o.me = Math.sin(Math.PI * mm / 720); o.mp = C(mm / 720, -0.1, 1.1); return o;
+  }
+  /* the weather here is the weather out there: trouble in the worlds brings cloud, wonder brings the aurora */
+  function skyLife(v) {
+    var U = OASIS.universe, C = OASIS.util.clamp; if (!U) return v; var w = 0, bad = 0, ids = U.IDS; ids.forEach(function (id) { w += U.world(id).wonder; });
+    U.events().forEach(function (e) { bad += e.good ? -0.12 : 0.2; }); bad = C(bad, 0, 1); w /= ids.length;
+    return v.set(C(0.25 + bad * 0.7, 0, 1), C((w - 50) / 26, 0, 1), C(bad * 1.3 - 0.35, 0, 1), 0);
+  }
+  OASIS.livingSky = { glsl: SKY_FN, now: skyNow, life: skyLife };
+
   OASIS.Stage = function (canvas) {
     var tier = OASIS.deviceTier();
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: tier !== 'low', alpha: false, powerPreference: 'high-performance' });
@@ -198,37 +219,17 @@
     var skyDay = 0;
     setupPost();
 
-    /* living sky state: computed from the clock, eased so mode switches glide */
-    var SKY_PRESET = { day: 10.5 * 60, sunrise: 6 * 60 + 14, sunset: 17 * 60 + 46, night: 21 * 60 + 40 };
-    function skyMinutes() {
-      var mode = OASIS.settings.get('skyMode');
-      if (SKY_PRESET[mode] != null) return SKY_PRESET[mode];
-      var d = new Date();
-      if (OASIS.settings.get('skyClock') === 'local') return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
-      return ((d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60) + 330) % 1440;   // IST = UTC+5:30
-    }
+    // the living sky, eased so mode switches glide
     OASIS.skyInfo = function () {   // used by the calendar and the greeting
       var m = skyMinutes(), e = Math.sin(Math.PI * (m - 360) / 720);
       return { minutes: m, elevation: e, phase: e > 0.3 ? 'day' : e > -0.12 ? (m < 720 ? 'sunrise' : 'sunset') : 'night' };
     };
     var skyGoal = { se: 0, sp: 0, me: 0, mp: 0 }, skyCur = null;
     function skyTarget() {
-      var m = skyMinutes();
-      skyGoal.se = Math.sin(Math.PI * (m - 360) / 720);
-      skyGoal.sp = OASIS.util.clamp((m - 360) / 720, -0.1, 1.1);
-      var mm = (m - 1080 + 1440) % 1440;
-      skyGoal.me = Math.sin(Math.PI * mm / 720);
-      skyGoal.mp = OASIS.util.clamp(mm / 720, -0.1, 1.1);
-      if (!skyCur) skyCur = Object.assign({}, skyGoal);
+      skyNow(skyGoal); if (!skyCur) skyCur = Object.assign({}, skyGoal);
     }
     skyTarget(); setInterval(skyTarget, 5000);
-    /* the weather here is the weather out there: trouble in the worlds brings cloud, wonder brings the aurora */
-    var life = new THREE.Vector4(0.35, 0.4, 0, 0);
-    function lifeTarget() {
-      var U = OASIS.universe; if (!U) return; var w = 0, bad = 0, ids = U.IDS; ids.forEach(function (id) { w += U.world(id).wonder; });
-      U.events().forEach(function (e) { bad += e.good ? -0.12 : 0.2; }); bad = OASIS.util.clamp(bad, 0, 1); w /= ids.length;
-      life.set(OASIS.util.clamp(0.25 + bad * 0.7, 0, 1), OASIS.util.clamp((w - 50) / 26, 0, 1), OASIS.util.clamp(bad * 1.3 - 0.35, 0, 1), 0);
-    }
+    var life = new THREE.Vector4(0.35, 0.4, 0, 0); function lifeTarget() { skyLife(life); }
     lifeTarget(); setInterval(lifeTarget, 60000); wallMat.uniforms.uLife.value.copy(life); OASIS.skyLife = life;
 
     var api = {
@@ -262,7 +263,7 @@
     api.resize();
 
     // frame loop with adaptive resolution (keeps it smooth on weaker GPUs)
-    var last = performance.now(), slow = 0, fast = 0, elapsed = 0;
+    var last = performance.now(), slow = 0, fast = 0, elapsed = window.OASIS_ARRIVE ? OASIS_ARRIVE.t : 0;   // coming out of the opening: the same clouds, still drifting
     function frame(now) {
       requestAnimationFrame(frame);
       if (api.paused || document.hidden) { last = now; return; }
@@ -288,6 +289,9 @@
       if (fast > 240 && api.scale < 1) { api.scale = Math.min(1, api.scale + 0.1); fast = 0; api.resize(); }
     }
     requestAnimationFrame(frame);
+    // leaving for a world: hand the graphics memory over at once. If the browser brings this page back as it was, start it fresh
+    window.addEventListener('pagehide', function () { api.paused = true; try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {} });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
     return api;
   };
 })(window.OASIS);

@@ -132,7 +132,7 @@
   U.arrivedFrom = from ? from.from || null : null;
   function stand() { var o = wantStanding; if (standing) standing.dispose(); standing = OASIS.Gateway(ctx.scene, { to: o.to || busiest(), radius: o.radius || 1.9 }).place(o.x, o.y, o.z, o.yaw || 0).open(); }
 
-  function entry(id) { var m = OASIS.worlds && OASIS.worlds.get(id); return (m && m.entry) || 'worlds/' + id + '/index.html'; }
+  function entry(id) { var m = OASIS.worlds && OASIS.worlds.get(id); return (U.WORLDS[id] || {}).entry || (m && m.entry) || 'worlds/' + id + '/index.html'; }
   function travel(id) {
     if (leaving) return; leaving = true; if (host.leave) host.leave();
     try { sessionStorage.setItem('oasis.returning', '1'); sessionStorage.setItem('oasis.gate', JSON.stringify({ from: here, to: id, at: Date.now() })); } catch (e) {}

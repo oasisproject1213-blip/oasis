@@ -8,7 +8,7 @@ That is all that is required. With no other change the world gets: gateways to a
 the Atlas (key **O**), arrivals, cross-world story progress (read from `K.oc.earn` keys, so keep existing keys
 stable), attunement, and live events. **O is reserved by the OS in every world. Don't bind it.**
 
-Never load it in LAND OF THE GODS. Its deeds are still counted, read-only, from the shared ledger.
+LAND OF THE GODS never uses load.js: it gets its own quiet connection (no lights, materials or per-frame work), agreed with its thread. Nothing there is for sale (`gift: true`), but letters, gates and the Atlas do go there.
 
 ## Optional hooks (all safe to call any time; guard with `if (OASIS.universe)`)
 
@@ -43,11 +43,13 @@ already comes back through `U.boons()`. If you want characters to react to who t
 Never call `K.start` with a world id other than your own registered id.
 
 ## Worlds that are not open yet
-`U.open(id)` is false while a world has `soon: true` in universe.js (BALEMARCH until worlds/balemarch ships). Its news, goods and
-Underside are live, but gates, letters and the Atlas do not send anyone there. `U.gates()` skips it by itself: pass it in the list
+`U.open(id)` is false while a world has `soon: true` in universe.js. Every world is open today. For a world that is not built yet, its news,
+goods and Underside are live, but gates, letters and the Atlas do not send anyone there. `U.gates()` skips it by itself: pass it in the list
 now and its gate appears the day the flag is removed. Ids: neon-city, digital-wilds, shattered-expanse, crownlands,
-pelagic-frontier, aetherreach, farpoint, land-of-the-gods (sealed), balemarch.
+pelagic-frontier, aetherreach, farpoint, land-of-the-gods (gift), balemarch.
 
 ## The opening
-os/opening plays once on the very first visit, then lands the player in OASIS CITY with `U.arrivedFrom === 'opening'`.
+os/opening plays once on the very first visit: every world, the landing in the city, the oasis title, then up into the home screen's sky.
+Its last picture is handed to OASIS.html (`oasis.arrive` in sessionStorage), which fades it off the same running sky (os/js/scene.js `OASIS.livingSky`).
+It never opens a world by itself. A new place needs a shader in places.js (`O.K`, `P.name`, `TUNE`) and a shot in flight.js (`SHOTS`).
 Settings has "Watch the opening". To replay the first visit: remove `oasis.opening.seen` and `oasis.opening.try` from localStorage.

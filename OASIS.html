@@ -20,6 +20,10 @@
       }
     } catch (e) {}
   </script>
+  <script>
+    // coming out of the opening: its last picture covers the screen until the same sky is running here
+    try { var arr = JSON.parse(sessionStorage.getItem('oasis.arrive') || 'null'); sessionStorage.removeItem('oasis.arrive'); if (arr && Date.now() - arr.at < 60000 && /^data:image\/jpeg/.test(arr.img)) { window.OASIS_ARRIVE = arr; document.documentElement.classList.add('arriving'); } } catch (e) {}
+  </script>
   <link rel="stylesheet" href="os/css/os.css">
   <link rel="stylesheet" href="os/shell/shell.css">
   <link rel="stylesheet" href="os/shell/store.css">
@@ -27,6 +31,8 @@
 </head>
 <body>
   <canvas id="stage" tabindex="0" aria-label="OASIS world dock. Use the arrow keys to choose a world and Enter to open it."></canvas>
+
+  <script>if (window.OASIS_ARRIVE) { var av = document.createElement('div'); av.id = 'arrive'; av.style.backgroundImage = 'url(' + OASIS_ARRIVE.img + ')'; document.body.appendChild(av); }</script>
 
   <!-- top bar -->
   <header class="bar">
@@ -92,6 +98,8 @@
   <script src="os/js/core.js"></script>
   <script src="os/js/account.js"></script>
   <script src="os/js/wallet.js"></script>
+  <script src="os/js/cloud-config.js"></script>
+  <script src="os/js/account-cloud.js"></script>
   <script src="os/js/audio.js"></script>
   <script src="os/js/worlds.js"></script>
   <script src="os/js/icons.js"></script>
@@ -110,6 +118,7 @@
   <script src="worlds/aetherreach/world.js"></script>
   <script src="worlds/farpoint/world.js"></script>
   <script src="worlds/land-of-the-gods/world.js"></script>
+  <script src="worlds/balemarch/world.js"></script>
   <script src="worlds/creator-worlds/world.js"></script>
 
   <!-- shell -->
@@ -127,7 +136,9 @@
   <script src="os/shell/store.js"></script>
   <script src="os/shell/account-ui.js"></script>
   <script src="apps/huddle/bridge.js"></script>
+  <script src="os/work/work.js"></script>
   <script src="os/universe/gateway.js"></script>
+  <script src="os/universe/atlas-flat.js"></script>
   <script src="os/universe/atlas.js"></script>
   <script src="os/universe/home.js"></script>
   <script src="os/js/main.js"></script>

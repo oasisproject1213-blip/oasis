@@ -8,5 +8,5 @@
   d.write('<link rel="stylesheet" href="' + B + 'universe/universe.css">');
   if (!O.registerWorld) js('js/worlds.js');
   if (!O.art) js('js/icons.js');
-  ['universe', 'traveller', 'gateway', 'link', 'atlas'].forEach(function (f) { js('universe/' + f + '.js'); });
+  ['universe', 'traveller', 'gateway', 'link', 'atlas-flat', 'atlas'].forEach(function (f) { js('universe/' + f + '.js'); });
 })(document);

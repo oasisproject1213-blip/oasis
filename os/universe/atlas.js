@@ -223,7 +223,9 @@
     root = body; el.classList.add('uni-atlas');
     body.innerHTML = '<div class="a-stage"><canvas></canvas></div><header class="a-head"><b>Atlas</b><nav class="a-tabs"></nav><button class="a-x" aria-label="Close">' + OASIS.GLYPH.x + '</button></header><aside class="a-side"></aside><div class="a-say" role="status"></div><div class="a-read"></div>';
     stageEl = body.querySelector('.a-stage'); side = body.querySelector('.a-side');
-    try { map = Map3(body.querySelector('canvas')); map.onPick = function (id) { choose(id); sfx('tick'); }; } catch (e) { console.error(e); stageEl.classList.add('flat'); }
+    function flat() { var c = body.querySelector('canvas'), n = doc.createElement('canvas'); c.replaceWith(n); body.querySelectorAll('.a-labels').forEach(function (l) { l.remove(); }); return OASIS.AtlasFlat(n); }
+    try { map = OASIS.atlasFlat && OASIS.AtlasFlat ? flat() : Map3(body.querySelector('canvas')); } catch (e) { console.warn('[atlas] no second WebGL scene here, using the flat map', e && e.message); if (OASIS.AtlasFlat) map = flat(); else stageEl.classList.add('flat'); }
+    if (map) map.onPick = function (id) { choose(id); sfx('tick'); };
     body.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var d = b.dataset, r;
       if (b.classList.contains('a-x')) { OASIS.shell.close(); return; }
@@ -240,8 +242,8 @@
   function register() {
     var sh = OASIS.shell; if (!sh || !sh.app) return false;
     sh.app('atlas', { title: 'Atlas', kind: 'full', build: build,
-      open: function (arg) { isOpen = true; T.sync(); if (OASIS.stage) OASIS.stage.paused = true; if (arg && W[arg]) { sel = arg; tab = 'worlds'; } else if (arg) { tab = arg; sel = null; } else sel = null; setTimeout(function () { if (map) { map.focus(sel); map.start(); } }, 30); render(); },
-      close: function () { isOpen = false; if (map) map.stop(); if (OASIS.stage) OASIS.stage.paused = false; } });
+      open: function (arg) { isOpen = true; OASIS.emit('atlas', true); T.sync(); if (OASIS.stage) OASIS.stage.paused = true; if (arg && W[arg]) { sel = arg; tab = 'worlds'; } else if (arg) { tab = arg; sel = null; } else sel = null; setTimeout(function () { if (map) { map.focus(sel); map.start(); } }, 30); render(); },
+      close: function () { isOpen = false; OASIS.emit('atlas', false); if (map) map.stop(); if (OASIS.stage) OASIS.stage.paused = false; } });
     var rail = doc.querySelector('#o-tray .o-rail'), tries = 0;
     (function add() {
       rail = doc.querySelector('#o-tray .o-rail'); if (!rail) { if (tries++ < 40) setTimeout(add, 250); return; } if (rail.querySelector('[data-app="atlas"]')) return;

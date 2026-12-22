@@ -111,7 +111,7 @@
   /* ---------------------------------------------------------------- keepsakes: bound to you, felt everywhere */
   var KIND = [['blade', 'might'], ['mantle', 'guard'], ['boots', 'haste'], ['vial', 'breath'], ['coin', 'fortune'], ['lens', 'insight'], ['bell', 'might']];
   var FROM = {
-    'neon-city': ['Halcyon', 'Rain-lit', 'Last-train'], 'digital-wilds': ['Stormhide', 'Glasswood', 'Long-track'], 'shattered-expanse': ['Sunken', 'Duneborn', 'Nine-well'], 'crownlands': ['Hearthmoor', 'Oathworn', 'Winter-forged'],
+    'neon-city': ['Skyline', 'Rain-lit', 'Last-train'], 'digital-wilds': ['Stormhide', 'Glasswood', 'Long-track'], 'shattered-expanse': ['Sunken', 'Duneborn', 'Nine-well'], 'crownlands': ['Hearthmoor', 'Oathworn', 'Winter-forged'],
     'pelagic-frontier': ['Drowned', 'Trench-sung', 'Saltmere'], 'aetherreach': ['Kith-wound', 'Skyfallen', 'Thornrest'], 'farpoint': ['Quiet', 'Scatter-burnt', 'Lantern'], 'land-of-the-gods': ['Lamplit', 'Pilgrim\'s', 'Thunder-touched'], 'balemarch': ['Kiln-scarred', 'Company', 'Last-trench']
   };
   var GRADE = [['plain', '#c9ced8'], ['fine', '#7dd8a8'], ['rare', '#6fb6ff'], ['storied', '#c79bff'], ['singular', '#ffce6b']];
@@ -167,8 +167,8 @@
   var SEAM = [
     { t: 'A loose thread', x: 'OASIS is one strip with one side, and every world sits on it. That is what Ilvane says, anyway. She mends nets on the Vellani isles and says something else is fraying.',
       y: 'You feel it as you cross: a tug, like a sleeve caught on a nail.', g: [{ visits: 2, t: 'Set foot in two different worlds' }, { gates: 1, t: 'Walk through a gateway' }] },
-    { t: 'What the city kept', x: 'Halcyon throws nothing away. Somewhere in its data shards is a recording of the last time the seam moved.',
-      y: 'Static, then breathing, then a voice counting worlds. It gets to nine, and stops as though surprised.', g: [{ w: 'neon-city', n: 3, t: 'Do three things worth paying for in OASIS CITY' }] },
+    { t: 'What the city kept', x: 'The city throws nothing away. Somewhere in its old signal towers is a recording of the last time the seam moved.',
+      y: 'Static, then breathing, then a voice counting worlds. It gets to nine, and stops as though surprised.', g: [{ w: 'neon-city', n: 3, t: 'Do three things worth paying for in CYBER CITY' }] },
     { t: 'Steel remembers', x: 'The smiths of Hearthmoor fold a hair of starmetal into every royal blade. None of them know why. Their grandmothers insisted.',
       y: 'The blade hums when you hold it toward the lane. It is pointing at the sea.', g: [{ w: 'crownlands', n: 4, t: 'Earn four deeds in CROWNLANDS' }, { trades: 1, t: 'Sell goods from one world in another' }] },
     { t: 'The note in the trench', x: 'Saltmere\'s divers have a word for the song in the Sunless Trench. It means "needle".',

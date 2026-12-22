@@ -109,7 +109,7 @@
       '<h2>OASIS Credits</h2><p>One balance for every world.</p>' +
       '<div class="balance"><span class="coin"></span><b>' + Math.round(s.balance).toLocaleString('en-IN') + '</b><span class="oc-unit">OC</span></div>' +
       '<div class="stats"><div>Earned<b>' + s.earned.toLocaleString('en-IN') + '</b></div><div>Spent<b>' + s.spent.toLocaleString('en-IN') + '</b></div></div>' +
-      '<h3>How to earn</h3><p>Daily check-in +50 · discover a world +25 (once each) · cash earned in OASIS CITY converts at $100 = 1 OC.</p>' +
+      '<h3>How to earn</h3><p>Daily check-in +50 · discover a world +25 (once each) · cash earned in CYBER CITY converts at $100 = 1 OC.</p>' +
       '<h3>Recent activity</h3><ul class="ledger">' + (list || '<li>No activity yet.</li>') + '</ul>' +
       '<div class="note">Credits are a sandbox currency with no cash value. They can\'t be bought, sold or withdrawn, and are saved on this computer.</div>';
   }

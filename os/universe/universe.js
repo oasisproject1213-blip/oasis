@@ -24,7 +24,7 @@
 
   /* ---------------------------------------------------------------- the worlds and the lanes between them */
   var W = {
-    'neon-city':         { name: 'OASIS CITY',         people: 'the Halcyon wards',     hue: '#38f2ff', hue2: '#ff3fd2', base: [66, 42, 46], pos: [-3.3, 0.5, 1.1],  lanes: ['farpoint', 'crownlands', 'pelagic-frontier', 'balemarch'] },
+    'neon-city':         { name: 'CYBER CITY',         people: 'the city blocks', entry: 'worlds/neon-city/index.html',  hue: '#38f2ff', hue2: '#ff3fd2', base: [66, 42, 46], pos: [-3.3, 0.5, 1.1],  lanes: ['farpoint', 'crownlands', 'pelagic-frontier', 'balemarch'] },
     'digital-wilds':     { name: 'DIGITAL WILDS',     people: 'the hunters\' camps',   hue: '#ffb070', hue2: '#7bd88f', base: [58, 48, 66], pos: [-1.5, -0.7, 2.7], lanes: ['crownlands', 'shattered-expanse'] },
     'shattered-expanse': { name: 'SHATTERED EXPANSE', people: 'the river houses',      hue: '#f7c27a', hue2: '#e2734a', base: [44, 45, 55], pos: [1.4, -0.4, 2.8],  lanes: ['digital-wilds', 'aetherreach', 'pelagic-frontier', 'balemarch', 'land-of-the-gods'] },
     'crownlands':        { name: 'CROWNLANDS',        people: 'the folk of Hearthmoor', hue: '#ffcf6a', hue2: '#c4303c', base: [54, 46, 44], pos: [-3.0, -0.1, -1.5], lanes: ['neon-city', 'digital-wilds', 'aetherreach', 'balemarch'] },
@@ -32,14 +32,13 @@
     'aetherreach':       { name: 'AETHERREACH',       people: 'the Vellani isles',     hue: '#7fc0ff', hue2: '#ffc46a', base: [56, 62, 68], pos: [0.7, 1.5, -2.5],  lanes: ['crownlands', 'shattered-expanse', 'farpoint', 'land-of-the-gods'] },
     'farpoint':          { name: 'FARPOINT',          people: 'the station crews',     hue: '#9fb4ff', hue2: '#ff5a78', base: [48, 50, 74], pos: [3.0, 1.2, -1.5],  lanes: ['neon-city', 'pelagic-frontier', 'aetherreach'] },
     'land-of-the-gods':  { name: 'THE LAND OF THE GODS', people: 'the pilgrims of Kailasa', hue: '#f6c15e', hue2: '#e07a3c', base: [54, 60, 70], pos: [-1.2, 1.6, -2.7], lanes: ['aetherreach', 'shattered-expanse'], gift: true },
-    /* soon: news and trade already reach everyone, but there is no road there until worlds/balemarch ships: delete the flag then */
-    'balemarch':         { name: 'BALEMARCH',         people: 'the Free Companies',   hue: '#ff7a2e', hue2: '#58d6c8', base: [46, 24, 52], pos: [-3.9, 1.5, -0.3], lanes: ['neon-city', 'crownlands', 'shattered-expanse'], soon: true }
+    'balemarch':         { name: 'BALEMARCH',         people: 'the Free Companies',   hue: '#ff7a2e', hue2: '#58d6c8', base: [46, 24, 52], pos: [-3.9, 1.5, -0.3], lanes: ['neon-city', 'crownlands', 'shattered-expanse'] }
   };
   var IDS = Object.keys(W);
 
   /* what each world sends down the lanes. `gift` worlds sell nothing: things are only ever brought there. */
   var GOODS = {
-    chips:  { name: 'Halcyon chips',  from: 'neon-city',         base: 42, hue: '#38f2ff' },
+    chips:  { name: 'City chips',     from: 'neon-city',         base: 42, hue: '#38f2ff' },
     ghost:  { name: 'Ghost neon',     from: 'neon-city',         base: 26, hue: '#ff6ad5' },
     hide:   { name: 'Stormhide',      from: 'digital-wilds',     base: 34, hue: '#ffb070' },
     wood:   { name: 'Glasswood',      from: 'digital-wilds',     base: 18, hue: '#8fe0b0' },
@@ -62,7 +61,7 @@
      m multipliers and tags a world can use · d demand for goods · n what may follow [world, event, chance, lag] · r rarity weight
      k 'later' events only ever happen because another event caused them. */
   var E = {
-    blackout:   { w: 'neon-city', t: 'The Halcyon blackout', x: 'Half the ward has lost power. The signs are dead, the gangs are not.', h: [8, 18], e: [-1.2, -1.4, .2], m: { danger: 1.35, bounty: 1.3, trade: .8, weather: 'rain', tags: { blackout: 1 } }, d: { metal: .5, resin: .4 }, n: [['farpoint', 'convoy', .6, 3], ['neon-city', 'lanternfest', .4, 10]] },
+    blackout:   { w: 'neon-city', t: 'The long blackout', x: 'Half the city has lost power. The signs are dead, the gangs are not.', h: [8, 18], e: [-1.2, -1.4, .2], m: { danger: 1.35, bounty: 1.3, trade: .8, weather: 'rain', tags: { blackout: 1 } }, d: { metal: .5, resin: .4 }, n: [['farpoint', 'convoy', .6, 3], ['neon-city', 'lanternfest', .4, 10]] },
     lanternfest:{ w: 'neon-city', t: 'Night of ten thousand signs', x: 'Every sign in the city runs its first advert again. Nobody has slept.', h: [12, 24], e: [1.1, .8, .9], m: { danger: .75, bounty: 1.15, trade: 1.25, weather: 'clear', tags: { festival: 1 } }, d: { ale: .6, kelp: .4, silk: .3 }, n: [['crownlands', 'minstrels', .5, 4]] },
     ghostrace:  { w: 'neon-city', t: 'A ghost car on the ring road', x: 'It posts a faster lap every night and no camera has caught a driver.', h: [14, 30], e: [.3, -.3, 1.0], m: { danger: 1.1, bounty: 1.4, wonder: 1.3, weather: 'fog', tags: { race: 1 } }, d: { chips: .3 } },
     chipglut:   { w: 'neon-city', t: 'The chip crash', x: 'A foundry flooded the market overnight. Traders are paying to have stock taken away.', h: [10, 20], e: [-.9, -.5, 0], m: { trade: .7, tags: { crash: 1 } }, d: { chips: -.45, ghost: -.25 }, n: [['farpoint', 'refit', .5, 4]] },
@@ -97,10 +96,10 @@
 
     signal:     { w: 'farpoint', t: 'The signal repeats', x: 'The same nine seconds from past the Scatter. This time there is a pause in it, as if for an answer.', h: [18, 40], e: [.2, -.4, 2.0], m: { wonder: 1.8, bounty: 1.35, tags: { signal: 1 } }, d: { chips: .5, shard: .4 }, n: [['pelagic-frontier', 'songbelow', .45, 6], ['land-of-the-gods', 'bells', .5, 4]] },
     flare:      { w: 'farpoint', t: 'Flare season', x: 'The star is throwing fire. Crews are flying from shadow to shadow.', h: [8, 18], e: [-1.1, -.3, .9], m: { danger: 1.5, bounty: 1.3, trade: .7, weather: 'aurora', tags: { flare: 1 } }, d: { glass: .5, chips: .3 }, n: [['neon-city', 'blackout', .5, 3], ['aetherreach', 'tempest', .35, 5]] },
-    convoy:     { w: 'farpoint', k: 1, t: 'The starmetal convoy', x: 'Nine haulers in a line, running dark for Halcyon. Scrappers can count to nine.', h: [8, 16], e: [.8, -.6, .2], m: { bounty: 1.5, danger: 1.3, trade: 1.3, tags: { convoy: 1 } }, d: { ale: .5 }, n: [['neon-city', 'relit', .8, 2]] },
-    relit:      { w: 'neon-city', k: 1, t: 'The ward comes back on', x: 'Block by block, to applause. Somebody spelled FARPOINT in windows, forty floors high.', h: [8, 16], e: [1.4, 1.5, .8], m: { danger: .8, trade: 1.3, weather: 'clear', tags: { festival: 1 } }, d: { ghost: -.2 } },
+    convoy:     { w: 'farpoint', k: 1, t: 'The starmetal convoy', x: 'Nine haulers in a line, running dark for Cyber City. Scrappers can count to nine.', h: [8, 16], e: [.8, -.6, .2], m: { bounty: 1.5, danger: 1.3, trade: 1.3, tags: { convoy: 1 } }, d: { ale: .5 }, n: [['neon-city', 'relit', .8, 2]] },
+    relit:      { w: 'neon-city', k: 1, t: 'The city comes back on', x: 'Block by block, to applause. Somebody spelled FARPOINT in windows, forty floors high.', h: [8, 16], e: [1.4, 1.5, .8], m: { danger: .8, trade: 1.3, weather: 'clear', tags: { festival: 1 } }, d: { ghost: -.2 } },
     refit:      { w: 'farpoint', k: 1, t: 'Everyone is refitting', x: 'Cheap chips from the crash. Half the fleet is in pieces on the dock floor.', h: [10, 20], e: [1.2, .3, .3], m: { trade: 1.35, tags: { market: 1 } }, d: { chips: .5, metal: .2 } },
-    realbread:  { w: 'neon-city', k: 1, t: 'The bread queue', x: 'A Crownlands baker opened in the Ward. The queue has its own weather and a black market.', h: [8, 18], e: [.7, .8, .5], m: { trade: 1.25, danger: .9, tags: { market: 1 } }, d: { ale: .6 } },
+    realbread:  { w: 'neon-city', k: 1, t: 'The bread queue', x: 'A Crownlands baker opened in Cyber City. The queue has its own weather and a black market.', h: [8, 18], e: [.7, .8, .5], m: { trade: 1.25, danger: .9, tags: { market: 1 } }, d: { ale: .6 } },
     skyseed:    { w: 'digital-wilds', k: 1, t: 'A piece of sky has landed', x: 'A splinter of an isle came down in the steppe. It still floats, about a hand above the grass.', h: [14, 30], e: [.4, .1, 1.8], m: { wonder: 1.7, bounty: 1.3, tags: { ruins: 1 } }, d: { shard: -.25 } },
 
     kilnsurge:  { w: 'balemarch', t: 'The Kiln is burning white', x: 'It is forging faster than the Companies can break. The trenches have moved back twice since morning.', h: [12, 26], e: [-1.0, -1.5, .4], m: { danger: 1.5, bounty: 1.35, trade: .8, tags: { raid: 1 } }, d: { steel: .7, kelp: .6, wood: .5 }, n: [['balemarch', 'companies', .75, 2], ['crownlands', 'warorders', .5, 2], ['shattered-expanse', 'fieldglass', .4, 4]] },
