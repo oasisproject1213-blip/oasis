@@ -1,11 +1,11 @@
 <!doctype html>
-<!-- NEON CITY · district picker. One NEON CITY card on the OASIS dock opens this page; each district is its own
+<!-- OASIS CITY · more of the city. Opened from the button inside OASIS CITY; each version of the city is its own
      game folder, so nothing here can break them. Classic NEON DRIVE (play.html) is linked, never modified.
      No npm, no server: works straight from a double-click. Keys: 1 2 3 or arrows + Enter, Esc = back to OASIS. -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>CYBER CITY · choose a district</title>
+<title>OASIS CITY · more of the city</title>
 <link rel="icon" href="../../assets/brand/mobius-logo.webp">
 <style>
 @font-face { font-family: 'Pixelify Sans'; src: url('../../assets/fonts/pixelify-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
@@ -55,7 +55,7 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
 </head><body>
 <canvas id="bg" aria-hidden="true"></canvas><div class="veil"></div>
 <header>
-  <h1><small>OASIS · CYBER CITY</small>CHOOSE A DISTRICT</h1>
+  <h1><small>OASIS CITY</small>MORE OF THE CITY</h1>
   <a class="back" href="../../OASIS.html" id="back">← Back to OASIS <span style="opacity:.5">(Esc)</span></a>
 </header>
 <main id="cards"></main>
@@ -95,10 +95,10 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
   }
 
   var D = [
-    { id: 'oasis1', name: 'OASIS CITY', tag: 'First playable version', accent: '#38f2ff', href: '../oasis-city/index.html', art: cityArt,
+    { id: 'oasis1', name: 'OASIS CITY', tag: 'The city today', accent: '#38f2ff', href: '../oasis-city/index.html', art: cityArt,
       line: 'NEON DRIVE rebuilt as a neo-Tokyo megacity: wet streets, walls of neon and real crowds.',
-      feats: ['All 449 vehicles, planes, helicopters and boats', 'New light, people, trees, sea and sky', 'Shares your cash and garage with Cyber City'] },
-    { id: 'classic', name: 'CYBER CITY', tag: 'NEON DRIVE', accent: '#ffc46a', href: 'cyber-city.html', art: classicArt, classic: true,
+      feats: ['All 449 vehicles, planes, helicopters and boats', 'New light, people, trees, sea and sky', 'Shares your cash and garage with Neon Drive Classic'] },
+    { id: 'classic', name: 'NEON DRIVE CLASSIC', tag: 'The original', accent: '#ffc46a', href: 'cyber-city.html', art: classicArt, classic: true,
       line: 'NEON DRIVE, the game that started OASIS, exactly as it was.',
       feats: ['402 vehicles, helicopters, planes and boats', 'Arcade driving, cash converts to OC'] },
     { id: 'mega', name: 'THE MEGACITY', tag: 'Open district', accent: '#ff3fd2', href: '../neon-district/index.html', art: OASIS.art.neonDistrict,
@@ -106,7 +106,7 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
       feats: ['The VEYRA R: drift, nitro, hover mode, four cameras', 'Traffic, umbrella crowds, flying cars, sky rail', 'Live city controls: rain, fog, neon, day and night'] }
   ];
 
-  var last = store.get('neonCity.lastDistrict', 'classic'), sel = Math.max(0, D.findIndex(function (d) { return d.id === last; }));
+  var last = store.get('neonCity.lastDistrict', 'oasis1'), sel = Math.max(0, D.findIndex(function (d) { return d.id === last; }));
   var cards = document.getElementById('cards'), fade = document.getElementById('fade'), leaving = false;
 
   function paint(canvas, fn) {

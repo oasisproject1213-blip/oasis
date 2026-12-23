@@ -1,5 +1,5 @@
-/* OASIS CITY · shared saves. Cyber City and OASIS CITY share one save ('nd'), but this city adds 47 vehicles (id 402 and up) that Cyber City
-   does not know: an owned one in the save would stop Cyber City from starting. So the shared save only ever holds vehicles both cities know,
+/* OASIS CITY · shared saves. Neon Drive Classic and OASIS CITY share one save ('nd'), but this city adds 47 vehicles (id 402 and up) that Neon Drive Classic
+   does not know: an owned one in the save would stop Neon Drive Classic from starting. So the shared save only ever holds vehicles both cities know,
    and the extra ones live in 'oc_extra'. On start they are handed to js/save-guard.js (key 'nd_ext'), which puts them back after all add-ons ran.
    Loaded twice: before js/save-guard.js, and once more after everything. */
 (function () {

@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- NEON DRIVE build V26a: V25 + GREATER CITY (12 -> 18 blocks out; the old blocks are kept exactly; harbor and airfield move out with the edge); V25: V24 + SEAPLANES (water take-off and landing, two at the harbour piers), planes inside the hangars, ambient LED ad blimp; V24: V23 + FLYABLE AEROPLANES (7 types, takeoff/landing, crashes, bail-out); V23: V22 + AIRFIELD east of the city (1500 m runway, taxiways, apron, terminal, control tower, hangars, fuel tanks, approach and runway lights); V22: V21 + harbor polish (lit ship windows, cherry-blossom promenade with benches, kiosks and planters); V21: V20 + HARBOR (sea, quay promenade, four piers, two breakwaters with lighthouses, gantry cranes, container yards, warehouses, harbour tower, buoys, anchored container ship and cruise liner) and 11 drivable boat designs (dinghy, jet ski, speedboats, cruiser, yacht, sailboat, tug, patrol, water taxi, trawler) with wake, spray, damage and sinking, AI harbour traffic, water map and radar, helicopters ditch in the sea; V20: V19 + new motorcycle/bicycle builder (sport, super, naked, cruiser, chopper, dirt, scooter, delivery, police, BMX, road, fixie, tri) with riders; forklifts, tractor, airport tug, park cart, lawn rider, mobile crane, troop truck, riot van (353 vehicles); V19 = V18 + flatbeds (crates, pipes, container), tanker, two recovery trucks, four vans, armoured truck, street sweeper (344 vehicles); V18 = V17 + fire engine, ambulance, garbage truck, quarry tipper; V17 = V16 (helicopters, subway polish, bus/coach/truck builder) + other agents' NDX-GFX pass (sky dome, skyline, post-process grade, light bars, body shaping) -->
-<!-- CYBER CITY entry: the same page as play.html (Classic NEON DRIVE, never modified, still opens on its own) plus the OASIS graphics
+<!-- NEON DRIVE CLASSIC entry (the original city, opened from inside OASIS CITY): the same page as play.html (Classic NEON DRIVE, never modified, still opens on its own) plus the OASIS graphics
      guard. If the browser drops the 3D picture, the city restarts from your save instead of staying black. Game code: js/, unchanged. -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../os/css/world-loader.css">
 </head><body>
 <!-- OASIS loading screen (removed by js/oasis-bridge.js once the city is built) -->
-<div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">neon city</div><div class="bar"><i></i></div><div class="tip"></div></div>
+<div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">neon drive classic</div><div class="bar"><i></i></div><div class="tip"></div></div>
 <script src="../../os/js/core.js"></script><script src="../../os/js/world-loader.js"></script>
 <script>
 window.OASIS_GUARD = { lighter: function () { localStorage.setItem('nd_gfx', JSON.stringify({ q: 'low' })); } };
@@ -43,8 +43,10 @@ window.OASIS_GUARD = { lighter: function () { localStorage.setItem('nd_gfx', JSO
 <script src="../../os/js/account.js"></script>
 <script src="../../os/js/wallet.js"></script>
 <!-- the game itself: split from the original single file, code unchanged -->
+<script src="../oasis-city/oasis/one-city.js"></script>
 <script src="js/game.js"></script>
 <script src="js/cinematic.js"></script>
 <!-- OASIS integration: return button, shared OASIS Credits, error reporting -->
 <script src="js/oasis-bridge.js"></script>
+<script>(function(){var a=document.getElementById("oasis-ow");if(a){a.href="../oasis-city/index.html";a.textContent="◂ OASIS CITY";a.title="Back to OASIS CITY"}})()</script>
 </body></html>

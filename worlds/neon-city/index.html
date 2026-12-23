@@ -1,12 +1,5 @@
 <!doctype html>
-<!-- CYBER CITY doorway. Classic NEON DRIVE (cyber-city.html) is the city now. The opening flight and world gates arrive here and go
-     straight in; the game's own OPEN WORLD button also points here and gets the district picker. -->
-<html lang="en" style="background:#fff"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>CYBER CITY</title>
-<script>
-(function () {
-  var g = null; try { g = JSON.parse(sessionStorage.getItem('oasis.gate') || 'null'); sessionStorage.removeItem('oasis.gate'); } catch (e) {}
-  var arriving = g && g.to === 'neon-city' && Date.now() - g.at < 60000;
-  if (!arriving) document.documentElement.style.background = '#07050f';
-  location.replace(arriving ? 'cyber-city.html' : 'districts.html');
-})();
-</script></head><body></body></html>
+<!-- The old address of the city. Everything that still points here (older links, gates, invites) goes on to OASIS CITY.
+     The original game is cyber-city.html, reached from inside OASIS CITY. -->
+<html lang="en" style="background:#07050f"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>OASIS CITY</title>
+<script>location.replace('../oasis-city/index.html');</script></head><body></body></html>

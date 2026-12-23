@@ -103,13 +103,13 @@
     var s = OASIS.wallet.summary();
     var list = OASIS.wallet.history(25).map(function (t) {
       var w = OASIS.worlds.get(t.world);
-      return '<li><span>' + esc(t.reason) + '<small>' + esc(w ? w.name : 'OASIS') + ' · ' + new Date(t.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</small></span><span class="' + (t.amount > 0 ? 'plus' : 'minus') + '">' + (t.amount > 0 ? '+' : '') + t.amount.toLocaleString('en-IN') + '</span></li>';
+      return '<li><span>' + esc(String(t.reason).replace(/NEON CITY|CYBER CITY/g, 'OASIS CITY')) + '<small>' + esc(w ? w.name : 'OASIS') + ' · ' + new Date(t.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</small></span><span class="' + (t.amount > 0 ? 'plus' : 'minus') + '">' + (t.amount > 0 ? '+' : '') + t.amount.toLocaleString('en-IN') + '</span></li>';
     }).join('');
     $('#panel-wallet').innerHTML =
       '<h2>OASIS Credits</h2><p>One balance for every world.</p>' +
       '<div class="balance"><span class="coin"></span><b>' + Math.round(s.balance).toLocaleString('en-IN') + '</b><span class="oc-unit">OC</span></div>' +
       '<div class="stats"><div>Earned<b>' + s.earned.toLocaleString('en-IN') + '</b></div><div>Spent<b>' + s.spent.toLocaleString('en-IN') + '</b></div></div>' +
-      '<h3>How to earn</h3><p>Daily check-in +50 · discover a world +25 (once each) · cash earned in CYBER CITY converts at $100 = 1 OC.</p>' +
+      '<h3>How to earn</h3><p>Daily check-in +50 · discover a world +25 (once each) · cash earned in OASIS CITY converts at $100 = 1 OC.</p>' +
       '<h3>Recent activity</h3><ul class="ledger">' + (list || '<li>No activity yet.</li>') + '</ul>' +
       '<div class="note">Credits are a sandbox currency with no cash value. They can\'t be bought, sold or withdrawn, and are saved on this computer.</div>';
   }

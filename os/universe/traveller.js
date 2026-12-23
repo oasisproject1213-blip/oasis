@@ -60,7 +60,7 @@
       T.count[id] = (T.count[id] || 0) + 1; T.visits[id] = T.visits[id] || t.at;
       if (/^discover:/.test(t.id)) { T.count[id]--; return; }                    // opening a card isn't a deed
       gain(8 + Math.min(80, t.amount)); push(id, [0.25, 0.3, 0.2]);
-      note(t.reason, id);
+      note(String(t.reason).replace(/NEON CITY|CYBER CITY/g, 'OASIS CITY'), id);
     });
     check(); save();
   }
@@ -168,7 +168,7 @@
     { t: 'A loose thread', x: 'OASIS is one strip with one side, and every world sits on it. That is what Ilvane says, anyway. She mends nets on the Vellani isles and says something else is fraying.',
       y: 'You feel it as you cross: a tug, like a sleeve caught on a nail.', g: [{ visits: 2, t: 'Set foot in two different worlds' }, { gates: 1, t: 'Walk through a gateway' }] },
     { t: 'What the city kept', x: 'The city throws nothing away. Somewhere in its old signal towers is a recording of the last time the seam moved.',
-      y: 'Static, then breathing, then a voice counting worlds. It gets to nine, and stops as though surprised.', g: [{ w: 'neon-city', n: 3, t: 'Do three things worth paying for in CYBER CITY' }] },
+      y: 'Static, then breathing, then a voice counting worlds. It gets to nine, and stops as though surprised.', g: [{ w: 'neon-city', n: 3, t: 'Do three things worth paying for in OASIS CITY' }] },
     { t: 'Steel remembers', x: 'The smiths of Hearthmoor fold a hair of starmetal into every royal blade. None of them know why. Their grandmothers insisted.',
       y: 'The blade hums when you hold it toward the lane. It is pointing at the sea.', g: [{ w: 'crownlands', n: 4, t: 'Earn four deeds in CROWNLANDS' }, { trades: 1, t: 'Sell goods from one world in another' }] },
     { t: 'The note in the trench', x: 'Saltmere\'s divers have a word for the song in the Sunless Trench. It means "needle".',

@@ -55,8 +55,8 @@
     /* a: {body,x,y,z,yaw,clip,t,clipB,tB,mix,scale,pitch,roll,tint} */
     X.add = function (a) {
       var dx = a.x - cam.x, dz = a.z - cam.z, dy = a.y - cam.y, d = Math.sqrt(dx * dx + dz * dz + dy * dy) * fov; if (d > 210 && !a.always) return; if (d > 14 && !a.always && dx * cf.x + dz * cf.z + dy * cf.y < -3) return; var B = C.bodies[a.body], pk = a.look ? a.body + '#' + a.look.id : a.body, ps = pools[pk] || (pools[pk] = pool(a.body, a.look)), l = d < 13 || a.hero ? 0 : d < 38 ? 1 : 2, p = ps[l]; while (p.n >= p.max && l < 2) p = ps[++l]; if (p.n >= p.max) return;
-      var cl = C.clips[B.g], o = p.n * 4, c = cl[a.clip] || cl.idle, f = (a.t * c.fps) % c.f, f0 = Math.floor(f); if (f0 < 0) { f0 = 0; f = 0; }
-      p.at.i1.array[o] = a.x; p.at.i1.array[o + 1] = a.y; p.at.i1.array[o + 2] = a.z; p.at.i1.array[o + 3] = a.yaw; var i2 = p.at.i2.array; i2[o] = c.row + f0; i2[o + 1] = c.row + (f0 + 1) % c.f; i2[o + 2] = f - f0; i2[o + 3] = a.mix || 0; var i3 = p.at.i3.array; if (a.mix > 0.002) { var e = cl[a.clipB] || cl.idle, h = (a.tB * e.fps) % e.f, h0 = Math.max(0, Math.floor(h)); i3[o] = e.row + h0; i3[o + 1] = e.row + (h0 + 1) % e.f; i3[o + 2] = h - h0; } i3[o + 3] = a.scale || 1; var i4 = p.at.i4.array; i4[o] = a.pitch || 0; i4[o + 1] = a.roll || 0; i4[o + 2] = a.tint == null ? 0.5 : a.tint; i4[o + 3] = 0; p.n++; if (a.look) a.look.place(a, B, cl);
+      var cl = C.clips[B.g], o = p.n * 4, c = cl[a.clip] || cl.idle, f = ((a.t * c.fps) % c.f + c.f) % c.f, f0 = Math.min(c.f - 1, Math.floor(f));
+      p.at.i1.array[o] = a.x; p.at.i1.array[o + 1] = a.y; p.at.i1.array[o + 2] = a.z; p.at.i1.array[o + 3] = a.yaw; var i2 = p.at.i2.array; i2[o] = c.row + f0; i2[o + 1] = c.row + (f0 + 1) % c.f; i2[o + 2] = f - f0; i2[o + 3] = a.mix || 0; var i3 = p.at.i3.array; if (a.mix > 0.002) { var e = cl[a.clipB] || cl.idle, h = ((a.tB * e.fps) % e.f + e.f) % e.f, h0 = Math.min(e.f - 1, Math.floor(h)); i3[o] = e.row + h0; i3[o + 1] = e.row + (h0 + 1) % e.f; i3[o + 2] = h - h0; } i3[o + 3] = a.scale || 1; var i4 = p.at.i4.array; i4[o] = a.pitch || 0; i4[o + 1] = a.roll || 0; i4[o + 2] = a.tint == null ? 0.5 : a.tint; i4[o + 3] = 0; p.n++; if (a.look) a.look.place(a, B, cl);
     };
     X.end = function () { for (var k in pools) pools[k].forEach(function (p) { p.g.instanceCount = p.n; p.m.visible = p.n > 0; if (p.n) for (var a in p.at) { p.at[a].updateRange.count = p.n * 4; p.at[a].needsUpdate = true; } }); };
     X.warm = function () { Object.keys(C.bodies).forEach(function (n) { pools[n] = pools[n] || pool(n); }); };
@@ -78,8 +78,8 @@
   function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   var ACT = { phone: 'text', cup: 'drink', cig: 'idle2', bowl: 'drink' };
   C.startPeople = function () {
-    var HN = null, old = pedDraw, X = null, dt = 0.016; C.peopleReady = false;
-    C.ticks.push(function (d) { dt = d; if (X) X.end(); if (HN) { HN.gun.count = HN.g; HN.umb.count = HN.pole.count = HN.u; HN.g = HN.u = 0; HN.gun.instanceMatrix.needsUpdate = HN.umb.instanceMatrix.needsUpdate = HN.pole.instanceMatrix.needsUpdate = true; } });
+    var HN = null, old = pedDraw, X = null, dt = 0.016, acc = 0; C.peopleReady = false;
+    C.ticks.push(function (d) { acc += d; if (X) X.end(); if (HN) { HN.gun.count = HN.g; HN.umb.count = HN.pole.count = HN.u; HN.g = HN.u = 0; HN.gun.instanceMatrix.needsUpdate = HN.umb.instanceMatrix.needsUpdate = HN.pole.instanceMatrix.needsUpdate = true; } });
     var a = script('assets/anims.js').then(function () { C.loadPeople(); });
     [1, 2, 3, 4].forEach(function (n) { a = a.then(function () { return script('assets/people' + n + '.js'); }).then(function () { var L = OCA['people' + n], q = Promise.resolve(); delete OCA['people' + n]; L.forEach(function (b) { q = q.then(function () { return C.addBody(b); }).then(function () { return wait(30); }); }); return q; }).then(function () { if (n === 1) go(); }); });
     a.catch(function (e) { C.log.push('people: ' + e.message); });
@@ -87,15 +87,17 @@
     function go() {
       X = C.people = C.People(sc); C.peopleReady = true; var frame = -1;
       pedDraw = function (p, i) {
-        if (frame !== C.tickN) { frame = C.tickN; X.begin(cam); HN.g = HN.u = 0; }
+        if (frame !== C.tickN) { frame = C.tickN; dt = Math.min(0.1, acc); acc = 0; X.begin(cam); HN.g = HN.u = 0; }
         var dd = Math.hypot(p.x - pl.x, p.z - pl.z); if (dd > 200) return; p.lv = dd < 60 ? 2 : 1;
-        var A = p._a; if (!A || i === 150 && p._av !== C.avatarRev || p._f !== p.pc || p._sx !== (p.f && p.f.fem) || p._hc !== (p.f && p.f.a)) { A = p._a = X.actor(body(p, i), 0, 0, 0, 0); p._f = p.pc; p._sx = p.f && p.f.fem; p._hc = p.f && p.f.a; A.sc = 0.96 + Math.random() * 0.08; A.w = ['walk', 'walk2', 'walkcool', 'walk2', 'walkfast'][Math.floor(Math.random() * 5)]; if (i === 150) { p._av = C.avatarRev; A.w = 'walk2'; A.sc = 1; A.tint = 0.49; if (C.avatar && C.bodies[C.avatar.d.body]) { A.look = C.avatar; A.sc = C.avatar.d.h; A.tint = 0.1; } } }
+        var A = p._a; if (!A || i === 150 && p._av !== C.avatarRev || p._f !== p.pc || p._sx !== (p.f && p.f.fem) || p._hc !== (p.f && p.f.a)) { A = p._a = X.actor(body(p, i), 0, 0, 0, 0); p._f = p.pc; p._sx = p.f && p.f.fem; p._hc = p.f && p.f.a; A.sc = 0.96 + Math.random() * 0.08; A.gs = p.sp || 1.2; A.back = 1; A.px = p.x; A.pz = p.z; A.w = ['walk', 'walk2', 'walkcool', 'walk2', 'walkfast'][Math.floor(Math.random() * 5)]; if (i === 150) { p._av = C.avatarRev; A.w = 'walk2'; A.sc = 1; A.tint = 0.49; if (C.avatar && C.bodies[C.avatar.d.body]) { A.look = C.avatar; A.sc = C.avatar.d.h; A.tint = 0.1; } } }
+        /* the step rate comes from the ground really covered, so feet stay planted at any speed */
+        if (dt > 0.0005) { var mx = p.x - A.px, mz = p.z - A.pz, gv = Math.hypot(mx, mz) / dt; if (gv < 14) { A.gs += (gv - A.gs) * Math.min(1, dt * 10); if (gv > 0.2) A.back = mx * Math.sin(A.yaw) + mz * Math.cos(A.yaw) < 0 && i === 150 ? -1 : 1; } A.px = p.x; A.pz = p.z; }
         var dead = p.dead > 0, h = p.hh != null ? p.hh : p.pa ? (p.sg > 0 ? Math.PI : 0) : (p.sg > 0 ? Math.PI / 2 : 3 * Math.PI / 2), mv = !dead && p.go && !p.idle, yaw = Math.PI - h, pr = p.L && p.L.pr;
         var dy = ((yaw - A.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; A.yaw = Math.abs(dy) > 2.5 || dd > 80 ? yaw : A.yaw + dy * Math.min(1, dt * 9); A.x = p.x; A.y = (p.by || 0); A.z = p.z; A.scale = A.sc * (p.sc || 1) * (dd > 176 ? Math.max(0.01, (200 - dd) / 24) : 1); A.pitch = A.roll = 0;
         if (dead || p.lie) { var fl = dead ? Math.min(1, p.fall || 0) : 1; A.pitch = -1.5 * fl; A.y -= 0.82 * fl; A.play('idle', 0.1); A.rate = dead ? 0.02 : 0.4; }
         else if ((p.gn || i === 150 && onFoot && wpn >= 0 && !inShop) && !mv) { A.rate = 1; A.play('photo', 0.15); }
         else if (!mv && !p.sit && !p.pz && !p.chat && S.rain && !inShop && !UG && i !== 150 && !p.cm && i % 5 < 2 && dd < 90) { A.rate = 1; A.play('umbrella', 0.3); }
-        else if (mv) A.loco(Math.max(0.3, p.sp || 1.2), { walk: A.w });
+        else if (mv) { A.loco(Math.max(0.3, A.gs), { walk: A.w }); A.rate *= A.back; }
         else { var c = p.sit ? 'sit' : p.pz === 4 || p.pz === 6 && !p.go ? 'crouch' : p.pz === 3 || p.pz === 17 || p.pz === 19 ? 'cheer' : p.pz === 18 ? 'dance' : p.pz === 16 ? 'wave' : p.pz === 1 || p.pz === 11 ? 'photo' : p.chat ? (i & 1 ? 'talk' : 'listen') : ACT[pr] || (p.f && p.f.phone ? 'phone' : ['idle', 'idle2', 'look', 'idle'][i & 3]); A.rate = 1; A.play(c, 0.3); }
         A.hero = i === 150; A.step(dt); X.add(A); var gun = !dead && !p.lie && (p.gn || i === 150 && onFoot && wpn >= 0 && !inShop); if (gun || (S.rain && !inShop && !UG && !dead && !p.lie && !p.sit && i !== 150 && !p.cm && i % 5 < 2 && dd < 90)) held(A, gun, i);
       };

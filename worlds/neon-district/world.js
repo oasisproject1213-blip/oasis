@@ -40,11 +40,11 @@
     for (i = 0; i < 170; i++) { var x0 = r() * w, y0 = r() * h; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - 3, y0 + 14); ctx.stroke(); }
     ctx.restore();
   }
-  // Since 2026-11-29 the megacity is a district of NEON CITY (picked in worlds/neon-city/districts.html),
+  // Since 2026-11-29 the megacity is a part of OASIS CITY (picked in worlds/neon-city/districts.html),
   // so it has no dock card of its own. It stays registered (hidden) so invites and history still resolve.
   OASIS.art = OASIS.art || {}; OASIS.art.neonDistrict = paint;
   OASIS.registerWorld({
-    id: 'neon-district', order: 0.5, hidden: true, partOf: 'neon-city', name: 'NEON DISTRICT', status: 'playable',
+    id: 'neon-district', order: 0.5, hidden: true, partOf: 'neon-city', name: 'OASIS CITY · THE MEGACITY', status: 'playable',
     entry: 'worlds/neon-district/index.html',
     genre: 'Open city · Drive · Fly',
     tagline: 'A rain-soaked procedural megacity: walk its markets, drift its boulevards, hover over its towers.',

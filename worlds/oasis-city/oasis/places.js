@@ -9,7 +9,7 @@
   var WORLDS = [ // clockwise from north
     ['land-of-the-gods', 'LAND OF THE GODS', '#ffab3d', 'land-of-the-gods/index.html'], ['digital-wilds', 'DIGITAL WILDS', '#6dff9c', 'digital-wilds/index.html'],
     ['pelagic-frontier', 'PELAGIC FRONTIER', '#35d8ff', 'pelagic-frontier/index.html'], ['farpoint', 'FARPOINT', '#b79bff', 'farpoint/index.html'],
-    ['crownlands', 'CROWNLANDS', '#ffcf6a', 'crownlands/index.html'], ['neon-city', 'CYBER CITY', '#ff4fd0', 'neon-city/cyber-city.html'],
+    ['crownlands', 'CROWNLANDS', '#ffcf6a', 'crownlands/index.html'], ['neon-city', 'NEON DRIVE CLASSIC', '#ff4fd0', 'neon-city/cyber-city.html'],
     ['shattered-expanse', 'SHATTERED EXPANSE', '#ff8a4a', 'shattered-expanse/index.html'], ['balemarch', 'BATTLE WORLD', '#ff5148', 'balemarch/index.html'], ['aetherreach', 'AETHERREACH', '#9ed4ff', 'aetherreach/index.html']], NW = WORLDS.length;
   function lin(h) { return new THREE.Color(h).convertSRGBToLinear(); }
   function std(c, r, m) { return new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m || 0 }); }
@@ -127,7 +127,7 @@
   C.placeStep = function (dt, t) { // first in the frame's own list: people inside are added before the crowd is closed
     if (!IN.on) return; if (!inShop || !onFoot) { shut(); return; } var R = IN.room; R.step(dt, t); var a = pl.h, bob = R.float ? 0 : Math.sin(T * 9) * 0.018 * Math.min(1, Math.abs(pl.v) / 2.6);
     if (R.float) { var X = C.people, k = IN.first ? 1 : 1 - Math.exp(-6 * dt), cx = pl.x - Math.sin(a) * 4.2, cz = pl.z + Math.cos(a) * 4.2, cy = IN.y + 1.3; var q = Math.hypot(cx - R.x, cy - R.y, cz - R.z); if (q > R.r - 0.8) { q = (R.r - 0.8) / q; cx = R.x + (cx - R.x) * q; cy = R.y + (cy - R.y) * q; cz = R.z + (cz - R.z) * q; } IN.cx = IN.first ? cx : IN.cx + (cx - IN.cx) * k; IN.cy = IN.first ? cy : IN.cy + (cy - IN.cy) * k; IN.cz = IN.first ? cz : IN.cz + (cz - IN.cz) * k; IN.first = 0; lampAt(0, R.x, R.y, R.z, 60, 34, 90, 40); lampAt(1, IN.cx, IN.cy + 1, IN.cz, 9, 12, 18, 16); cam.position.set(IN.cx, IN.cy, IN.cz); cam.lookAt(pl.x + Math.sin(a) * 3, IN.y + 0.4, pl.z - Math.cos(a) * 3);
-      if (X) { if (IN.me && IN.av !== C.avatarRev) IN.me = null; var av = C.avatar && C.bodies[C.avatar.d.body] ? C.avatar : null, me = IN.me || (IN.me = X.actor(av ? av.d.body : 'Male_Adult_12', 0, 0, 0, 0)); IN.av = C.avatarRev; if (av) { me.look = av; me.scale = av.d.h; me.tint = 0.1; } me.x = pl.x; me.z = pl.z; me.y = IN.y - 0.95; me.yaw = Math.PI - a; me.pitch = Math.min(0.9, pl.v * 0.13); me.roll = Math.sin(t * 0.5) * 0.12; me.hero = 1; me.rate = 0.35; me.play(pl.v > 1 ? 'idle' : 'dance', 0.6); me.step(dt); X.add(me); } }
+      if (X && (IN.me || C.bodies.Male_Adult_12)) { if (IN.me && IN.av !== C.avatarRev) IN.me = null; var av = C.avatar && C.bodies[C.avatar.d.body] ? C.avatar : null, me = IN.me || (IN.me = X.actor(av ? av.d.body : 'Male_Adult_12', 0, 0, 0, 0)); IN.av = C.avatarRev; if (av) { me.look = av; me.scale = av.d.h; me.tint = 0.1; } me.x = pl.x; me.z = pl.z; me.y = IN.y - 0.95; me.yaw = Math.PI - a; me.pitch = Math.min(0.9, pl.v * 0.13); me.roll = Math.sin(t * 0.5) * 0.12; me.hero = 1; me.rate = 0.35; me.play(pl.v > 1 ? 'idle' : 'dance', 0.6); me.step(dt); X.add(me); } }
     else { var ey = IN.y + (IN.sit ? 1.18 : 1.66) + bob; cam.position.set(pl.x, ey, pl.z); cam.lookAt(pl.x + Math.sin(a) * 10, ey + (IN.sit ? 1.5 : 0.1), pl.z - Math.cos(a) * 10); }
     cam.updateMatrixWorld();
   };
