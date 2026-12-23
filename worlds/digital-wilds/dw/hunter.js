@@ -534,6 +534,7 @@
     R.cleaver = buildCleaver(M); R.caster = buildCaster(M);
     R.backA = new THREE.Group(); R.backA.position.set(0.16, 0.55, -0.22); R.backA.rotation.set(0.15, 0, 2.55); chest.add(R.backA);
     R.backB = new THREE.Group(); R.backB.position.set(-0.24, -0.02, -0.12); R.backB.rotation.set(0.2, 0.3, 2.9); body.add(R.backB);
+    R.backA.add(R.cleaver); R.backB.add(R.caster);   // sheathed from the start, so the warm-up before play compiles their shaders (animate() moves them to the hands later)
     /* the whole armoured body becomes one skinned mesh per material, rigidly weighted to the existing rig groups (so
        armour stays rigid and the animation code is untouched): ~45 fewer draw calls, and as many fewer shadow draws.
        The animated cloak/tabards, glow gems and weapons stay separate. */

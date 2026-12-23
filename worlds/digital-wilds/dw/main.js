@@ -364,6 +364,36 @@
     c.stage.renderer.domElement.addEventListener('wheel', function (e) { cam.zoom = U.clamp(cam.zoom + Math.sign(e.deltaY) * 0.12, 0.6, 1.8); }, { passive: true });
     setInterval(persist, 5000); window.addEventListener('beforeunload', persist);
   }
+  /* shader warm-up watcher (round 10). The kit compiles every shader the first frame needs in parallel before play
+     (stage.prepare), but much of DIGITAL WILDS joins the scene after that: the hunter's weapons (parented on the first
+     update), the first creatures sculpted in the background, the forest-kit pines, the world gate, monsters on first
+     sight. Each of those used to compile one at a time on the frame it was first drawn (seconds of freeze on Intel /
+     AMD laptop chips under D3D). Now, just before each draw, if a visible object holds a material with no program yet,
+     the kit's parallel prepare runs for the scene instead (only new shaders are built) and that frame is held, not
+     blocked, while the driver works. A material still without a program after two tries is left alone, so nothing
+     loops. Checks every frame for the first two minutes, then every tenth frame. Same shaders, same picture. */
+  function warmWatch(c) {
+    var st = c.stage, R = st.renderer, props = R.properties, tried = new Map(), runs = 0, fr = 0, t0 = performance.now(), draw = st.render;
+    if (!st.prepare || st._dwWarm) return; st._dwWarm = true;
+    function need() {
+      var hit = false;
+      try {
+        c.scene.traverseVisible(function (o) {
+          if (hit || !o.material) return;
+          var ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (var i = 0; i < ms.length; i++) { var m = ms[i], pr = props.get(m), n = tried.get(m) || 0; if (pr.currentProgram || pr.program || n >= 2) continue; /* r128 keeps it as currentProgram */ tried.set(m, n + 1); hit = true; break; }
+        });
+      } catch (e) { }
+      return hit;
+    }
+    var inPrep = false;
+    st.render = function (dt, t) {
+      if (inPrep) return draw.apply(st, arguments);   // the kit's own dry render inside prepare
+      fr++;
+      if (!st.busy && (performance.now() - t0 < 120000 || fr % 10 === 0) && need()) { runs++; DW.warmRuns = runs; inPrep = true; try { st.prepare(null).catch(function () { }); } finally { inPrep = false; } if (st.busy) return; }
+      return draw.apply(st, arguments);
+    };
+  }
   function persist() { save.potions = hunter.potions; save.weaponLv = hunter.weaponLv; save.armorLv = hunter.armorLv; save.casterLv = hunter.casterLv; K.save.set('dw', save); }
 
   function ready(c) {
@@ -613,6 +643,7 @@
 
   /* ---------------------------------------------------------------- frame */
   function update(dt, t, c) {
+    if (!c.stage._dwWarm) warmWatch(c);   // first update = first frame after the kit's warm-up
     var inp = c.input, camera = c.camera, p00 = performance.now();
     perfFrame(c);
     var dtG = hitstop > 0 ? dt * 0.08 : dt; hitstop = Math.max(0, hitstop - dt);

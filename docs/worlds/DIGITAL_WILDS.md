@@ -57,6 +57,14 @@ changing right now (`land.js`, `creatures.js`, `main.js`, `cine.js`, `tutorial.j
 > - Camp tent: its own smooth canvas material (`tentGeoC`, `tentMat`) with rib seams; round 8 had commented out the
 >   tent pole by accident, restored.
 
+> **Round 10 (2026-12-23): start-up freezes.** The kit's parallel shader warm-up (stage.prepare) ran before much of DW
+> existed, so ~25 shaders (weapons, creatures, forest-kit pines, the world gate, depth variants) compiled one by one on
+> the frames that first drew them. `main.js` `warmWatch(c)` (installed on the first update) wraps `stage.render`: if a
+> visible object holds a material with no program (`properties.get(m).currentProgram` in r128), it runs
+> `stage.prepare(null)` for the scene and holds that frame instead of drawing; each material is tried at most twice;
+> every frame for 2 min, then every 10th. `hunter.js` sheathes both weapons at build time so the first warm-up has them.
+> SwiftShader (no KHR_parallel_shader_compile): the help card appears at ~15 s instead of ~30 s, longest frame 20 s -> 9 s.
+
 ## 1. Architecture
 
 ### 1.1 Load order (index.html)
