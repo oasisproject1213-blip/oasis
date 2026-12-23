@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- NEON CITY · district picker. One NEON CITY card on the OASIS dock opens this page; each district is its own
      game folder, so nothing here can break them. Classic NEON DRIVE (play.html) is linked, never modified.
-     No npm, no server: works straight from a double-click. Keys: 1 2 or arrows + Enter, Esc = back to OASIS. -->
+     No npm, no server: works straight from a double-click. Keys: 1 2 3 or arrows + Enter, Esc = back to OASIS. -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -23,7 +23,7 @@ h1 { margin: 0; font-family: 'Pixelify Sans', monospace; font-weight: 700; font-
 h1 small { display: block; font-size: .3em; letter-spacing: .34em; color: var(--dim); font-weight: 500; margin-bottom: 10px; }
 .back { font: 600 13px 'Space Grotesk', sans-serif; letter-spacing: .08em; color: var(--ink); text-decoration: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); transition: background .2s, border-color .2s; white-space: nowrap; }
 .back:hover, .back:focus-visible { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); outline: none; }
-main { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: clamp(16px, 3.5vh, 40px) clamp(16px, 4vw, 56px) clamp(16px, 4vh, 44px); min-height: 0; }
+main { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: clamp(16px, 3.5vh, 40px) clamp(16px, 4vw, 56px) clamp(16px, 4vh, 44px); min-height: 0; }
 .card { position: relative; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; cursor: pointer; text-align: left; color: inherit; font: inherit; padding: 0; min-height: 0;
   border: 1px solid var(--line); background: rgba(14,10,28,.72); box-shadow: 0 20px 60px rgba(0,0,0,.45);
   transform: translateY(0) scale(1); transition: transform .45s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .45s; will-change: transform; }
@@ -87,10 +87,20 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
     ctx.fillStyle = '#ff3fd2'; ctx.shadowColor = '#ff3fd2'; ctx.shadowBlur = 14; ctx.fillRect(w / 2 - 22, h * 0.8, 44, 10); ctx.shadowBlur = 0;
   }
 
+  // OASIS CITY card art: a picture taken inside the game
+  var cityImg = new Image();
+  function cityArt(ctx, w, h) {
+    var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b1034'); g.addColorStop(1, '#07050f'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    if (cityImg.naturalWidth) { var k = Math.max(w / cityImg.naturalWidth, h / cityImg.naturalHeight), iw = cityImg.naturalWidth * k, ih = cityImg.naturalHeight * k; ctx.drawImage(cityImg, (w - iw) / 2, (h - ih) * 0.4, iw, ih); }
+  }
+
   var D = [
+    { id: 'oasis1', name: 'OASIS CITY', tag: 'First playable version', accent: '#38f2ff', href: '../oasis-city/index.html', art: cityArt,
+      line: 'NEON DRIVE rebuilt as a neo-Tokyo megacity: wet streets, walls of neon and real crowds.',
+      feats: ['All 449 vehicles, planes, helicopters and boats', 'New light, people, trees, sea and sky', 'Shares your cash and garage with Cyber City'] },
     { id: 'classic', name: 'CYBER CITY', tag: 'NEON DRIVE', accent: '#ffc46a', href: 'cyber-city.html', art: classicArt, classic: true,
       line: 'NEON DRIVE, the game that started OASIS, exactly as it was.',
-      feats: ['353 vehicles, helicopters, planes and boats', 'Arcade driving, cash converts to OC'] },
+      feats: ['402 vehicles, helicopters, planes and boats', 'Arcade driving, cash converts to OC'] },
     { id: 'mega', name: 'THE MEGACITY', tag: 'Open district', accent: '#ff3fd2', href: '../neon-district/index.html', art: OASIS.art.neonDistrict,
       line: 'An endless procedural megacity. Every seed is a new skyline to drift, hover and explore.',
       feats: ['The VEYRA R: drift, nitro, hover mode, four cameras', 'Traffic, umbrella crowds, flying cars, sky rail', 'Live city controls: rain, fog, neon, day and night'] }
@@ -149,6 +159,7 @@ html.reduced .card, html.reduced .card canvas { transition: none; }
   // coming back with the browser's Back button: undo the fade
   window.addEventListener('pageshow', function () { leaving = false; requestAnimationFrame(function () { fade.classList.add('off'); }); });
 
+  cityImg.onload = paintAll; cityImg.src = '../oasis-city/art/card.jpg';
   paintAll(); select(sel, false);
   requestAnimationFrame(function () { fade.classList.add('off'); });
   window.NC_DISTRICTS = { list: D, enter: enter, select: select, selected: function () { return D[sel].id; } };

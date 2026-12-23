@@ -1,0 +1,44 @@
+/* =====================================================================================
+   OASIS CITY · nature: real branching trees with leaf cards, in place of the faceted blossom balls and paper palms.
+   Trees keep the exact positions of the game's own, so collisions and layouts stay true.
+   ===================================================================================== */
+(function () {
+  'use strict';
+  var C = window.OC;
+  function cvs(w, h, f) { var c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return new THREE.CanvasTexture(c); }
+  function leafTex() {
+    return cvs(512, 512, function (g) { var r = C.rng(12); g.clearRect(0, 0, 512, 512);
+      for (var b = 0; b < 26; b++) { var a = r() * 6.283, d = Math.sqrt(r()) * 165, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d; g.strokeStyle = 'rgba(70,52,36,1)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(256, 256); g.lineTo(x, y); g.stroke(); }
+      for (var i = 0; i < 620; i++) { a = r() * 6.283; d = Math.pow(r(), 0.55) * 226; x = 256 + Math.cos(a) * d; y = 256 + Math.sin(a) * d; var s = 9 + r() * 11, v = 95 + r() * 125 | 0; g.save(); g.translate(x, y); g.rotate(a + (r() - 0.5) * 2.2); g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.62, s, 0); g.quadraticCurveTo(0, s * 0.62, -s, 0); g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.stroke(); g.restore(); } });
+  }
+  function treeGeo(seed, H, far) {
+    var r = C.rng(seed), P = [], N = [], V = [], T = [], I = [], v = 0, tips = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+    function limb(a, b, r0, r1, seg) { var d = b.clone().sub(a).normalize(); q.setFromUnitVectors(up, d); for (var e = 0; e < 2; e++) for (var i = 0; i <= seg; i++) { var t = i / seg * 6.28318, n = new THREE.Vector3(Math.cos(t), 0, Math.sin(t)).applyQuaternion(q), p = (e ? b : a).clone().addScaledVector(n, e ? r1 : r0); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); V.push(i / seg, e); T.push(0, 0); } for (i = 0; i < seg; i++) { var o = v + i; I.push(o, o + seg + 1, o + 1, o + 1, o + seg + 1, o + seg + 2); } v += (seg + 1) * 2; }
+    function grow(p, d, len, rad, lv) { var b = p.clone().addScaledVector(d, len); limb(p, b, rad, rad * 0.68, far ? 4 : lv ? 5 : 8); if (lv >= 2) { tips.push(b); return; } tips.push(b.clone().lerp(p, 0.2)); var n = lv ? 3 : 5; for (var i = 0; i < n; i++) { var a = i / n * 6.283 + r() * 1.1, tl = lv ? 0.75 : 0.62 + r() * 0.25, nd = d.clone().multiplyScalar(1 - tl * 0.45).add(new THREE.Vector3(Math.cos(a) * tl, 0.16 + r() * 0.2, Math.sin(a) * tl)).normalize(); grow(b.clone().addScaledVector(d, -len * 0.18 * r()), nd, len * (0.55 + r() * 0.2), rad * 0.55, lv + 1); } }
+    grow(new THREE.Vector3(0, 0, 0), new THREE.Vector3((r() - 0.5) * 0.08, 1, (r() - 0.5) * 0.08).normalize(), H * 0.36, H * 0.021, 0);
+    var c = new THREE.Vector3(); tips.forEach(function (t) { c.add(t); }); c.multiplyScalar(1 / tips.length); c.y -= H * 0.08;
+    tips.forEach(function (t, k) { if (far && k % 2) return; var m = far ? 1 : 3; for (var j = 0; j < m; j++) { var s = H * (far ? 0.30 : 0.155 + r() * 0.07), o = t.clone().add(new THREE.Vector3((r() - 0.5), (r() - 0.35) * 0.8, (r() - 0.5)).multiplyScalar(H * 0.13)), e = new THREE.Euler(r() * 6.28, r() * 6.28, r() * 6.28), ax = new THREE.Vector3(s, 0, 0).applyEuler(e), ay = new THREE.Vector3(0, s, 0).applyEuler(e); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (w) { var p = o.clone().addScaledVector(ax, w[0]).addScaledVector(ay, w[1]), n = p.clone().sub(c).normalize(); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); V.push((w[0] + 1) / 2, (w[1] + 1) / 2); T.push(1, r()); }); I.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; } });
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g;
+  }
+  C.buildTrees = function () {
+    var lt = leafTex(); lt.anisotropy = 4; var TV = [treeGeo(3, 1, 0), treeGeo(8, 1, 0)], TF = [treeGeo(3, 1, 1), treeGeo(8, 1, 1)], wind = 'if (aT.x > 0.5) { vec4 ip = instanceMatrix * vec4(position, 1.0); float w = sin(uTime * 1.3 + ip.x * 0.4 + ip.z * 0.3) * 0.010 + sin(uTime * 3.7 + aT.y * 40.0) * 0.006; transformed.x += w * (1.0 + uRain); transformed.z += w * 0.7; } ';
+    var tm = C.lit(new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }), { key: 'tree', uniforms: { tLeaf: { value: lt } }, vpars: 'attribute vec2 aT; attribute float aTone; varying vec4 vT; varying vec2 vLu; uniform float uTime, uRain;', vert: 'vT = vec4(aT, aTone, position.y); vLu = uv;' + wind,
+      fpars: 'uniform sampler2D tLeaf; varying vec4 vT; varying vec2 vLu; vec3 wNl;', diffuse: 'if (vT.x > 0.5) { vec4 l = texture2D(tLeaf, vLu); if (l.a < 0.42) discard; float v = l.r / max(l.a, 0.01); vec3 g = vT.z < 0.5 ? vec3(0.060, 0.105, 0.022) : vT.z < 1.5 ? vec3(0.23, 0.15, 0.022) : vT.z < 2.5 ? vec3(0.085, 0.120, 0.030) : vec3(0.30, 0.125, 0.165); g *= 0.75 + 0.5 * vT.y; diffuseColor.rgb = g * v * v * 2.4; cityRough = 0.62; cityAO = 1.0; vec3 vn = normalize(inverseTransformDirection(vNormal, viewMatrix)); cityN = vn; cityEm = diffuseColor.rgb * uBounce * 0.6; } else { vec4 b = texture2D(tNoise, vec2(vLu.x * 0.25, vWP.y * 0.12)); diffuseColor.rgb = vec3(0.085, 0.066, 0.05) * (0.5 + 1.0 * b.g); cityRough = 0.95; }' });
+    var td = C.depth({ key: 'tree', side: THREE.DoubleSide, uniforms: { tLeaf: { value: lt } }, vpars: 'attribute vec2 aT; varying vec2 vLu; varying float vTx; uniform float uTime, uRain;', vert: 'vLu = uv; vTx = aT.x;' + wind, fpars: 'uniform sampler2D tLeaf; varying vec2 vLu; varying float vTx;', frag: 'if (vTx > 0.5 && texture2D(tLeaf, vLu).a < 0.42) discard;' });
+    var L = [], r = C.rng(41), hide = [TRF, TRC1, TRC2], palmT = null, palmF = null, M = new THREE.Matrix4(), V = new THREE.Vector3();
+    tp.forEach(function (q) { L.push([q[0], 0, q[1], 5.4 + r() * 2.2, q[2] < 0.55 ? 3 : 0, r() * 6.28]); });
+    sc.children.forEach(function (o) { if (!o.isInstancedMesh) return; var p = o.geometry.parameters || {}; if (o.geometry.type === 'CylinderGeometry' && p.radiusTop === 0.16 && p.radiusBottom === 0.3 && p.height === 1) palmT = o; if (o.instanceMatrix.count === 300 && o.userData.stat && o.material.vertexColors && o.geometry.attributes.color) hide.push(o); });
+    if (palmT) { palmF = sc.children[sc.children.indexOf(palmT) + 1]; for (var i = 0; i < palmT.count; i++) { palmT.getMatrixAt(i, M); V.setFromMatrixPosition(M); L.push([V.x, 0, V.z, 7.5 + r() * 3, r() < 0.2 ? 1 : 0, r() * 6.28]); } hide.push(palmT, palmF); }
+    hide.forEach(function (o) { o.material.visible = false; o.castShadow = false; });
+    // 80 m cells; the two nearest rings use the full tree, the rest a light one
+    var cells = {}; L.forEach(function (t) { var k = Math.round(t[0] / 80) + ':' + Math.round(t[2] / 80); (cells[k] = cells[k] || []).push(t); });
+    function pool(g0, n, near) { var g = new THREE.BufferGeometry(); g.index = g0.index; ['position', 'normal', 'uv', 'aT'].forEach(function (k) { g.attributes[k] = g0.attributes[k]; }); var im = new THREE.InstancedMesh(g, tm, n); g.setAttribute('aTone', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); im.frustumCulled = false; im.count = 0; im.castShadow = near; im.receiveShadow = true; im.customDepthMaterial = td; im.userData.stat = 1; sc.add(im); return im; }
+    var NV = [pool(TV[0], 90, true), pool(TV[1], 90, true)], FV = [pool(TF[0], 420, false), pool(TF[1], 420, false)], lx = 1e9, lz = 1e9, Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3();
+    C.trees = L; C.ticks.push(function () {
+      var px = cam.position.x, pz = cam.position.z; if (Math.hypot(px - lx, pz - lz) < 12) return; lx = px; lz = pz; NV.concat(FV).forEach(function (m) { m.count = 0; });
+      var cx = Math.round(px / 80), cz = Math.round(pz / 80);
+      for (var i = -5; i <= 5; i++) for (var j = -5; j <= 5; j++) { var c = cells[(cx + i) + ':' + (cz + j)]; if (c) for (var k = 0; k < c.length; k++) { var t = c[k], d = Math.hypot(t[0] - px, t[2] - pz); if (d > 400) continue; var v = (k + cx + i) & 1, m = d < 62 && NV[v].count < 90 ? NV[v] : FV[v]; if (m.count >= m.instanceMatrix.count) continue; M.compose(V.set(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, t[5]), S.set(t[3], t[3], t[3])); m.setMatrixAt(m.count, M); m.geometry.attributes.aTone.array[m.count++] = t[4]; } }
+      NV.concat(FV).forEach(function (m) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aTone.needsUpdate = true; });
+    });
+  };
+})();
