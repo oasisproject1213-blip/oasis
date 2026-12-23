@@ -19,21 +19,22 @@
     var reduced = function () { return OASIS.settings.get('reducedMotion'); };
 
     /* ---------- the strip ---------- */
-    var stripMat = OASIS.makeMobiusMaterial();
+    var look = OASIS.makeDockLook ? OASIS.makeDockLook(stage) : { material: OASIS.makeMobiusMaterial() };   // how the background lights it: dock-look.js
+    var stripMat = look.material;
     var stripW = 0;
     var strip = new THREE.Mesh(new THREE.BufferGeometry(), stripMat);
     var aura = new THREE.Mesh(new THREE.BufferGeometry(), OASIS.makeMobiusAuraMaterial(stripMat));   // the glow halo
     aura.renderOrder = 0.5; aura.visible = false; strip.add(aura);   // the halo read as a flat ghost sheet edge-on: bloom gives the glow now
     function buildStrip() {   // dense mesh: 960 x 28 keeps the twist silky even at 4K
       var w = 0.62 * (OASIS.settings.get('mobiusWidth') || 1); if (w === stripW) return; stripW = w;
-      strip.geometry.dispose(); strip.geometry = OASIS.makeMobiusBandGeometry(RING, w, w * 0.075, 960, 28);
-      aura.geometry.dispose(); aura.geometry = OASIS.makeMobiusGeometry(RING, w * 2.0, 480, 12);
+      strip.geometry.dispose(); strip.geometry = OASIS.makeMobiusBandGeometry(RING, w, w * 0.075, stage.light ? 640 : 960, stage.light ? 14 : 28);
+      aura.geometry.dispose(); aura.geometry = OASIS.makeMobiusGeometry(RING, w * 2.0, 480, 12); if (look.build) look.build(RING, w);
     }
     buildStrip();
     OASIS.on('settings', function (s) { if (s.key === 'mobiusWidth' || s.key === '*') buildStrip(); });
     var stripPivot = new THREE.Group();      // pose (boot logo pose <-> dock pose)
     var stripSpin = new THREE.Group();       // spins with scrolling
-    stripSpin.add(strip); stripPivot.add(stripSpin); scene.add(stripPivot);
+    stripSpin.add(strip); if (look.sea) stripSpin.add(look.sea); stripPivot.add(stripSpin); scene.add(stripPivot);
 
     /* ---------- cards ---------- */
     var dockRoot = new THREE.Group(); scene.add(dockRoot);
@@ -293,7 +294,7 @@
       var charge = overdrive(dt, t);
       stripMat.uniforms.uGlow.value = (0.9 + Math.min(0.25, speedSm * 0.04) + charge * 0.25 + boost * 0.25) * (OASIS.settings.get('mobiusGlow') || 1) * (stage.dayDim || 1);
       stripMat.uniforms.uBoost.value = boost;
-      OASIS.driveMobius(stripMat, t);
+      OASIS.driveMobius(stripMat, t); if (look.update) look.update(dt);
       OASIS.mobiusState.hue = hue; OASIS.mobiusState.shift = stripMat.uniforms.uShift.value; OASIS.mobiusState.mode = stripMat.uniforms.uMode.value; OASIS.mobiusState.time = t;
       OASIS.driveMobius(frameMat, t + 1.5);
       frameMat.uniforms.uTime.value = t * 1.6;
@@ -336,7 +337,7 @@
       frame.scale.copy(fc.scale);
       frameMat.uniforms.uOpacity.value = fc.material.opacity * 0.7;
       frame.visible = fc.visible;
-      pool.material.opacity = (stage.wallMat.uniforms.uMode.value > 4.5 ? 0.0 : 0.05) * U.clamp(intro, 0, 1);
+      pool.material.opacity = (look.sea || stage.wallMat.uniforms.uMode.value > 4.5 ? 0.0 : 0.05) * U.clamp(intro, 0, 1);
 
       // camera: gentle parallax + FOV punch spring
       mouse.sx = U.damp(mouse.sx, reduced() ? 0 : mouse.x, 3, dt); mouse.sy = U.damp(mouse.sy, reduced() ? 0 : mouse.y, 3, dt);

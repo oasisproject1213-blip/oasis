@@ -26,6 +26,7 @@
     'float n31(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); vec2 o=vec2(37.,17.)*i.z; return mix(noise(i.xy+f.xy+o), noise(i.xy+f.xy+o+vec2(37.,17.)), f.z); }',
     'float f31(vec3 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*n31(p); p=p*2.07+vec3(3.1,1.3,2.7); a*=.5; } return s; }',
     'vec3 gSD, gMD, gSC; float gDay, gGold, gNight, gMoon;',
+    '#ifdef CLOUDTEX', 'uniform sampler2D tCl0, tCl1; uniform vec3 uCl;', '#endif',   // clouds drawn beforehand (SkyClouds below): lowest and highest point covered, how far between the last two
     'const float HZ=.34;',
     'vec3 skyDir(vec2 s, float asp){ return normalize(vec3((s.x-.5)*asp*1.25, (s.y-HZ)*1.12, 1.)); }',
     // the air itself, with sun and moon glow: cheap, so the sea can look it up too
@@ -46,24 +47,27 @@
     '  float f=exp(-t0*.055); return vec4(a*f, (1.-T)*f); }',
     'vec3 aurora(vec3 d){ vec3 c=vec3(0.); for(int i=0;i<3;i++){ float fi=float(i); vec2 q=d.xz/(d.y+.22)*(1.+fi*.35); float r=noise(vec2(q.x*1.1+uTime*.03,q.y*.4+fi*7.)); float b=exp(-pow((q.y-1.9-r*1.6-fi*.5)*1.7,2.)); float ray=.45+.55*noise(vec2(q.x*9.+uTime*.15,fi*3.+uTime*.05)); c+=mix(vec3(.12,.85,.52),vec3(.48,.25,.92),clamp(d.y*2.2+fi*.15,0.,1.))*b*ray; } return c*smoothstep(.03,.2,d.y)*.30; }',
     'float seaH(vec2 p, float t, int o){ float a=.55,s=0.; for(int i=0;i<7;i++){ if(i>=o) break; float n=noise(p+vec2(t*.55,t*.32)*(mod(float(i),2.)<.5?1.:-1.)); n=1.-abs(n*2.-1.); s+=a*n*n; p=mat2(.8,.6,-.6,.8)*p*1.93; a*=.48; } return s; }',
+    'vec2 skySun(){ return vec2(mix(.06,.94,uSun.y), HZ+uSun.x*.5); } vec2 skyMoon(){ return vec2(mix(.08,.92,uMoon.y), HZ+uMoon.x*.46); }',
+    'void skySetup(float asp){ float e=uSun.x; gDay=smoothstep(-.1,.28,e); gGold=exp(-pow((e-.02)/.15,2.)); gNight=1.-smoothstep(-.22,.03,e);',
+    '  gSD=skyDir(skySun(),asp); gMD=skyDir(skyMoon(),asp); gMoon=smoothstep(-.05,.06,uMoon.x)*gNight; gSC=mix(vec3(1.,.42,.13), vec3(1.,.93,.82), smoothstep(0.,.4,e)); }',
     'vec3 livingSky(vec2 uv, vec2 p, float t){',
-    '  float asp=uRes.x/uRes.y, e=uSun.x; gDay=smoothstep(-.1,.28,e); gGold=exp(-pow((e-.02)/.15,2.)); gNight=1.-smoothstep(-.22,.03,e);',
-    '  vec2 sunPos=vec2(mix(.06,.94,uSun.y), HZ+e*.5), moonPos=vec2(mix(.08,.92,uMoon.y), HZ+uMoon.x*.46);',
-    '  gSD=skyDir(sunPos,asp); gMD=skyDir(moonPos,asp); gMoon=smoothstep(-.05,.06,uMoon.x)*gNight; gSC=mix(vec3(1.,.42,.13), vec3(1.,.93,.82), smoothstep(0.,.4,e));',
+    '  float asp=uRes.x/uRes.y, e=uSun.x; skySetup(asp); vec2 sunPos=skySun(), moonPos=skyMoon();',
     '  vec3 d=skyDir(uv,asp); float y=clamp((uv.y-HZ)/(1.-HZ),0.,1.); vec2 ds=(uv-sunPos)*vec2(asp,1.), dm=(uv-moonPos)*vec2(asp,1.); float dsun=length(ds), dmo=length(dm), sunUp=smoothstep(-.12,.02,e);',
     '  vec3 col;',
     '  if(uv.y>=HZ){ col=air(d);',
     '    if(gNight>.001){ float sv=smoothstep(0.,.12,y)*gNight*uFlags.y*(1.-uLife.z*.6);',
-    '      vec2 q=vec2(p.x*.86+p.y*.5, p.y*.86-p.x*.5+.1); float band=exp(-pow(q.y*3.0+.35*sin(q.x*2.0),2.)); float neb=fbm(q*2.6+vec2(t*.003,0.)), fine=fbm(q*11.+2.), dust=fbm(q*vec2(5.,9.)+4.);',
-    '      vec3 mw=mix(vec3(.20,.17,.42),vec3(.15,.32,.52),neb)*band*(.10+.55*neb*neb*2.); mw+=vec3(.92,.74,.72)*exp(-pow(q.y*7.+.8*sin(q.x*2.),2.))*pow(fine,2.)*.75; mw*=1.-band*smoothstep(.46,.68,dust)*.85; col+=mw*sv*.85;',
+    '      vec2 q=vec2(p.x*.86+p.y*.5, p.y*.86-p.x*.5+.1); float band=exp(-pow(q.y*3.0+.35*sin(q.x*2.0),2.)); if(band>.002){ float neb=fbm(q*2.6+vec2(t*.003,0.)), fine=fbm(q*11.+2.), dust=fbm(q*vec2(5.,9.)+4.);',
+    '      vec3 mw=mix(vec3(.20,.17,.42),vec3(.15,.32,.52),neb)*band*(.10+.55*neb*neb*2.); mw+=vec3(.92,.74,.72)*exp(-pow(q.y*7.+.8*sin(q.x*2.),2.))*pow(fine,2.)*.75; mw*=1.-band*smoothstep(.46,.68,dust)*.85; col+=mw*sv*.85; }',
     '      for(int i=0;i<3;i++){ float fi=float(i), cs=mix(3.2,11.,fi*.5); vec2 g=uv*uRes/cs+fi*31.; vec2 id=floor(g), f=fract(g)-.5; float s=h21(id); vec2 o=(vec2(h21(id+3.),h21(id+8.))-.5)*.6; float on=step(mix(.955,.990,fi*.5)-band*.02,s); float r=length(f-o); float tw=.62+.38*sin(t*(1.+h21(id+1.)*3.)+s*90.); vec3 sc=mix(vec3(.66,.80,1.),vec3(1.,.80,.60),h21(id+5.)); float core=smoothstep(mix(.42,.20,fi*.5),0.,r); core+=fi>1.5?(smoothstep(.5,0.,abs(f.x-o.x)*16.+abs(f.y-o.y))+smoothstep(.5,0.,abs(f.y-o.y)*16.+abs(f.x-o.x)))*.4:0.; col+=sc*core*on*tw*sv*mix(.45,1.5,fi*.5); }',
-    '      col+=aurora(d)*uLife.y*sv;',
+    '      if(uLife.y>.002) col+=aurora(d)*uLife.y*sv;',
     '      if(uFlags.z>.5){ for(int k=0;k<2;k++){ float fk=float(k), per=7.+fk*4., id=floor((t+fk*3.1)/per), ph=fract((t+fk*3.1)/per); vec2 a=vec2(h21(vec2(id,1.+fk))*.8+.1, .62+h21(vec2(id,5.+fk))*.33); vec2 dir=normalize(vec2(-.8+h21(vec2(id,9.))*.4,-.45)); float L=ph/.18; if(L<1.){ vec2 rel=(uv-a-dir*L*.35)*vec2(asp,1.); vec2 dd=normalize(dir*vec2(asp,1.)); float al=dot(rel,-dd), ac=length(rel+dd*al); col+=vec3(.85,.92,1.)*(step(0.,al)*smoothstep(.16,0.,al)*smoothstep(.0025,0.,ac)*2.2+exp(-length(rel)*260.)*2.5)*(1.-L)*sv; } } }',
     '    }',
-    '    float MR=.036; if(gMoon>.001){ float disk=smoothstep(MR,MR-.002,dmo); vec2 mq=dm/MR; vec3 n3=vec3(mq,sqrt(max(0.,1.-dot(mq,mq)))); float mr=smoothstep(.42,.66,fbm(dm*52.+3.)), cr=fbm(dm*190.); vec2 mg=mq*4.5; vec2 mi=floor(mg), mf=fract(mg)-.5; float rr=length(mf-(vec2(h21(mi),h21(mi+4.))-.5)*.4)/(.16+h21(mi+7.)*.22); float cra=smoothstep(1.25,1.,rr)*smoothstep(.72,1.,rr)*.35-smoothstep(1.,.4,rr)*.16; float lit=smoothstep(-.12,.45,dot(n3,normalize(vec3(-.55,.25,.72)))+cra*.25); vec3 mc=vec3(.95,.93,.88)*(.86-mr*.34+(cr-.5)*.30+cra)*(.05+1.15*lit); col=mix(col,mc*1.15,disk*gMoon); }',
+    '    float MR=.036; if(gMoon>.001 && dmo<MR){ float disk=smoothstep(MR,MR-.002,dmo); vec2 mq=dm/MR; vec3 n3=vec3(mq,sqrt(max(0.,1.-dot(mq,mq)))); float mr=smoothstep(.42,.66,fbm(dm*52.+3.)), cr=fbm(dm*190.); vec2 mg=mq*4.5; vec2 mi=floor(mg), mf=fract(mg)-.5; float rr=length(mf-(vec2(h21(mi),h21(mi+4.))-.5)*.4)/(.16+h21(mi+7.)*.22); float cra=smoothstep(1.25,1.,rr)*smoothstep(.72,1.,rr)*.35-smoothstep(1.,.4,rr)*.16; float lit=smoothstep(-.12,.45,dot(n3,normalize(vec3(-.55,.25,.72)))+cra*.25); vec3 mc=vec3(.95,.93,.88)*(.86-mr*.34+(cr-.5)*.30+cra)*(.05+1.15*lit); col=mix(col,mc*1.15,disk*gMoon); }',
     '    col+=mix(gSC,vec3(1.),.6)*smoothstep(.040,.035,dsun)*2.6*sunUp*(1.-uLife.z*.6);',
-    '    if(uFlags.x>.5){ vec4 k=clouds(d,h21(uv*uRes+fract(t)*61.)); col=col*(1.-k.a)+k.rgb; float ci=smoothstep(.50,.82,fbm(d.xz/(d.y+.10)*vec2(.55,1.5)+vec2(t*.004,0.)))*smoothstep(.05,.3,y)*(1.-k.a); col=mix(col, mix(mix(vec3(1.),vec3(1.,.50,.36),gGold),vec3(.05,.07,.12),gNight), ci*.32); }',
-    '    if(uFlags.w>.5){ for(int i=0;i<3;i++){ float fi=float(i); float x=uv.x*asp*(2.2+fi*1.1)+11.+fi*23.; float r=fbm(vec2(x*1.4,fi)); float ih=HZ+(.075-.018*fi)*smoothstep(.42,.80,fbm(vec2(x*.55,3.+fi)))*(.45+.9*r)*smoothstep(0.,.16,abs(uv.x-.5)-.03*fi); if(uv.y<ih){ vec3 f=air(normalize(vec3(d.x,.02,d.z))); vec3 rk=f*mix(.18,.34,gDay)+vec3(.004,.006,.012); col=mix(f,rk,.88-fi*.22+.1*gNight); float w=step(.9925,h21(floor(vec2(uv.x*uRes.x/1.6,uv.y*uRes.y/1.6))+fi))*smoothstep(ih,HZ,uv.y)*gNight; col+=vec3(1.,.66,.32)*w*.8; } } }',
+    '    if(uFlags.x>.5){ ',
+    '#ifdef CLOUDTEX', ' vec2 cu=vec2(uv.x,(uv.y-uCl.x)/(uCl.y-uCl.x)); vec4 k=mix(texture2D(tCl0,cu),texture2D(tCl1,cu),uCl.z);', '#else', ' vec4 k=clouds(d,h21(uv*uRes+fract(t)*61.));', '#endif',
+    ' col=col*(1.-k.a)+k.rgb; float ci=smoothstep(.50,.82,fbm(d.xz/(d.y+.10)*vec2(.55,1.5)+vec2(t*.004,0.)))*smoothstep(.05,.3,y)*(1.-k.a); col=mix(col, mix(mix(vec3(1.),vec3(1.,.50,.36),gGold),vec3(.05,.07,.12),gNight), ci*.32); }',
+    '    if(uFlags.w>.5 && uv.y<HZ+.11){ for(int i=0;i<3;i++){ float fi=float(i); float x=uv.x*asp*(2.2+fi*1.1)+11.+fi*23.; float r=fbm(vec2(x*1.4,fi)); float ih=HZ+(.075-.018*fi)*smoothstep(.42,.80,fbm(vec2(x*.55,3.+fi)))*(.45+.9*r)*smoothstep(0.,.16,abs(uv.x-.5)-.03*fi); if(uv.y<ih){ vec3 f=air(normalize(vec3(d.x,.02,d.z))); vec3 rk=f*mix(.18,.34,gDay)+vec3(.004,.006,.012); col=mix(f,rk,.88-fi*.22+.1*gNight); float w=step(.9925,h21(floor(vec2(uv.x*uRes.x/1.6,uv.y*uRes.y/1.6))+fi))*smoothstep(ih,HZ,uv.y)*gNight; col+=vec3(1.,.66,.32)*w*.8; } } }',
     '    col=mix(col, air(normalize(vec3(d.x,.012,d.z)))*1.04, exp(-y*46.)*.55);',
     '  } else {',
     // the sea: real perspective, wave normals, the sky looked up along each reflection
@@ -71,7 +75,7 @@
     '    float fr=.02+.98*pow(1.-max(dot(n,-r),0.),5.); vec3 rf=reflect(r,n); rf.y=abs(rf.y)+.01; rf=normalize(rf); vec3 sk=air(rf);',
     '    if(uFlags.x>.5){ float c2=smoothstep(.46-uLife.x*.10,.78,f31(vec3(rf.xz/(rf.y+.12)*.85+vec2(7.+t*.018,3.),1.))); sk=mix(sk, mix(mix(vec3(.95,.96,1.),vec3(1.,.48,.30),gGold),vec3(.03,.04,.07),gNight), c2*.45); }',
     '    vec3 deep=mix(vec3(.002,.007,.018), vec3(.006,.075,.135), gDay); deep=mix(deep, vec3(.035,.022,.050), gGold*.7); vec3 sss=mix(vec3(.01,.16,.17)*gDay, vec3(.26,.10,.07), gGold)*pow(h,2.)*exp(-dist*.05)*.55;',
-    '    col=deep+sss; col=mix(col,sk,fr); col+=aurora(rf)*uLife.y*gNight*uFlags.y*fr*.8;',
+    '    col=deep+sss; col=mix(col,sk,fr); if(uLife.y*gNight>.002) col+=aurora(rf)*uLife.y*gNight*uFlags.y*fr*.8;',
     '    float sg=max(dot(rf,gSD),0.), mg2=max(dot(rf,gMD),0.); col+=gSC*(pow(sg,900.)*9.+pow(sg,90.)*.55)*sunUp*smoothstep(.95,-.05,e); col+=vec3(.72,.80,1.)*(pow(mg2,700.)*3.2+pow(mg2,60.)*.10)*gMoon;',
     '    float fo=smoothstep(.70,.95,h)*exp(-dist*.09)*(.25+uLife.z); col=mix(col, mix(vec3(.75,.82,.88),vec3(1.,.66,.52),gGold)*(.06+.94*max(gDay,gGold*.7)), clamp(fo,0.,.6));',
     '    col=mix(col, air(normalize(vec3(d.x,.014,d.z))), 1.-exp(-dist*.010));',
@@ -80,6 +84,39 @@
     '  col=1.-exp(-col*1.35); col=pow(max(col,0.),vec3(.72)); return mix(vec3(dot(col,vec3(.3,.55,.15))),col,1.12);',
     '}'
   ].join('\n');
+
+  var NOISE = [
+    'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }',
+    'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);',
+    '  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }',
+    'float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*noise(p); p*=2.03; a*=.5; } return s; }'
+  ].join('\n');
+
+  /* The clouds are most of the cost of the sky (five sixths of it by day), and they are soft and slow. So they are drawn on their own,
+     smaller than the screen, a strip each frame, gathered over a few rounds, and the sky glides from one finished round to the next.
+     like: the sky material whose sun, moon and weather to follow. top: how far up to cover (1 = top of the screen) */
+  function SkyClouds(renderer, like, top) {
+    var U = like.uniforms, H0 = 0.34, make = function () { return new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false }); };
+    var T = [make(), make(), make()], a = 0, b = 1, c = 2, at = 0, n = 6, w = 4, h = 4, time = 0, round = 0;   // a: shown before, b: shown now, c: being drawn
+    var mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uTime: { value: 0 }, uRes: U.uRes, uSun: U.uSun, uMoon: U.uMoon, uFlags: U.uFlags, uLife: U.uLife, uB: { value: new THREE.Vector4(H0, top || 1, 1, 0) }, tOld: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: ['precision highp float; varying vec2 vUv; uniform vec2 uRes; uniform float uTime; uniform vec4 uB; uniform sampler2D tOld;', NOISE, SKY_FN,
+        'void main(){ float asp=uRes.x/uRes.y; skySetup(asp); vec3 d=skyDir(vec2(vUv.x,mix(uB.x,uB.y,vUv.y)),asp); float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uB.w*.61803399); vec4 k=clouds(d,j); gl_FragColor=mix(texture2D(tOld,vUv),k,uB.z); }'].join('\n') });
+    var scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad);
+    U.tCl0 = { value: null }; U.tCl1 = { value: null }; U.uCl = { value: new THREE.Vector3(H0, top || 1, 1) }; like.defines = like.defines || {}; like.defines.CLOUDTEX = 1;
+    function strip(k, of) { var y0 = Math.floor(h * k / of), y1 = Math.floor(h * (k + 1) / of), t = T[c]; mat.uniforms.uTime.value = time; mat.uniforms.tOld.value = T[b].texture; t.scissorTest = true; t.scissor.set(0, y0, w, y1 - y0); var ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(t); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.autoClear = ac; }
+    function turn(t) { var o = a; a = b; b = c; c = o; at = 0; time = t; round++; mat.uniforms.uB.value.w = round % 64; mat.uniforms.uB.value.z = 0.34; }
+    var self = {
+      mat: mat, frames: n,
+      size: function (W, H, k) { var nw = Math.max(64, Math.round(W * k)), nh = Math.max(48, Math.round(H * k * ((top || 1) - H0))); if (nw === w && nh === h) return; w = nw; h = nh; T.forEach(function (t) { t.setSize(w, h); }); self.fresh = true; },
+      // everything at once, for the first picture and after a change of size
+      all: function (t) { time = t; mat.uniforms.uB.value.z = 1; strip(0, 1); turn(t); for (var i = 0; i < 3; i++) { strip(0, 1); turn(t); } self.fresh = false; show(1); },
+      step: function (t) { if (self.fresh) return self.all(t); strip(at, self.frames); at++; var k = at / self.frames; if (at >= self.frames) { turn(t); k = 0; } show(k); },
+      dispose: function () { T.forEach(function (t) { t.dispose(); }); mat.dispose(); }, fresh: true
+    };
+    function show(k) { U.tCl0.value = T[a].texture; U.tCl1.value = T[b].texture; U.uCl.value.z = k; }
+    return self;
+  }
 
   var WALL_FRAG = [
     'precision highp float;',
@@ -167,13 +204,17 @@
     U.events().forEach(function (e) { bad += e.good ? -0.12 : 0.2; }); bad = C(bad, 0, 1); w /= ids.length;
     return v.set(C(0.25 + bad * 0.7, 0, 1), C((w - 50) / 26, 0, 1), C(bad * 1.3 - 0.35, 0, 1), 0);
   }
-  OASIS.livingSky = { glsl: SKY_FN, now: skyNow, life: skyLife };
+  OASIS.livingSky = { glsl: SKY_FN, now: skyNow, life: skyLife, Clouds: SkyClouds };
+  // graphics built into the processor: plenty for this, as long as it isn't asked to draw every pixel anew every frame
+  OASIS.lightGpu = function (gl) { try { var x = gl.getExtension('WEBGL_debug_renderer_info'), n = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; return /Intel(?!.*Arc)|Radeon(\(TM\))? (Vega|Graphics|\d{3}M)|Vega \d|Adreno|Mali|PowerVR|SwiftShader|Basic Render|llvmpipe/i.test(n); } catch (e) { return false; } };
 
   OASIS.Stage = function (canvas) {
-    var tier = OASIS.deviceTier();
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: tier !== 'low', alpha: false, powerPreference: 'high-performance' });
+    var tier = OASIS.deviceTier();   // edges are smoothed in setupPost; smoothing the canvas as well only doubled the cost
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     var maxDpr = tier === 'high' ? 2 : tier === 'balanced' ? 1.5 : 1;
-    var dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    var light = OASIS.lightGpu(renderer.getContext());
+    function ratio() { maxDpr = tier === 'high' ? 2 : tier === 'balanced' ? 1.5 : 1; if (light) maxDpr = Math.min(maxDpr, 1.25); return Math.min(window.devicePixelRatio || 1, maxDpr); }
+    var dpr = ratio();
     renderer.setPixelRatio(dpr);
     renderer.setClearColor(0x000000, 1);
 
@@ -187,11 +228,23 @@
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.999, 1.); }',
       fragmentShader: WALL_FRAG, depthTest: false, depthWrite: false
     });
-    var wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wallMat);
+    // The sky is drawn into a picture of its own (wallRT) and laid behind everything. That way it can take turns, one half a frame,
+    // or be drawn a little smaller on a slow machine, while the Möbius in front stays sharp and moves on every frame.
+    var clouds = SkyClouds(renderer, wallMat, 1), wallRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false });
+    var skyScene = new THREE.Scene(), skyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wallMat); skyQuad.frustumCulled = false; skyScene.add(skyQuad);
+    var layMat = new THREE.ShaderMaterial({ uniforms: { tSky: { value: wallRT.texture }, uTime: wallMat.uniforms.uTime }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,.999,1.); }',
+      fragmentShader: 'precision highp float; varying vec2 vUv; uniform sampler2D tSky; uniform float uTime; void main(){ vec2 q=gl_FragCoord.xy+fract(uTime)*61.; gl_FragColor=vec4(texture2D(tSky,vUv).rgb+(fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715))))-.5)*.008,1.); }', depthTest: false, depthWrite: false });
+    var wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), layMat), skyK = 1, skyParts = light ? 2 : 1, skyAt = 0, skyFresh = true, skyT = 0;
     wall.frustumCulled = false; wall.renderOrder = -10;
     scene.add(wall);
+    function skySize() { var W = window.innerWidth * dpr * api.scale, H = window.innerHeight * dpr * api.scale; wallRT.setSize(Math.max(4, Math.round(W * skyK)), Math.max(4, Math.round(H * skyK))); wallMat.uniforms.uRes.value.set(wallRT.width, wallRT.height); clouds.size(window.innerWidth, window.innerHeight, light ? 0.34 : 0.5); clouds.frames = light ? 8 : 4; skyFresh = true; }
+    function drawSky(t) {
+      var living = wallMat.uniforms.uMode.value > 4.5; if (living && wallMat.uniforms.uFlags.value.x > 0.5) clouds.step(t);
+      var parts = skyFresh ? 1 : skyParts; if (skyFresh || skyAt >= parts) skyAt = 0; if (skyAt === 0) skyT = t; wallMat.uniforms.uTime.value = skyT;
+      var h = wallRT.height, y0 = Math.floor(h * skyAt / parts), y1 = Math.floor(h * (skyAt + 1) / parts), ac = renderer.autoClear; wallRT.scissorTest = true; wallRT.scissor.set(0, y0, wallRT.width, y1 - y0); renderer.autoClear = false; renderer.setRenderTarget(wallRT); renderer.render(skyScene, skyCam); renderer.setRenderTarget(null); renderer.autoClear = ac; skyAt++; var whole = skyFresh || skyAt >= parts; skyFresh = false; if (whole && api.afterSky) api.afterSky(parts > 1);
+    }
 
-    var composer = null, bloom = null;
+    var composer = null, bloom = null, plain = null;
     function setupPost() {
       composer = null;
       if (OASIS.deviceTier() === 'low' || !THREE.EffectComposer || !THREE.UnrealBloomPass) return;
@@ -201,17 +254,19 @@
       if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) {
         var sz = renderer.getDrawingBufferSize(new THREE.Vector2());
         rt = new THREE.WebGLMultisampleRenderTarget(sz.x, sz.y, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-        rt.samples = OASIS.deviceTier() === 'high' ? 8 : 4;
+        rt.samples = OASIS.deviceTier() === 'high' && !light ? 8 : 4;
       }
       composer = new THREE.EffectComposer(renderer, rt);
       composer.addPass(new THREE.RenderPass(scene, camera));
       bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 0.72);
-      composer.addPass(bloom);
+      // on built-in graphics the glow is worked out at half the size with half the reach: as wide on the screen, for a quarter of the work
+      if (light) { bloom.separableBlurMaterials = [2, 3, 4, 5, 6].map(function (k) { return bloom.getSeperableBlurMaterial(k); }); var full = bloom.setSize; bloom.setSize = function (w, h) { full.call(bloom, w / 2, h / 2); }; }
+      composer.addPass(bloom); plain = new THREE.ShaderPass(THREE.CopyShader); composer.addPass(plain);   // plain: only when the glow is off, so the edges stay smooth without it
       applyBloom();
     }
     function applyBloom() {
       if (!bloom) return;
-      bloom.enabled = OASIS.settings.get('bloom') !== false;
+      bloom.enabled = OASIS.settings.get('bloom') !== false; plain.enabled = !bloom.enabled;
       var k = OASIS.settings.get('bloomStrength'); k = k == null ? 1 : k;
       bloom.strength = 0.38 * k * (1 - skyDay * 0.55);   // gentle: the dock should glow, not glare
       bloom.threshold = 0.8 + skyDay * 0.18;       // a bright day sky must not glow like neon
@@ -235,7 +290,8 @@
     var api = {
       bloomBoost: 0, _bb: 0,
       renderer: renderer, scene: scene, camera: camera, wallMat: wallMat,
-      updaters: [], paused: false, scale: 1,
+      updaters: [], paused: false, scale: 1, light: light,
+      sky: function () { return wallRT.texture; }, afterSky: null,   // the finished background, and a call each time it has been drawn (os/js/dock-look.js)
       setWallpaper: function (id) {
         if (OASIS.settings.get('skyMode') !== 'off') { wallMat.uniforms.uMode.value = 5; return; }
         var w = WALLPAPERS.find(function (x) { return x.id === id; }) || WALLPAPERS[0]; wallMat.uniforms.uMode.value = w.mode;
@@ -247,7 +303,7 @@
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        wallMat.uniforms.uRes.value.set(w * dpr * api.scale, h * dpr * api.scale);
+        skySize();
         if (composer) { composer.setPixelRatio ? composer.setPixelRatio(dpr * api.scale) : 0; composer.setSize(w, h); }
         OASIS.emit('resize', { w: w, h: h });
       }
@@ -257,17 +313,24 @@
       if (s.key === 'wallpaper' || s.key === 'skyMode' || s.key === '*') { api.setWallpaper(OASIS.settings.get('wallpaper')); skyTarget(); }
       if (s.key === 'skyClock') skyTarget();
       if (/^bloom/.test(s.key)) applyBloom();
-      if (s.key === 'quality' || s.key === '*') { tier = OASIS.deviceTier(); maxDpr = tier === 'high' ? 2 : tier === 'balanced' ? 1.5 : 1; dpr = Math.min(window.devicePixelRatio || 1, maxDpr); setupPost(); api.resize(); }
+      if (s.key === 'quality' || s.key === '*') { tier = OASIS.deviceTier(); dpr = ratio(); setupPost(); api.resize(); }
     });
     window.addEventListener('resize', api.resize);
     api.resize();
 
     // frame loop with adaptive resolution (keeps it smooth on weaker GPUs)
-    var last = performance.now(), slow = 0, fast = 0, elapsed = window.OASIS_ARRIVE ? OASIS_ARRIVE.t : 0;   // coming out of the opening: the same clouds, still drifting
+    var last = performance.now(), seen = 0, pace = 1 / 60, best = 0, climbed = false, elapsed = window.OASIS_ARRIVE ? OASIS_ARRIVE.t : 0;   // coming out of the opening: the same clouds, still drifting
+    function adapt(real) {   // called before drawing: a change of size empties the canvas, so it must be filled again in the same frame
+      // keep it smooth. The sky gives way first (in more turns, then a little smaller), the whole picture only after that. A quarter of a second of slow
+      // frames is enough to act; going back up takes a few seconds of fast ones, and a step that did not hold is not tried again
+      if (++seen < 40) return; if (real > 0.4) return; pace += (real - pace) * (real > 0.04 ? 0.15 : 0.06);
+      if (pace > 0.0215 && seen > 55) { if (skyParts < 3) skyParts++; else if (skyK > 0.75) skyK = Math.max(0.75, skyK - 0.125); else if (api.scale > 0.65) api.scale = Math.max(0.65, api.scale - 0.12); else { seen = 41; return; } if (climbed && seen < 400) best++; climbed = false; seen = 30; pace = 1 / 60; api.resize(); }
+      else if (pace < 0.0172 && seen > 420 + best * 600 && best < 4) { climbed = true; seen = 41; if (api.scale < 1) api.scale = Math.min(1, api.scale + 0.12); else if (skyK < 1) skyK = Math.min(1, skyK + 0.125); else if (skyParts > (light ? 2 : 1)) skyParts--; else return; api.resize(); }
+    }
     function frame(now) {
       requestAnimationFrame(frame);
       if (api.paused || document.hidden) { last = now; return; }
-      var dt = Math.min(0.05, (now - last) / 1000); last = now; elapsed += dt;
+      var real = (now - last) / 1000, dt = Math.min(0.05, real); last = now; elapsed += dt;
       wallMat.uniforms.uTime.value = OASIS.settings.get('reducedMotion') ? 0 : elapsed;
       // sky easing (about 2 s to glide from one time of day to another)
       var U2 = wallMat.uniforms, S = OASIS.settings, isSky = U2.uMode.value > 4.5;
@@ -281,12 +344,8 @@
       }
       for (var i = 0; i < api.updaters.length; i++) api.updaters[i](dt, elapsed);
       if (bloom && bloom.enabled) { var bb = api.bloomBoost || 0; if (bb !== api._bb) { api._bb = bb; applyBloom(); bloom.strength += bb * 0.5; bloom.threshold = Math.max(0.5, bloom.threshold - bb * 0.08); bloom.radius = 0.6 + bb * 0.2; } }
-      if (composer) composer.render(); else renderer.render(scene, camera);
+      adapt(real); drawSky(wallMat.uniforms.uTime.value); if (composer) composer.render(); else renderer.render(scene, camera);
       if (OASIS._capture && OASIS._capture.length) { var url = renderer.domElement.toDataURL('image/png'); OASIS._capture.splice(0).forEach(function (cb) { cb(url); }); }
-      // adapt: >24 ms frames for ~1.5 s -> drop render scale; consistently <13 ms -> raise it back
-      if (dt > 0.024) { slow++; fast = 0; } else if (dt < 0.013) { fast++; slow = 0; }
-      if (slow > 90 && api.scale > 0.75) { api.scale = Math.max(0.75, api.scale - 0.1); slow = 0; api.resize(); }
-      if (fast > 240 && api.scale < 1) { api.scale = Math.min(1, api.scale + 0.1); fast = 0; api.resize(); }
     }
     requestAnimationFrame(frame);
     // leaving for a world: hand the graphics memory over at once. If the browser brings this page back as it was, start it fresh
