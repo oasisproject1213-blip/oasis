@@ -112,7 +112,7 @@
     if (m.think <= 0) {
       m.think = 0.35 + R() * 0.45;
       var rng = Y.mode === RIFLE ? Y.range : 34; tg = nearest(m.x, m.z, 1 - m.team, rng); isP = false;
-      if (m.team && P && P.alive && !P.away) { var pd = Math.hypot(P.pos.x - m.x, P.pos.z - m.z), td = tg ? Math.hypot(tg.x - m.x, tg.z - m.z) : 1e9; if (pd < rng * 0.8 && Math.abs(P.pos.y - m.y) < 25 && (pd < td * 0.8 || R() < 0.16) && P.attackers < 9) { tg = 'player'; isP = true; } }
+      if (P && m.team !== P.team && P.alive && !P.away && !P.ghost) { var pd = Math.hypot(P.pos.x - m.x, P.pos.z - m.z), td = tg ? Math.hypot(tg.x - m.x, tg.z - m.z) : 1e9; if (pd < rng * 0.8 && Math.abs(P.pos.y - m.y) < 25 && (pd < td * 0.8 || R() < 0.16) && P.attackers < 9) { tg = 'player'; isP = true; } }
       m.tg = tg; if (isP) P.attackers++;
       // stay clear of friends
       m.sx = m.sz = 0; var l = cells[m.team].get(key(m.x, m.z)); if (l) for (i = 0; i < l.length && i < 14; i++) { var o = l[i]; if (o === m) continue; var ex = m.x - o.x, ez = m.z - o.z, e2 = ex * ex + ez * ez; if (e2 < 5 && e2 > 1e-4) { m.sx += ex / e2; m.sz += ez / e2; } }
@@ -166,14 +166,14 @@
       var s = WAR.shells[i], ox = s.x, oy = s.y, oz = s.z; s.t += dt; s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.tt -= dt;
       if (s.tt <= 0) { s.tt = s.trail; if (s.team) { FX.flame(s.x, s.y, s.z, s.size * 0.16); } else FX.glow(s.x, s.y, s.z, s.size * 0.2, 0.7, 2.1, 1.9, 0.2); FX.puff(s.x, s.y, s.z, s.size * 0.13, 0.16, 0.9); }
       var L = Math.hypot(s.x - ox, s.y - oy, s.z - oz) || 1e-3, hit = null, dir = { x: (s.x - ox) / L, y: (s.y - oy) / L, z: (s.z - oz) / L }, w = L; if (s.t > 0.04) { hit = WAR.rayHit({ x: ox, y: oy, z: oz }, dir, L + 0.4, s.team, 0.5); w = BM.ray({ x: ox, y: oy, z: oz }, dir, L); }
-      if (hit || w < L || s.y < BM.floor(s.x, s.z, s.y + 1) || s.t > s.life) { var f = hit ? hit.d : w; WAR.shells.splice(i, 1); s.x = ox + dir.x * f; s.y = oy + dir.y * f; s.z = oz + dir.z * f; FX.explode(s.x, Math.max(s.y, BM.height(s.x, s.z)), s.z, s.size, { hot: s.team }); if (hit && hit.kind !== 'man') WAR.hurt(hit, s.dmg, s.by, dir); WAR.blast(s.x, s.y, s.z, s.r, s.dmg, s.team, s.by, false, hit); if (s.end) s.end(s); }
+      if (hit || w < L || s.y < BM.floor(s.x, s.z, s.y + 1) || s.t > s.life) { var f = hit ? hit.d : w; WAR.shells.splice(i, 1); s.x = ox + dir.x * f; s.y = oy + dir.y * f; s.z = oz + dir.z * f; FX.explode(s.x, Math.max(s.y, BM.height(s.x, s.z)), s.z, s.size, { hot: s.team }); if (hit && hit.kind !== 'man' && hit.kind !== 'person') WAR.hurt(hit, s.dmg, s.by, dir); WAR.blast(s.x, s.y, s.z, s.r, s.dmg, s.team, s.by, false, hit); if (s.end) s.end(s); }
     }
   }
   WAR.blast = function (x, y, z, r, dmg, team, by, soft, skip) {
     var n = 0; WAR.men.concat(WAR.extras).forEach(function (m) { if (m.team === team || m.st === 'dead' || m.st === 'gone') return; var dx = m.x - x, dz = m.z - z, dy = m.y + 0.9 - y, d = Math.sqrt(dx * dx + dz * dz + dy * dy); if (d > r + 0.6) return; var k = 1 - 0.6 * d / (r + 0.6), l = Math.hypot(dx, dz) || 1; if (hurtMan(m, dmg * k, by, dx / l, dz / l, soft ? 3 : 5 + r * 0.7 * k)) n++; });
     WAR.tanks.forEach(function (t) { if (t.team === team || !t.alive || (skip && skip.s === t)) return; var d = Math.hypot(t.x - x, t.z - z, t.y + 1 - y) - 2.6; if (d < r) hurtTank(t, dmg * (1 - 0.5 * Math.max(0, d) / r), by); });
     WAR.giants.forEach(function (g) { if (g.team === team || !g.alive || (skip && skip.s === g)) return; var h = Math.max(g.pos.y, Math.min(g.pos.y + g.scale * 1.7, y)), d = Math.hypot(g.pos.x - x, g.pos.z - z, h - y) - g.scale * 0.2; if (d < r) g.hurt(dmg * 0.7, by); });
-    if (team === 1 && P && P.alive) { var pd = Math.hypot(P.pos.x - x, P.pos.y + 0.9 - y, P.pos.z - z); if (pd < r + 0.5) P.hurt(dmg * 0.62 * WAR.foeDmg * (1 - 0.65 * pd / (r + 0.5)), x, z, true, (r - pd) * 1.4); }
+    if (P && team !== P.team && P.alive) { var pd = Math.hypot(P.pos.x - x, P.pos.y + 0.9 - y, P.pos.z - z); if (pd < r + 0.5) P.hurt(dmg * 0.62 * (by && by[0] === '~' ? 0.3 : by && by[0] === '^' ? 0.6 : WAR.foeDmg) * (1 - 0.65 * pd / (r + 0.5)), x, z, true, Math.min(12, (r - pd) * 1.4), by); }
     if (team === 0 && WAR.on.blast) WAR.on.blast(x, y, z, r, dmg, by); return n;
   };
 
@@ -188,10 +188,11 @@
     WAR.ships.forEach(function (k) { if (k.team === team || !k.alive) return; t = sphere(o, d, k.p.x, k.p.y, k.p.z, 5 + f, bd); if (t >= 0 && t < bd) { bd = t; best = { s: k, d: t, kind: 'ship' }; } });
     WAR.giants.forEach(function (g) { if (g.team === team || !g.alive) return; var h = g.ray(o, d, bd, f); if (h && h.d < bd) { bd = h.d; best = h; } });
     if (WAR.extraTargets) WAR.extraTargets.forEach(function (e) { if (e.team === team || !e.alive) return; t = sphere(o, d, e.pos.x, e.pos.y, e.pos.z, e.r + f, bd); if (t >= 0 && t < bd) { bd = t; best = { s: e, d: t, kind: 'thing' }; } });
-    if (team === 1 && P && P.alive) { t = sphere(o, d, P.pos.x, P.pos.y + 1, P.pos.z, 0.7 + f, bd); if (t >= 0 && t < bd) best = { s: P, d: t, kind: 'player' }; }
+    WAR.others.forEach(function (q) { if (q.team === team || !q.alive || q.mech || q.away) return; t = sphere(o, d, q.pos.x, q.pos.y + 1.66, q.pos.z, 0.2 + f, bd); if (t >= 0 && t < bd) { bd = t; best = { s: q, d: t, kind: 'person', weak: true }; } t = sphere(o, d, q.pos.x, q.pos.y + 1, q.pos.z, 0.55 + f, bd); if (t >= 0 && t < bd) { bd = t; best = { s: q, d: t, kind: 'person' }; } });
+    if (P && team !== P.team && P.alive && !P.mech) { t = sphere(o, d, P.pos.x, P.pos.y + 1, P.pos.z, 0.7 + f, bd); if (t >= 0 && t < bd) best = { s: P, d: t, kind: 'player' }; }
     return best;
   };
-  WAR.hurt = function (h, dmg, by, dir) { var s = h.s; if (h.kind === 'man') return hurtMan(s, dmg * (h.weak ? 2.2 : 1), by, dir.x, dir.z); if (h.kind === 'tank') return hurtTank(s, dmg, by); if (h.kind === 'ship') return hurtShip(s, dmg, by); if (h.kind === 'giant') return s.hurt(dmg * (h.weak ? 2.5 : 1), by, h.weak); if (h.kind === 'thing') return s.hurt(dmg, by); return false; };
+  WAR.hurt = function (h, dmg, by, dir) { var s = h.s; if (h.kind === 'man') return hurtMan(s, dmg * (h.weak ? 2.2 : 1), by, dir.x, dir.z); if (h.kind === 'tank') return hurtTank(s, dmg, by); if (h.kind === 'ship') return hurtShip(s, dmg, by); if (h.kind === 'giant') return s.hurt(dmg * (h.weak ? 2.5 : 1), by, h.weak); if (h.kind === 'thing') return s.hurt(dmg, by); if (h.kind === 'person') return s.hurt(dmg, by, h.weak); return false; };
 
   /* ---------------------------------------------------------------- tanks and gunships */
   var veh = {}, MM = new T.Matrix4(), M2 = new T.Matrix4(), QQ = new T.Quaternion(), Q2 = new T.Quaternion(), VV = new V3(), ONE = new V3(1, 1, 1), NN = new V3(), UPV = new V3(0, 1, 0);
@@ -204,7 +205,9 @@
   function placeTank(t) { var x, z, n = 0; do { x = t.lane + rnd(-20, 20); z = WAR.front + (t.team ? -1 : 1) * rnd(80, 140); n++; } while (n < 10 && (BM.height(x, z) < -3 || Math.abs(z - BM.riverZ(x)) < 34 || Math.abs(z + 680) < 40)); t.x = x; t.z = z; t.y = BM.height(x, z); t.hp = t.team ? 420 * WAR.foeHp : 520; t.alive = true; t.yaw = t.team ? 0 : PI; }
   function hurtTank(t, d, by) { if (!t.alive) return false; t.hp -= d; t.hit = 1; if (t.hp > 0) return false; t.alive = false; t.wait = rnd(14, 26); FX.explode(t.x, t.y + 1, t.z, 9, { hot: true }); for (var i = 0; i < 8; i++) FX.chunk(t.x, t.y + 2, t.z, rnd(-9, 9), rnd(8, 18), rnd(-9, 9), rnd(0.3, 0.9)); WAR.blast(t.x, t.y, t.z, 6, 60, 1 - t.team, by); if (by && WAR.on.kill) WAR.on.kill({ k: 'tank', team: t.team, x: t.x, y: t.y, z: t.z }, by); return true; }
   function hurtShip(s, d, by) { if (!s.alive || s.fall) return false; s.hp -= d; if (s.hp > 0) return false; s.fall = 0.01; if (by && WAR.on.kill) WAR.on.kill({ k: 'ship', team: s.team, x: s.p.x, y: s.p.y, z: s.p.z }, by); return true; }
-  function foeSpot(team, x, z, range) { if (team && P && P.alive && !P.away && R() < 0.22 && Math.hypot(P.pos.x - x, P.pos.z - z) < range) return { x: P.pos.x + rnd(-5, 5), y: P.pos.y, z: P.pos.z + rnd(-5, 5) }; for (var i = 0; i < 24; i++) { var m = WAR.men[Math.floor(R() * WAR.men.length)]; if (m.team !== team && m.st !== 'dead' && m.st !== 'gone' && Math.hypot(m.x - x, m.z - z) < range) return m; } return null; }
+  /* the nearest person on foot this side would call an enemy: you, or a friend playing online */
+  WAR.others = []; WAR.person = function (x, z, team) { var b = null, bd = 1e9; (P ? [P] : []).concat(WAR.others).forEach(function (q) { if (!q.alive || q.away || q.ghost || q.team === team || (q !== P && q.mech)) return; var d = Math.hypot(q.pos.x - x, q.pos.z - z); if (d < bd) { bd = d; b = q; } }); return b; };
+  function foeSpot(team, x, z, range) { var W = R() < 0.22 && WAR.person(x, z, team); if (W && Math.hypot(W.pos.x - x, W.pos.z - z) < range) return { x: W.pos.x + rnd(-5, 5), y: W.pos.y, z: W.pos.z + rnd(-5, 5) }; for (var i = 0; i < 24; i++) { var m = WAR.men[Math.floor(R() * WAR.men.length)]; if (m.team !== team && m.st !== 'dead' && m.st !== 'gone' && Math.hypot(m.x - x, m.z - z) < range) return m; } return null; }
   WAR.foeSpot = foeSpot;
   function updateVehicles(dt, t) {
     var n = { h0: 0, h1: 0, g0: 0, g1: 0 };
