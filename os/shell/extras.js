@@ -1,8 +1,9 @@
 /* =====================================================================================
    OASIS EXTRAS · small tools and shortcuts on top of the Toolbox. Optional: load it after
    os/shell/tools.js and it adds itself; leave it out and nothing else changes.
-   Tools:  QR code, Sketch pad, Sound lab, Sand box, Dice and picks
-   Home:   Quick find (Ctrl + K): worlds, tools, apps, actions and quick sums
+   Tools:  QR code, Sketch pad, Sound lab, Beat maker, Sand box, Dice and picks, Picture resizer, To-do list
+   Home:   Quick find (Ctrl + K): worlds, tools, apps, actions, quick sums, and + text for a to-do.
+           Recent picks come first. It also opens the list of keyboard shortcuts.
    EXPAND quick find: (OASIS.FINDS = OASIS.FINDS || []).push(function () { return [['Name', 'Game', 'extra search words', function () { open it }]]; });
    Its libraries (lib/extras, all MIT) load only when their tool is opened.
    ===================================================================================== */
@@ -19,14 +20,13 @@
   }
   var libs = {};
   function lib(file, name, pane, ok) {   // load once, and only draw if the tool is still on screen
-    var tag = pane.firstChild;
-    function go() { if (pane.firstChild === tag) ok(window[name]); }
+    function go() { if (pane.isConnected) ok(window[name]); }
     if (window[name]) return go();
     libs[file] = libs[file] || new Promise(function (res, rej) {
       var s = doc.createElement('script'); s.src = sh.base + 'lib/extras/' + file; s.onload = res;
       s.onerror = function () { libs[file] = null; s.remove(); rej(); }; doc.head.appendChild(s);
     });
-    libs[file].then(go, function () { if (pane.firstChild === tag) pane.insertAdjacentHTML('beforeend', '<div class="o-card">This tool\'s file is missing (lib/extras/' + file + ').</div>'); });
+    libs[file].then(go, function () { if (pane.isConnected) pane.insertAdjacentHTML('beforeend', '<div class="o-card">This tool\'s file is missing (lib/extras/' + file + ').</div>'); });
   }
   function seg(attr, list, on) { return '<div class="o-seg">' + list.map(function (x) { return '<button data-' + attr + '="' + x[0] + '"' + (x[0] === on ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>'; }
   function pick(p, attr, b) { Array.prototype.forEach.call(p.querySelectorAll('[data-' + attr + ']'), function (x) { x.classList.toggle('on', x === b); }); }
@@ -102,7 +102,6 @@
       });
     }
   };
-  // the toolbox reuses one pane for every tool, so each tool listens on its own children, not on the pane
   function own(p, fn) { Array.prototype.forEach.call(p.children, function (el) { el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) fn(b); }); }); }
 
   /* =============================================================== SOUND LAB (ZzFX) */
@@ -230,7 +229,131 @@
     }
   };
 
-  TOOLS.push(qr, sketch, lab, sand, dice);
+  /* =============================================================== BEAT MAKER (16 steps, plays while the toolbox is open) */
+  var ROWS = ['Kick', 'Snare', 'Clap', 'Hat', 'Bass', 'Bell'];
+  var BEATS = {
+    House: ['x...x...x...x...', '................', '....x.......x...', '..x...x...x...x.', '..x..x....x..x..', 'x.....x.....x...'],
+    'Hip hop': ['x.....x...x.....', '....x.......x...', '................', 'x.x.x.x.x.x.x.xx', 'x.....x...x.....', '..........x...x.'],
+    Drift: ['x.....x...x..x..', '....x.......x...', '............x...', 'xxxxxxxxxxxxxxxx', 'x..x..x.x..x..x.', '....x..x....x..x'],
+    Empty: ['................', '................', '................', '................', '................', '................']
+  };
+  function grid(b) { return b.map(function (row) { return row.split('').map(function (c) { return c === 'x' ? 1 : 0; }); }); }
+  var BT = st.get('beat', null) || { bpm: 112, g: grid(BEATS.House) }, BA = null;
+  function hit(row, t, step, out) {
+    var c = BA, v = c.createGain(); v.connect(out);
+    function env(a, d) { v.gain.setValueAtTime(a, t); v.gain.exponentialRampToValueAtTime(0.0001, t + d); }
+    function osc(type, f, to, d) { var o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d * .5); o.connect(v); o.start(t); o.stop(t + d + .02); }
+    function noise(type, f, d) { var s = c.createBufferSource(), q = c.createBiquadFilter(); s.buffer = BA._noise; q.type = type; q.frequency.value = f; s.connect(q); q.connect(v); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
+    if (row === 0) { env(.9, .32); osc('sine', 150, 42, .32); }
+    if (row === 1) { env(.45, .18); noise('highpass', 1400, .18); osc('triangle', 210, 120, .14); }
+    if (row === 2) { env(.45, .16); noise('bandpass', 1700, .16); }
+    if (row === 3) { env(.16, .05); noise('highpass', 7500, .05); }
+    if (row === 4) { env(.35, .24); osc('triangle', [55, 55, 65.4, 73.4][step >> 2], 0, .24); }
+    if (row === 5) { env(.12, .5); osc('sine', [440, 523.3, 659.3, 784][(step * 7 + (step >> 2)) % 4], 0, .5); }
+  }
+  var beat = {
+    id: 'beat', name: 'Beat maker', glyph: g('<path d="M9 18V6l10-2v11.5"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>'),
+    render: function (p) {
+      p.innerHTML = '<div class="o-row" style="justify-content:space-between"><h3>Beat maker</h3><div class="o-row">' + Object.keys(BEATS).map(function (k) { return '<button class="o-btn" data-beat="' + k + '">' + k + '</button>'; }).join('') + '</div></div>' +
+        '<div data-g style="display:grid;grid-template-columns:52px repeat(16,1fr);gap:4px;align-items:center">' + ROWS.map(function (n, y) {
+          return '<span class="o-muted" style="font-size:13px">' + n + '</span>' + BT.g[y].map(function (v, x) { return '<button data-c="' + y + ',' + x + '" aria-label="' + n + ' step ' + (x + 1) + '" aria-pressed="false" style="height:36px;min-width:0;padding:0;border-radius:6px;cursor:pointer;border:1px solid var(--o-line2)"></button>'; }).join('');
+        }).join('') + '</div>' +
+        '<div class="o-row c"><button class="o-btn big pri" data-a="play">Play</button><label class="o-row"><span class="o-muted">Speed</span><input class="o-range" type="range" min="60" max="180" data-bpm><b data-v style="min-width:32px"></b></label></div>' +
+        '<p class="o-muted" style="margin:0;font-size:12px;text-align:center">Click the squares to add hits. <span class="o-kbd">Space</span> plays and stops. Your beat is saved.</p>';
+      var cells = Array.prototype.slice.call(p.querySelectorAll('[data-c]')), sp = p.querySelector('[data-bpm]'), v = p.querySelector('[data-v]'), go = p.querySelector('[data-a]'), on = false, step = 0, next = 0, timer = 0, bus = null, q = [], lit = -1;
+      function paint(x) { cells.forEach(function (b) { var c = b.dataset.c.split(','), s = +c[1]; if (x != null && s !== x) return; var full = BT.g[+c[0]][s]; b.setAttribute('aria-pressed', !!full); b.style.background = full ? 'var(--o-acc)' : s % 8 < 4 ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.04)'; b.style.filter = s === lit ? 'brightness(1.6)' : ''; }); }
+      function keep() { st.set('beat', BT); }
+      function tempo() { v.textContent = BT.bpm; sp.style.setProperty('--p', (BT.bpm - 60) / 1.2 + '%'); }
+      function stop() { on = false; clearTimeout(timer); if (bus) { bus.gain.setTargetAtTime(0, BA.currentTime, .02); bus = null; } var o = lit; lit = -1; q = []; if (o >= 0) paint(o); go.textContent = 'Play'; }
+      function run() {   // looks a little ahead, so a busy frame never makes the beat stumble
+        if (!on) return; if (!p.isConnected || sh.current() !== 'tools') return stop();
+        if (next < BA.currentTime) next = BA.currentTime + .05;
+        while (next < BA.currentTime + .18) { for (var y = 0; y < 6; y++) if (BT.g[y][step]) hit(y, next, step, bus); q.push([next, step]); next += 15 / BT.bpm; step = (step + 1) % 16; }
+        timer = setTimeout(run, 50);
+      }
+      function toggle() {
+        if (on) return stop();
+        if (OASIS.settings.get('sound') === false) { sh.toast('Sound is off in Settings', { life: 2.5 }); return; }
+        if (!BA) { BA = new (window.AudioContext || window.webkitAudioContext)(); var b = BA._noise = BA.createBuffer(1, BA.sampleRate, BA.sampleRate), d = b.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+        BA.resume(); bus = BA.createGain(); bus.gain.value = .8 * (OASIS.settings.get('volume') == null ? .7 : OASIS.settings.get('volume')); bus.connect(BA.destination);
+        on = true; step = 0; next = BA.currentTime + .06; go.textContent = 'Stop'; run();
+      }
+      this.key = function (e) { if (e.code === 'Space' && !e.repeat) { toggle(); return true; } };
+      this.frame = function () { if (!on) return; var s = -1; while (q.length && q[0][0] <= BA.currentTime) s = q.shift()[1]; if (s >= 0 && s !== lit) { var o = lit; lit = s; if (o >= 0) paint(o); paint(s); } };
+      sp.value = BT.bpm; tempo(); paint();
+      sp.addEventListener('input', function () { BT.bpm = +sp.value; tempo(); }); sp.addEventListener('change', keep);
+      own(p, function (b) {
+        if (b.dataset.c) { var c = b.dataset.c.split(','); BT.g[+c[0]][+c[1]] ^= 1; paint(+c[1]); keep(); }
+        if (b.dataset.beat) { BT.g = grid(BEATS[b.dataset.beat]); paint(); keep(); }
+        if (b.dataset.a) toggle();
+      });
+    }
+  };
+
+  /* =============================================================== PICTURE RESIZER (nothing leaves the computer) */
+  var picture = {
+    id: 'picture', name: 'Picture resizer', glyph: g('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/><circle class="f" cx="15.5" cy="9.5" r="1.3"/>'),
+    render: function (p) {
+      p.innerHTML = '<h3>Picture resizer</h3><p class="o-muted" style="margin:0">Make a picture smaller or change its type. It stays on this computer.</p>' +
+        '<label data-drop style="display:grid;place-items:center;min-height:200px;border:1px dashed var(--o-line2);border-radius:12px;cursor:pointer;overflow:hidden;text-align:center"><input type="file" accept="image/*" data-f style="position:absolute;opacity:0;width:1px;height:1px"><span data-h>Drop a picture here, or click to choose one</span><canvas data-c hidden style="max-width:100%;max-height:220px"></canvas></label>' +
+        '<div class="o-row c">' + seg('max', [['640', 'Small'], ['1280', 'Medium'], ['1920', 'Full HD'], ['0', 'Original size']], '1280') + seg('type', [['jpeg', 'JPG'], ['webp', 'WebP'], ['png', 'PNG']], 'jpeg') + '</div>' +
+        '<div class="o-muted" data-m role="status" style="text-align:center;min-height:21px"></div><div class="o-row c"><button class="o-btn big pri" data-a="save" disabled>Save picture</button></div>';
+      var f = p.querySelector('[data-f]'), c = p.querySelector('[data-c]'), h = p.querySelector('[data-h]'), m = p.querySelector('[data-m]'), b = p.querySelector('[data-a]'), drop = p.querySelector('[data-drop]'), img = null, name = '', size = 0, max = 1280, type = 'jpeg', out = null, job = 0;
+      function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+      function draw() {
+        if (!img) return; var k = max ? Math.min(1, max / Math.max(img.width, img.height)) : 1, x = c.getContext('2d'), my = ++job; b.disabled = true;
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.hidden = false; h.hidden = true;
+        if (type === 'jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (o) { if (my !== job) return; out = o; if (!o) { m.textContent = 'This picture is too big to convert here'; return; } b.disabled = false; m.textContent = img.width + ' × ' + img.height + ', ' + kb(size) + ' → ' + c.width + ' × ' + c.height + ', ' + kb(o.size); }, 'image/' + type, .86);
+      }
+      function take(file) {
+        if (!file) return; m.textContent = 'Opening…';
+        createImageBitmap(file).then(function (i) { if (img) img.close(); img = i; name = file.name.replace(/\.[^.]+$/, ''); size = file.size; draw(); }, function () { m.textContent = 'That file could not be opened as a picture'; });
+      }
+      f.addEventListener('change', function () { take(f.files[0]); f.value = ''; });
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.style.borderColor = ev === 'dragenter' || ev === 'dragover' ? 'var(--o-acc)' : ''; if (ev === 'drop') take(e.dataTransfer.files[0]); }); });
+      own(p, function (n) {
+        if (n.dataset.max) { max = +n.dataset.max; pick(p, 'max', n); draw(); }
+        if (n.dataset.type) { type = n.dataset.type; pick(p, 'type', n); draw(); }
+        if (n.dataset.a && out) { var u = URL.createObjectURL(out); save(u, name + '-' + c.width + 'x' + c.height + '.' + (type === 'jpeg' ? 'jpg' : type)); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); sh.sfx.ok(); }
+      });
+    }
+  };
+
+  /* =============================================================== TO-DO LIST */
+  function todos() { return st.get('todo', null) || []; }
+  function addTodo(t) { t = t.trim().slice(0, 200); if (!t) return false; var a = todos(); a.push({ id: Date.now() + Math.random(), t: t, d: 0 }); st.set('todo', a); return true; }
+  var todoN = null;
+  var todo = {
+    id: 'todo', name: 'To-do list', glyph: g('<path d="M4 7l1.5 1.5L8.5 5.5M4 16l1.5 1.5 3-3M12 7h8M12 16h8"/>'),
+    live: function () { if (todoN == null) todoN = todos().filter(function (x) { return !x.d; }).length; return todoN ? String(todoN) : ''; },
+    render: function (p) {
+      p.innerHTML = '<h3>To-do list</h3><form class="o-row" style="flex-wrap:nowrap"><input class="o-in" data-i maxlength="200" placeholder="What needs doing?" aria-label="New to-do" autocomplete="off" style="flex:1;min-width:0"><button class="o-btn pri" type="submit">Add</button></form>' +
+        '<ul class="o-scroll" data-l style="list-style:none;margin:0;padding:0;flex:1;min-height:160px"></ul><div class="o-row" style="justify-content:space-between"><span class="o-muted" data-n role="status"></span><button class="o-btn" data-a="tidy">Remove finished</button></div>' +
+        '<p class="o-muted" style="margin:0;font-size:12px">From the home screen: <span class="o-kbd">Ctrl</span> <span class="o-kbd">K</span>, then <b>+ buy milk</b> adds it here.</p>';
+      var l = p.querySelector('[data-l]'), i = p.querySelector('[data-i]'), n = p.querySelector('[data-n]');
+      function draw() {
+        var a = todos(), left = a.filter(function (x) { return !x.d; }).length; todoN = left;
+        l.innerHTML = a.slice().sort(function (x, y) { return x.d - y.d; }).map(function (x) {
+          return '<li style="display:flex;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--o-line)"><label style="flex:1;min-width:0;display:flex;gap:12px;align-items:center;cursor:pointer;overflow-wrap:anywhere;' + (x.d ? 'text-decoration:line-through;color:var(--o-ink3)' : '') + '"><input type="checkbox" data-k="' + x.id + '"' + (x.d ? ' checked' : '') + ' style="width:18px;height:18px;flex:none;accent-color:var(--o-acc)">' + esc(x.t) + '</label><button class="o-btn" data-x="' + x.id + '" aria-label="Remove ' + esc(x.t) + '" style="height:28px;padding:0 10px">×</button></li>';
+        }).join('') || '<li class="o-muted" style="padding:12px 4px">Nothing to do. Add something above.</li>';
+        n.textContent = a.length ? left + ' left' : '';
+      }
+      p.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); if (addTodo(i.value)) { i.value = ''; draw(); sh.sfx.tick(); } i.focus(); });
+      l.addEventListener('change', function (e) { var k = e.target.dataset.k; if (!k) return; st.set('todo', todos().map(function (x) { if (String(x.id) === k) x.d = x.d ? 0 : 1; return x; })); draw(); sh.sfx.ok(); });
+      own(p, function (b) { if (b.dataset.x) st.set('todo', todos().filter(function (x) { return String(x.id) !== b.dataset.x; })); if (b.dataset.a) st.set('todo', todos().filter(function (x) { return !x.d; })); if (b.dataset.x || b.dataset.a) draw(); });
+      draw();
+    }
+  };
+
+  TOOLS.push(qr, sketch, lab, beat, sand, dice, picture, todo);
+
+  // Every tool gets a fresh box each time it opens. The toolbox reuses one pane, so without this the listeners of
+  // earlier visits stay alive: on a second visit to the Stopwatch, one press on Start would start it and stop it again.
+  TOOLS.forEach(function (t) {
+    var draw = t.render;
+    t.render = function (pane, T) { var box = doc.createElement('div'); box.style.display = 'contents'; pane.appendChild(box); return draw.call(this, box, T); };
+  });
 
   /* =============================================================== QUICK FIND (home screen only) */
   if (!sh.home) return;
@@ -242,6 +365,14 @@
     '.o-find li.on{background:rgba(255,255,255,.1);color:var(--o-ink)}.o-find li b{font-weight:500}.o-find li span{margin-left:auto;font-size:13px;color:var(--o-ink3);white-space:nowrap}';
   css.textContent += '@media(max-width:480px){#find-btn{display:none}}';
   doc.head.appendChild(css);
+  var awake = null;
+  function keepAwake() {
+    if (awake) { awake.release(); awake = null; sh.toast('The screen can sleep again', { life: 2.5 }); return; }
+    navigator.wakeLock.request('screen').then(function (w) { awake = w; w.addEventListener('release', function () { if (awake === w) awake = null; }); sh.toast('The screen stays awake while OASIS is in front', { life: 3 }); }, function () { sh.toast('This browser did not allow it', { life: 2.5 }); });
+  }
+  sh.app('keys', { title: 'Keyboard shortcuts', kind: 'win', w: 460, h: 480, build: function (body) {
+    body.innerHTML = '<ul class="o-list o-scroll" style="flex:1;margin:0;padding:0 24px 20px">' + [['Quick find', 'Ctrl K'], ['Browse worlds', '← →'], ['Open the world in front', 'Enter'], ['Toolbox', 'Alt T'], ['Calendar', 'Alt C'], ['Personalise', 'Alt P'], ['O-Store', 'Alt S'], ['Atlas', 'Alt A'], ['Huddle', 'Alt H'], ['Close or go back', 'Esc'], ['Full screen', 'F11']].map(function (k) { return '<li><span>' + k[0] + '</span><span>' + k[1].split(' ').map(function (x) { return '<span class="o-kbd">' + x + '</span>'; }).join(' ') + '</span></li>'; }).join('') + '</ul>';
+  } });
   function items() {
     var S = OASIS.settings, a = [];
     OASIS.worlds.all().forEach(function (w) { a.push([w.name, w.status === 'playable' ? 'World' : 'Coming soon', w.genre || '', function () { if (OASIS.ui.reveal) OASIS.ui.reveal(w); if (w.status === 'playable') OASIS.ui.launch(w); }]); });
@@ -252,6 +383,9 @@
     a.push([S.get('sound') === false ? 'Turn sound on' : 'Turn sound off', 'Action', 'mute unmute', function () { S.set('sound', S.get('sound') === false); }]);
     [['auto', 'Sky follows the real time'], ['day', 'Make it day'], ['sunset', 'Make it sunset'], ['night', 'Make it night']].forEach(function (x) { if (S.get('skyMode') !== x[0]) a.push([x[1], 'Action', 'sky sun', function () { S.set('skyMode', x[0]); }]); });
     a.push(['Full screen', 'Action', 'f11', function () { doc.getElementById('fs-btn').click(); }]);
+    a.push(['Surprise me', 'Action', 'random world any', function () { var w = OASIS.worlds.all().filter(function (x) { return x.status === 'playable'; }); if (w.length && OASIS.ui.reveal) OASIS.ui.reveal(w[rnd(w.length)]); }]);
+    a.push(['Keyboard shortcuts', 'App', 'keys help hotkeys', function () { sh.open('keys'); }]);
+    if (navigator.wakeLock) a.push([awake ? 'Let the screen sleep' : 'Keep the screen awake', 'Action', 'sleep lock display', keepAwake]);
     FINDS.forEach(function (f) { try { a = a.concat(f() || []); } catch (e) { console.error(e); } });
     return a;
   }
@@ -269,11 +403,13 @@
   function list() {
     var q = inp.value.trim().toLowerCase(), a = items(), v = sum(q);
     rows = q ? a.map(function (it, i) { return { it: it, s: score(it, q), i: i }; }).filter(function (x) { return x.s; }).sort(function (x, y) { return y.s - x.s || x.i - y.i; }).map(function (x) { return x.it; }) : a;
+    if (!q) { var old = st.get('finds', []); rows = old.map(function (n) { return a.find(function (it) { return it[0] === n; }); }).filter(Boolean); rows = rows.concat(a.filter(function (it) { return rows.indexOf(it) < 0; })); }
+    if (q[0] === '+' && q.length > 1) { var text = inp.value.trim().slice(1).trim(); rows = text ? [['Add to-do: ' + text, 'To-do list', '', function () { addTodo(text); todoN = null; sh.toast('Added to your to-do list', { life: 2.2 }); }]] : []; }
     if (v != null) rows = [['= ' + v, 'Copy', '', function () { if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { sh.toast('Copied <b>' + v + '</b>', { life: 2.2 }); }, function () {}); }]];
     sel = 0; inp.removeAttribute('aria-activedescendant');
     ul.innerHTML = rows.map(function (it, i) { return '<li role="option" id="o-find-' + i + '" data-i="' + i + '"><b>' + esc(it[0]) + '</b><span>' + it[1] + '</span></li>'; }).join('') || '<div class="o-muted" style="padding:10px 12px">Nothing by that name</div>'; mark();
   }
-  function run(i) { var it = rows[i]; if (!it) return; sh.close(); it[3](); }
+  function run(i) { var it = rows[i]; if (!it) return; if (it[1] !== 'Copy' && it[1] !== 'To-do list') st.set('finds', [it[0]].concat(st.get('finds', []).filter(function (n) { return n !== it[0]; })).slice(0, 5)); sh.close(); it[3](); }
   sh.app('find', {
     title: 'Quick find', kind: 'win', w: 560, h: 480,
     build: function (body, el) {
@@ -289,6 +425,8 @@
     },
     open: function () { inp.value = ''; list(); setTimeout(function () { inp.focus(); }, 60); }
   });
+  // a closed window must not keep the keyboard, or the arrow keys and Ctrl + K stay dead on the home screen
+  OASIS.on('shell-modal', function (on) { var e = doc.activeElement; if (!on && e && e.closest && e.closest('.o-win, .o-sheet, .o-full')) e.blur(); });
   function booting() { var b = doc.getElementById('boot'); return !!b && getComputedStyle(b).display !== 'none' && getComputedStyle(b).visibility !== 'hidden' && +getComputedStyle(b).opacity > 0.05; }
   window.addEventListener('keydown', function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyK') return;
