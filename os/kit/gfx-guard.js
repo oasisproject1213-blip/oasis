@@ -9,6 +9,11 @@
 
    Optional, set before this script:  window.OASIS_GUARD = { home: '../../OASIS.html', lighter: function () {} }
      lighter()  saves lighter graphics settings; used by the "Lighter graphics" button (kit worlds: Graphics quality = Low)
+
+   And it remembers how large a picture this computer could draw smoothly in this world (kit worlds, render resolution on Auto),
+   and starts there next time, instead of starting full size and stepping down through several slow seconds on every visit.
+   The first visit on graphics built into the processor starts at 75%. The kit goes on adjusting from there, up as well as down.
+     pace: false   leaves the size alone. DIGITAL WILDS drives its own size, so it is left out
    ===================================================================================== */
 (function () {
   'use strict';
@@ -56,6 +61,10 @@
     } else panel('The 3D picture keeps stopping', 'The graphics chip has run out of room or stopped responding. Closing other heavy tabs helps. Your progress up to the last save is safe.', choices());
   }
 
+  // every page with a world on it also has the silver bar (os/shell/tray.js). `tray: false` leaves it out
+  var here = document.currentScript && document.currentScript.src;
+  if (here && cfg.tray !== false) document.addEventListener('DOMContentLoaded', function () { var s = document.createElement('script'); s.src = here.replace(/kit\/gfx-guard\.js.*$/, 'shell/tray.js'); document.head.appendChild(s); });
+
   var getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type) {
     var gl = getContext.apply(this, arguments);
@@ -73,6 +82,23 @@
     leaving = true;
     held.forEach(function (gl) { var x = !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); });
   });
+  // the size that ran smoothly last time
+  var PACE = 'oasis.pace:' + location.pathname, paced = null, calm = 0;
+  function onAuto() { var v = window.OASIS && OASIS.settings && OASIS.settings.get('renderScale'); return v === 'auto' || v == null; }
+  function pace() {
+    var K = window.OASIS && OASIS.Kit, st = K && K.stage; if (!st || !K.gpuName) return;
+    if (!paced) {
+      paced = st; var k = 0; try { var m = JSON.parse(localStorage.getItem(PACE)); if (m && m.gpu === K.gpuName && Math.abs(m.px / (innerWidth * innerHeight) - 1) < 0.35) k = m.k; } catch (e) {}
+      if (!k && /intel(?!.*arc)|iris|radeon\(tm\) graphics|radeon graphics|vega \d|mali|adreno|powervr/i.test(K.gpuName)) k = 0.75;
+      // setting a fixed size and then Auto again leaves the kit adjusting from that size; neither is saved
+      if (k && k < st.scale && onAuto()) { OASIS.emit('settings', { key: 'renderScale', value: k, _pace: true }); OASIS.emit('settings', { key: 'renderScale', value: 'auto', _pace: true }); }
+      return;
+    }
+    if (document.hidden || st.busy || !onAuto()) return;
+    calm = st.fps > 44 ? calm + 1 : 0;
+    if (calm >= 5) { calm = 0; try { localStorage.setItem(PACE, JSON.stringify({ k: Math.round(st.scale * 100) / 100, gpu: K.gpuName, px: innerWidth * innerHeight })); } catch (e) {} }
+  }
+  if (cfg.pace !== false && !/\/digital-wilds\//.test(location.pathname)) setInterval(pace, 1000);
   // came back with the browser's Back button to a frozen copy of the page, whose graphics are gone
   window.addEventListener('pageshow', function (e) { if (e.persisted) restart(); });
 })();
