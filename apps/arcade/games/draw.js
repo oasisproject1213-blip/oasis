@@ -30,6 +30,7 @@
     const gap = Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) / R;
     return { score: Math.max(0, 100 - best * 330 - Math.max(0, gap - .12) * 22), cx, cy, rot, sz };
   }
+  ARC.shapeScore = shapeScore;   // the sign on the front page uses it too
   ARC.add({
     id: 'true-round', name: 'True Round', line: 'One stroke. How perfect is your circle?', cat: 'Draw', bg: '#ffcf4a', ink: '#2b1d00', pop: '#e4492f',
     art: '<rect width="120" height="80" fill="#ffcf4a"/><path d="M60 14c17-1 28 11 27 26S75 67 59 66 33 55 33 40s10-24 24-27" fill="none" stroke="#e4492f" stroke-width="7" stroke-linecap="round"/><circle cx="60" cy="40" r="3" fill="#2b1d00"/>',
