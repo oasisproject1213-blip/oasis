@@ -52,12 +52,12 @@
     rock: function (x, y) {
       var c = cells(x, y, 6, 5), f = fbm(x, y, 4, 5, 9), r = 1 - Math.abs(fbm(x, y, 8, 4, 4) * 2 - 1);
       var crack = sm(0.0, 0.08, c[1] - c[0]);
-      var l = (0.62 + f * 0.35 + c[2] * 0.12) * (0.55 + 0.45 * crack);
+      var l = (0.6 + f * 0.42 + c[2] * 0.05) * (0.86 + 0.14 * crack);
       var lichen = sm(0.62, 0.72, fbm(x, y, 8, 3, 21)) * 0.12;
-      return [l + lichen * 0.2, l + lichen * 0.35, l - lichen * 0.1, f * 0.6 + r * 0.3 + crack * 0.25];
+      return [l + lichen * 0.2, l + lichen * 0.35, l - lichen * 0.1, f * 0.75 + r * 0.4 + crack * 0.07];
     },
     grass: function (x, y) {
-      var f = fbm(x, y, 8, 4, 31), s = hash(Math.floor(x * 256), Math.floor(y * 64), 2), blade = Math.sin(x * 6.2832 * 64 + fbm(x, y, 8, 2, 7) * 9) * 0.5 + 0.5;
+      var f = fbm(x, y, 8, 4, 31), s = hash(Math.floor(x * 256), Math.floor(y * 64), 2), blade = fbm(x * 2, y, 32, 3, 7);
       var l = 0.7 + f * 0.35 + blade * 0.12 + (s - 0.5) * 0.1, dry = sm(0.6, 0.75, fbm(x, y, 4, 3, 8));
       return [l * (1 + dry * 0.35), l, l * (0.85 - dry * 0.25), blade * 0.5 + f * 0.5];
     },

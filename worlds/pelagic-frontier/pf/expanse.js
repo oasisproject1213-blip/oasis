@@ -255,7 +255,7 @@
     region(fall, FS.x, FS.z, 110);
     for (var ws = 0; ws < wormSpots.length; ws += 4) { var wsw = fw(wormSpots[ws].lx, wormSpots[ws].lz); life.targets.push({ sp: 'marrowfeeder', pos: new V3(wsw.x, fy + wormSpots[ws].ly + 1, wsw.z), r: 3 }); }
     var hoardGlow = glowSprite(0xffd36e, 12, 0.0); hoardGlow.position.copy(ex.hoardPos); scene.add(hoardGlow);
-    var fallLight = new THREE.PointLight(0xa8e0ff, 1.2, 90, 1.5); fallLight.position.copy(ex.hoardPos); fallLight.position.y += 14; scene.add(fallLight);
+    var fallLight = PF.siteLight(0xa8e0ff, 1.2, 90, 1.5, ex.hoardPos.x, ex.hoardPos.y + 14, ex.hoardPos.z);
 
     // extra salvage at the new sites (ids x0.. so older saves keep theirs)
     (function () {
@@ -300,26 +300,11 @@
     })();
     // the Vastback: a slow giant that circles the whole frontier
     var vast = (function () {
-      var pts = [], L = 30;
-      var prof = [[0, -15], [1.2, -14.6], [2.6, -13.2], [3.6, -10.5], [4.1, -6], [4.2, -1], [3.8, 4], [3, 8], [2, 11], [1.1, 13], [0.55, 14.5], [0.4, 15.4]];
-      prof.forEach(function (q) { pts.push(new THREE.Vector2(q[0], q[1])); });
-      var body = new THREE.LatheGeometry(pts, 40); body.rotateX(-PI / 2); body = body.toNonIndexed();
-      var p = body.attributes.position, cols = [];
-      for (var i = 0; i < p.count; i++) {
-        var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        if (y < 0) p.setY(i, y * 0.72);
-        var under = y < -0.6, groove = under && z < 2 && Math.sin(x * 7) > 0.2;
-        C.set(under ? (groove ? 0x9aa4a8 : 0xc8d0d0) : 0x2e3c48); if (!under && K.fbm2(x * 0.6, z * 0.4, 2) > 0.62) C.set(0x8a98a0);
-        cols.push(C.r, C.g, C.b);
-      }
-      body.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); body.computeVertexNormals();
-      var mat = PF.mat({ vertexColors: true, roughness: 0.55, tri: { t: 'skin', s: 0.5, k: 0.6, local: true }, wiggle: 0.08, wiggleF: 0.7 });
-      var g = new THREE.Group(), bm = new THREE.Mesh(body, mat); bm.castShadow = true; g.add(bm);
-      var finG = new THREE.SphereGeometry(1, 16, 8); finG.scale(5.2, 0.25, 1.4); finG.translate(4.6, 0, 0);
-      var fins = [-1, 1].map(function (sd) { var piv = new THREE.Group(); piv.position.set(sd * 3.4, -1.2, 5); var f = new THREE.Mesh(finG, PF.mat({ color: 0x3a4854, roughness: 0.6 })); f.scale.x = sd; f.castShadow = true; piv.add(f); g.add(piv); return piv; });
-      var fluke = new THREE.Mesh((function () { var f = new THREE.SphereGeometry(1, 16, 8); f.scale(5, 0.22, 1.6); return f; })(), PF.mat({ color: 0x2e3c48, roughness: 0.6 }));
-      var tail = new THREE.Group(); tail.position.set(0, 0, -14.6); fluke.position.z = -1; tail.add(fluke); g.add(tail);
-      scene.add(g);
+      var g = new THREE.Group(), mat = PF.mat({ merged: true, glow: 0, roughness: 0.42, env: 1.1, swim: { z0: 2, len: 16, amp: 1.9, f: 1.0, k: 1.8, axis: 'y' }, rim: [0.05, 0.12, 0.14], tri: { t: 'skin', s: 4, k: 0.7, g: 1.1, local: true } });
+      var bm = new THREE.Mesh(PF.Models.vastback(), mat); bm.castShadow = true; g.add(bm);
+      var fg = PF.Models.vastFin(), fm = PF.mat({ vertexColors: true, roughness: 0.5, env: 1.1, tri: { t: 'skin', s: 3, k: 0.7, g: 1.1, local: true } });
+      var fins = [-1, 1].map(function (sd) { var piv = new THREE.Group(); piv.position.set(sd * 3.0, -1.1, 6.2); var f = new THREE.Mesh(sd > 0 ? fg : PF.mirrorGeo(fg), fm); f.castShadow = true; piv.add(f); g.add(piv); return piv; });
+      var tail = new THREE.Group(); g.add(tail); scene.add(g);
       var st = { g: g, fins: fins, tail: tail, a: r() * 6.28, cx: 60, cz: -60, R: 430, pos: new V3(), song: 4 };
       life.targets.push({ sp: 'vastback', pos: st.pos, r: 14 });
       return st;
@@ -460,7 +445,7 @@
       spots.forEach(function (s, i) { s.id = 'k' + i; s.open = 0.4; s.pos = new V3(s.x, s.y + 0.2, s.z); E.set(0, s.ry, 0); Q.setFromEuler(E); M4.compose(P3.set(s.x, s.y + 0.1, s.z), Q, SC.set(CS, CS, CS)); base.setMatrixAt(i, M4); });
       return { spots: spots, base: base, lid: lid, pearl: pearl };
     })();
-    var clamS = 0.72;
+    ex.clamSpots = clams.spots; var clamS = 0.72;
     function clamReady(s) { return save.clams[s.id] !== save.day; }
     function updateClams(dt, t, p) {
       var lid = clams.lid, pr = clams.pearl;

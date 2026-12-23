@@ -54,14 +54,14 @@
     o = o || {};
     var m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
     list.forEach(function (it, i) {
-      E.set(it.rx || 0, it.ry || 0, it.rz || 0); Q.setFromEuler(E); P3.set(it.x, it.y, it.z); SC.set(it.s || 1, it.sy || it.s || 1, it.sz || it.s || 1);
+      E.set(it.rx || 0, it.ry || 0, it.rz || 0); if (it.q) Q.copy(it.q); else Q.setFromEuler(E); P3.set(it.x, it.y, it.z); SC.set(it.s || 1, it.sy || it.s || 1, it.sz || it.s || 1);
       M4.compose(P3, Q, SC); m.setMatrixAt(i, M4); if (it.color != null) { C.set(it.color); if (it.cv) C.offsetHSL(0, 0, it.cv); m.setColorAt(i, C); }
     });
     m.count = list.length; m.castShadow = !!o.cast; m.receiveShadow = o.receive !== false; if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.frustumCulled = false;   // r128 culls instanced meshes by the base geometry only
     // AAA perf pass: far instances draw a decimated copy (kit K.decimate), and small props stop drawing past ~220 m
     // (deep in the fog either way). Both distances scale with the graphics tier.
-    if (OASIS.Kit.instLOD) OASIS.Kit.instLOD(m, { far: o.far || 220, dist: o.lodDist || 45 });
+    if (OASIS.Kit.instLOD) OASIS.Kit.instLOD(m, { far: o.far || 220, dist: o.lodDist === 0 ? 0 : o.lodDist || 45, keep: o.keep });
     PF.scene.add(m); return m;
   }
   PF.inst = inst;
@@ -80,36 +80,10 @@
   }
 
   /* ---------------------------------------------------------------- geometry kits */
-  function coralBranch() {      // staghorn: a few forking tapered limbs
-    var items = [], r = K.rng(3);
-    function limb(x, y, z, ax, az, len, rad, depth) {
-      var g = cyl(rad * 0.6, rad, len, 6); g.translate(0, len / 2, 0);
-      items.push({ geo: X(g, x, y, z, ax, 0, az) });
-      var dir = new V3(0, len, 0).applyEuler(new THREE.Euler(ax, 0, az));
-      if (depth > 0) for (var k = 0; k < 2; k++) limb(x + dir.x, y + dir.y, z + dir.z, ax + (r() - 0.5) * 0.9, az + (r() - 0.5) * 0.9, len * 0.75, rad * 0.65, depth - 1);
-      else { var tip = new THREE.SphereGeometry(rad * 0.7, 6, 4); items.push({ geo: X(tip, x + dir.x, y + dir.y, z + dir.z) }); }
-    }
-    for (var i = 0; i < 5; i++) limb((r() - 0.5) * 0.4, 0, (r() - 0.5) * 0.4, (r() - 0.5) * 1.1, (r() - 0.5) * 1.1, 0.7, 0.09, 2);
-    return K.merge(items);
-  }
-  function coralBrain() { var g = new THREE.IcosahedronGeometry(1, 3); displace(g, 0.22, 2.4, 3); g.scale(1, 0.62, 1); var p = g.attributes.position; for (var i = 0; i < p.count; i++) { var y = p.getY(i); if (y < -0.1) p.setY(i, -0.1); var x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + Math.sin(x * 14 + Math.sin(z * 9) * 1.5) * 0.025); } g.computeVertexNormals(); return g; }
-  function coralTable() {
-    var top = new THREE.CylinderGeometry(1.4, 1.1, 0.14, 18, 1); var p = top.attributes.position;
-    for (var i = 0; i < p.count; i++) { var x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), l = Math.hypot(x, z); var k = 1 + 0.18 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11); p.setX(i, x * k); p.setZ(i, z * k); p.setY(i, p.getY(i) + l * 0.12); }
-    top.computeVertexNormals();
-    return K.merge([{ geo: X(cyl(0.12, 0.22, 0.7, 6), 0, 0.35, 0) }, { geo: X(top, 0, 0.75, 0) }]);
-  }
-  function coralFan() { var g = new THREE.CircleGeometry(1, 20, 0, PI); var p = g.attributes.position; for (var i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 3) * 0.08); g.computeVertexNormals(); return K.merge([{ geo: g }, { geo: X(cyl(0.04, 0.06, 0.3, 5), 0, 0.1, 0) }]); }
-  function coralTube() { var items = [], r = K.rng(8); for (var i = 0; i < 5; i++) { var h = 0.5 + r() * 0.9, g = new THREE.CylinderGeometry(0.13, 0.1, h, 10, 1, true); g.translate(0, h / 2, 0); items.push({ geo: X(g, (r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5, (r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3) }); } return K.merge(items); }
   function grassClump() { var items = [], r = K.rng(12); for (var i = 0; i < 9; i++) { var g = new THREE.PlaneGeometry(0.06, 1, 1, 4); g.translate(0, 0.5, 0); var pp = g.attributes.position; for (var j = 0; j < pp.count; j++) { var y = pp.getY(j); pp.setX(j, pp.getX(j) * (1 - y * 0.6)); } items.push({ geo: X(g, (r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7, 0, r() * PI, (r() - 0.5) * 0.3, 1, 0.6 + r() * 0.6) }); } return K.merge(items); }
-  function kelpStrand() {
-    var items = [], r = K.rng(21);
-    for (var i = 0; i < 18; i++) { var y = 0.06 + i / 18 * 0.92, g = new THREE.PlaneGeometry(0.62, 0.09, 4, 1); var pp = g.attributes.position; for (var j = 0; j < pp.count; j++) { var x = pp.getX(j) + 0.25; pp.setX(j, x); pp.setY(j, pp.getY(j) * (1 - x * 1.2) - x * x * 0.08); } items.push({ geo: X(g, 0, y, 0, 0, r() * PI * 2, 0.2), color: i % 3 ? 0x8a7a2e : 0xa08a34 }); }
-    return K.merge(items);
-  }
   function kelpStem() { var stem = new THREE.CylinderGeometry(0.03, 0.055, 1, 6, 14); stem.translate(0, 0.5, 0); return stem;
   }
-  function rockGeo(seed) { var g = new THREE.IcosahedronGeometry(1, 3); displace(g, 0.55, 1.1, seed); displace(g, 0.18, 3.7, seed + 5); var p = g.attributes.position; for (var i = 0; i < p.count; i++) if (p.getY(i) < -0.35) p.setY(i, -0.35 + (p.getY(i) + 0.35) * 0.3); g.computeVertexNormals(); return g; }
+  function rockGeo(seed) { var g = new THREE.IcosahedronGeometry(1, 7); displace(g, 0.55, 1.1, seed); displace(g, 0.18, 3.7, seed + 5); var p = g.attributes.position; for (var i = 0; i < p.count; i++) if (p.getY(i) < -0.35) p.setY(i, -0.35 + (p.getY(i) + 0.35) * 0.3); return PF.Garden.smooth(g); }
   function palmGeo(part) {
     var items = [], fr = [], r = K.rng(41), x = 0, y = 0, z = 0, lean = 0.22;
     for (var i = 0; i < 9; i++) { var h = 1.0; var g = cyl(0.17 - i * 0.008, 0.19 - i * 0.008, h + 0.05, 12); g.translate(0, h / 2, 0); items.push({ geo: X(g, x, y, z, 0, 0, -lean * i / 9), color: i % 2 ? 0x8a6a48 : 0x7a5c3e }); x += Math.sin(lean * i / 9) * h; y += Math.cos(lean * i / 9) * h; }
@@ -124,9 +98,47 @@
 
   /* ---------------------------------------------------------------- scatter nature */
   function scatterNature() {
-    var r = K.rng(1234), lists = { branch: [], brain: [], table: [], fan: [], tube: [], grass: [], kelp: [], rock: [], palm: [], lrock: [] };
-    var REEF = [0xe8748a, 0xf0954a, 0x9a6ad0, 0xe8c860, 0x52b8a8, 0xd05050, 0xeadbc8, 0xff9a8a, 0x7a8ad8];
+    var r = K.rng(1234), lists = { branch: [], brain: [], table: [], fan: [], tube: [], barrel: [], lettuce: [], whip: [], anem: [], heads: [], grass: [], kelp: [], rock: [], palm: [], lrock: [] };
+    var REEF = [0xe07a8c, 0xe8954a, 0x9a72c8, 0xd8b850, 0x58b0a0, 0xc8564e, 0xdccaa8, 0xf09a84, 0x7a86c8, 0xa8a24c, 0xb06a8e, 0xc88a5a];
     function tryPlace(cx, cz, rad, n, fn) { for (var i = 0; i < n; i++) { var a = r() * PI * 2, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; fn(x, z, PF.height(x, z), PF.normalY(x, z)); } }
+    function plant(r, it) {   // pick a species for a spot
+      var t = r();
+      if (t < 0.27) lists.branch.push(it);
+      else if (t < 0.4) { it.s *= 0.8; lists.brain.push(it); }
+      else if (t < 0.5) { it.s *= 0.85; lists.table.push(it); }
+      else if (t < 0.62) { it.s *= 0.9 + r() * 0.5; if (!it.q) it.rx = (r() - 0.5) * 0.3; lists.fan.push(it); }
+      else if (t < 0.73) lists.tube.push(it);
+      else if (t < 0.86) { it.s *= 1.1; lists.lettuce.push(it); }
+      else if (t < 0.93) { it.s *= 0.9; lists.whip.push(it); }
+      else if (t < 0.985) lists.anem.push(it);
+      else { it.s = 0.45 + r() * 0.6; it.color = pick(r, [0xc87868, 0xc09a68, 0x9a789a]); lists.barrel.push(it); }
+    }
+    var UP = new V3(0, 1, 0), tq = new THREE.Quaternion();
+    function onSurface(r, pos, nrm, s) { nrm.lerp(UP, 0.35).normalize(); return { x: pos.x - nrm.x * 0.05, y: pos.y - nrm.y * 0.05, z: pos.z - nrm.z * 0.05, q: new THREE.Quaternion().setFromUnitVectors(UP, nrm).multiply(tq.setFromAxisAngle(UP, r() * 6.28)), s: s, color: pick(r, REEF), cv: (r() - 0.5) * 0.14 }; }
+    // coral heads: limestone towers completely grown over
+    var hg = [PF.Garden.geo.head(3), PF.Garden.geo.head(11), PF.Garden.geo.head(23)], hr = K.rng(808), heads = PF.Garden.heads, crateSpots = crateList();
+    [[S.reef.x, S.reef.z, 150, 260, 46], [S.haven.x + 60, S.haven.z - 40, 190, 160, 18], [S.gull.x, S.gull.z, 55, 60, 7], [S.maiden.x, S.maiden.z, 70, 60, 6], [S.hole.x, S.hole.z, 100, 80, 10]].forEach(function (Z) {
+      for (var i = 0, n = 0; i < Z[3] && n < Z[4]; i++) {
+        var a = hr() * PI * 2, d = Math.sqrt(hr()) * Z[2], x = Z[0] + Math.cos(a) * d, z = Z[1] + Math.sin(a) * d, h = PF.height(x, z), s = 1.6 + Math.pow(hr(), 1.6) * 3.6; s = Math.min(s, (-h - 2.2) / 1.35);
+        if (s < 1.3 || h < -44 || PF.normalY(x, z) < 0.7 || Math.abs(z - (S.haven.z - 14)) < 16 && x > S.haven.x && x < S.haven.x + 210) continue;
+        if (Z[0] === S.hole.x && Math.hypot(x - Z[0], z - Z[1]) < 56 || Z[0] === S.gull.x && d < 16 || Z[0] === S.maiden.x && d < 40) continue;
+        if (heads.some(function (q) { return Math.hypot(q.x - x, q.z - z) < (q.r + s) * 1.35; }) || crateSpots.some(function (q) { return Math.hypot(q.x - x, q.z - z) < s * 1.5 + 2; })) continue;
+        n++; var kind = Math.floor(hr() * 3), sy = s * (0.8 + hr() * 0.5), ry = hr() * 6.28, H = { x: x, y: h + sy * 0.28, z: z, r: s, ry: ry, s: s, sy: sy, k: kind, corals: [] }; heads.push(H);
+        var tm = new THREE.Mesh(hg[kind]); tm.position.set(x, H.y, z); tm.rotation.y = ry; tm.scale.set(s, sy, s);
+        PF.Garden.growOn(tm, Math.round(24 + s * s * 7), function (p, nr) { if (p.y > PF.height(p.x, p.z) - 0.1 && p.y < -1.6) H.corals.push(onSurface(hr, p, nr, 0.35 + hr() * 0.55)); }, hr, -0.3);
+      }
+    });
+    PF.Garden.plantAll = function () {   // called once every place is built, so nothing grows where something else stands
+      var pts = PF.Garden.clear || [];
+      heads.forEach(function (H) {
+        if (pts.some(function (q) { return Math.hypot(q.x - H.x, q.z - H.z) < H.r * 1.35 + (q.rad || 2) && Math.abs(q.y - H.y) < H.sy * 1.4 + (q.rad || 2); })) { H.off = true; return; }
+        solid(H.x, H.y, H.z, H.r * 0.92); H.corals.forEach(function (it) { plant(hr, it); }); lists.heads.push(H);
+      });
+      [[PF.Garden.maiden, 420, 0.5], [PF.Garden.gull, 240, 0.4]].forEach(function (W) { if (W[0]) W[0].forEach(function (o) { PF.Garden.growOn(o, W[1] / W[0].length, function (p, nr) { if (p.y > PF.height(p.x, p.z) + 0.1) plant(hr, onSurface(hr, p, nr, W[2] * (0.5 + hr() * 0.9))); }, hr, 0.35); }); });
+      var headM = PF.mat({ merged: true, glow: 0, roughness: 0.95, tri: { t: 'rock', s: 2.2, k: 1, g: 1.5 } });
+      hg.forEach(function (g, k) { inst(g, headM, lists.heads.filter(function (H) { return H.k === k; }).map(function (H) { return { x: H.x, y: H.y, z: H.z, ry: H.ry, s: H.s, sy: H.sy }; }), { cast: true, far: 260, lodDist: 60 }); });
+      corals();
+    };
     // coral gardens: Lumen Reef, the Haven shallows, the Gull wreck, the blue-hole rim
     [[S.reef.x, S.reef.z, 170, 900], [S.haven.x, S.haven.z, 230, 420], [S.gull.x, S.gull.z, 60, 90], [S.hole.x, S.hole.z, 110, 160], [S.maiden.x, S.maiden.z, 70, 50]].forEach(function (Z) {
       tryPlace(Z[0], Z[1], Z[2], Z[3], function (x0, z0, h0, ny0) {
@@ -136,12 +148,8 @@
         for (var k = 0; k < n; k++) {
           var a = r() * 6.28, d = Math.sqrt(r()) * rad, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d, h = PF.height(x, z);
           if (h > -1.8) continue;
-          var t = r(), col = r() < 0.55 ? base : pick(r, REEF), s = 0.45 + r() * 0.9, it = { x: x, y: h - 0.05, z: z, ry: r() * 6.28, s: s, color: col, cv: (r() - 0.5) * 0.14 };
-          if (t < 0.3) lists.branch.push(it);
-          else if (t < 0.5) { it.s *= 0.9; it.y -= 0.1; lists.brain.push(it); }
-          else if (t < 0.58) { it.s *= 0.75; lists.table.push(it); }
-          else if (t < 0.76) { it.rx = (r() - 0.5) * 0.3; it.s = 0.5 + r() * 0.8; lists.fan.push(it); }
-          else lists.tube.push(it);
+          var col = r() < 0.55 ? base : pick(r, REEF), s = 0.45 + r() * 0.9;
+          plant(r, { x: x, y: h - 0.05, z: z, ry: r() * 6.28, s: s, color: col, cv: (r() - 0.5) * 0.14 });
         }
       });
     });
@@ -160,21 +168,30 @@
         else lists.lrock.push({ x: x, y: h, z: z, ry: r() * 6.3, s: 0.4 + r() * 1.2, sy: 0.5, color: 0x8a8070 });
       });
     });
-    var POLYP = { t: 'polyp', s: 0.55, k: 1, g: 1.25 };
-    var coralMat = nightGlow(PF.mat({ roughness: 0.7, tri: POLYP }), 0.35), coralSway = nightGlow(PF.mat({ roughness: 0.75, side: THREE.DoubleSide, sway: 0.08, tri: { t: 'polyp', s: 0.3, k: 0.6 } }), 0.4);
-    inst(coralBranch(), coralMat, lists.branch, { cast: false });
-    inst(coralBrain(), coralMat, lists.brain);
-    inst(coralTable(), coralMat, lists.table);
-    inst(coralFan(), coralSway, lists.fan);
-    inst(coralTube(), nightGlow(PF.mat({ roughness: 0.6, side: THREE.DoubleSide, tri: { t: 'skin', s: 0.5, k: 1 } }), 0.5), lists.tube);
-    inst(grassClump(), PF.mat({ roughness: 0.9, side: THREE.DoubleSide, sway: 0.18 }), lists.grass, { receive: false });
-    inst(kelpStrand(), PF.mat({ merged: true, glow: 0, roughness: 0.7, side: THREE.DoubleSide, sway: 0.09, map: PF.TEX.kelp, alphaTest: 0.45 }), lists.kelp, { receive: false });
-    inst(kelpStem(), PF.mat({ color: 0x6b6a2a, roughness: 0.8, sway: 0.09 }), lists.kelp, { receive: false });
+    var GG = PF.Garden.geo, POLYP = { t: 'polyp', s: 0.4, k: 1, g: 1.3 };
+    function corals() {
+      var FAR = { far: 150, lodDist: 26, keep: 0.12 };   // the water hides them long before that
+      var hard = nightGlow(PF.mat({ merged: true, glow: 0, roughness: 0.72, tri: POLYP }), 0.35), thin = nightGlow(PF.mat({ merged: true, glow: 0, roughness: 0.75, side: THREE.DoubleSide, leaf: 0.5, tri: { t: 'polyp', s: 0.25, k: 0.6 } }), 0.4);
+      var soft = nightGlow(PF.mat({ merged: true, glow: 0, roughness: 0.7, side: THREE.DoubleSide, leaf: 0.6, swell: [0.09, 1.1, 1.2] }), 0.45), spg = nightGlow(PF.mat({ merged: true, glow: 0, roughness: 0.8, side: THREE.DoubleSide, tri: { t: 'skin', s: 0.4, k: 1 } }), 0.4);
+      inst(GG.staghorn(3), hard, lists.branch.filter(function (q, i) { return i % 2; }), FAR); inst(GG.staghorn(44), hard, lists.branch.filter(function (q, i) { return !(i % 2); }), FAR);
+      inst(GG.brain(), hard, lists.brain, FAR); inst(GG.table(), hard, lists.table, FAR); inst(GG.lettuce(), thin, lists.lettuce, FAR); inst(GG.fan(), soft, lists.fan, FAR); inst(GG.whip(), soft, lists.whip, FAR);
+      lists.anem.forEach(function (q) { q.color = pick(r, [0xd8e0b0, 0xc8a8d8, 0xa8d8c0, 0xe8b8a0]); }); inst(GG.anemone(), nightGlow(PF.mat({ merged: true, glow: 0, roughness: 0.5, leaf: 0.8, swell: [0.12, 1.6, 1.0] }), 0.6), lists.anem, FAR);
+      inst(GG.tube(), spg, lists.tube, FAR); inst(GG.barrel(), spg, lists.barrel, FAR);
+    }
+    inst(grassClump(), PF.mat({ roughness: 0.9, side: THREE.DoubleSide, leaf: 0.5, swell: [0.2, 1.2, 1.0] }), lists.grass, { receive: false });
+    inst(GG.kelp(), PF.mat({ merged: true, glow: 0, roughness: 0.6, side: THREE.DoubleSide, swell: [1.5, 0.5, 2.6], leaf: 1.5, near: 2.2, map: PF.TEX.kelp, alphaTest: 0.45 }), lists.kelp, { receive: false, lodDist: 60, keep: 0.6 });
+    inst(kelpStem(), PF.mat({ color: 0x7a6a2c, roughness: 0.7, swell: [1.5, 0.5, 2.6], near: 1.2 }), lists.kelp, { receive: false });
     var rockM = PF.mat({ roughness: 0.95, tri: { t: 'rock', s: 3.5, k: 1, g: 1.25 } });
     inst(rockGeo(1), rockM, lists.rock.filter(function (x, i) { return i % 2; })); inst(rockGeo(7), rockM, lists.rock.filter(function (x, i) { return !(i % 2); }));
-    inst(rockGeo(4), rockM, lists.lrock, { cast: true });
-    inst(palmGeo('trunk'), PF.mat({ merged: true, glow: 0, roughness: 0.9, sway: 0.012, tri: { t: 'bark', s: 1.2, k: 1 } }), lists.palm, { cast: true });
-    inst(palmGeo('fronds'), PF.mat({ merged: true, glow: 0, roughness: 0.75, side: THREE.DoubleSide, sway: 0.012, map: PF.TEX.leaf, alphaTest: 0.5 }), lists.palm, { cast: true });
+    inst(rockGeo(4), rockM, lists.lrock, { cast: true, far: 700 });
+    inst(palmGeo('trunk'), PF.mat({ merged: true, glow: 0, roughness: 0.9, sway: 0.012, tri: { t: 'bark', s: 1.2, k: 1 } }), lists.palm, { cast: true, far: 1400, lodDist: 0 });
+    inst(palmGeo('fronds'), PF.mat({ merged: true, glow: 0, roughness: 0.75, side: THREE.DoubleSide, sway: 0.012, map: PF.TEX.leaf, alphaTest: 0.5 }), lists.palm, { cast: true, far: 1400, lodDist: 0 });
+    // island undergrowth: ferns, shrubs and long grass
+    var ferns = [], tufts = [], ir = K.rng(515);
+    PF.ISLES.concat([{ x: S.haven.x, z: S.haven.z, r: 125 }]).forEach(function (I) { for (var i = 0; i < I.r * 70; i++) { var a = ir() * 6.28, d = Math.sqrt(ir()) * I.r * 1.2, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, h = PF.height(x, z); if (h < 1.7 || PF.normalY(x, z) < 0.8) continue; var cl = K.fbm2(x * 0.06, z * 0.06, 2); if (ir() < 0.08 && cl > 0.42) ferns.push({ x: x, y: h - 0.05, z: z, ry: ir() * 6.3, s: 0.28 + ir() * 0.3, color: ir() < 0.5 ? 0xffffff : 0xc8d8a0 }); else if (cl > 0.36) tufts.push({ x: x, y: h - 0.05, z: z, ry: ir() * 6.3, s: 0.55 + ir() * 0.3, sy: 0.35 + ir() * 0.4, color: ir() < 0.6 ? 0x3f6a1c : 0x5a7426, cv: (ir() - 0.5) * 0.08 }); } });
+    var fg = palmGeo('fronds'); fg.computeBoundingBox(); fg.translate(-(fg.boundingBox.min.x + fg.boundingBox.max.x) / 2, -fg.boundingBox.max.y + 1.3, 0);
+    inst(fg, PF.mat({ merged: true, glow: 0, roughness: 0.7, side: THREE.DoubleSide, map: PF.TEX.leaf, alphaTest: 0.5, leaf: 0.6 }), ferns, { cast: true, far: 420, lodDist: 0 });
+    inst(grassClump(), PF.mat({ roughness: 0.9, side: THREE.DoubleSide, leaf: 0.5, swell: [0.1, 1.9, 0.6] }), tufts, { far: 110, lodDist: 0 });
     PF.kelpList = lists.kelp;
     lists.lrock.forEach(function (it) { solid(it.x, it.y, it.z, it.s * 0.9); });
     lists.rock.forEach(function (it) { if (it.s > 2.5) solid(it.x, it.y, it.z, it.s * 0.8); });
@@ -318,54 +335,21 @@
     var gm = new THREE.Mesh(K.merge(glass.map(function (g) { return { geo: g, color: 0xbfeaff }; })), PF.mat({ merged: true, glow: 0, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
     gm.renderOrder = 2; PF.scene.add(gm);
     var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a4a })); beacon.position.set(s.x + 10, y + 22.4, s.z - 8); PF.scene.add(beacon); PF.beacons.push(beacon);
-    var light = new THREE.PointLight(0x9fe8ff, 2.2, 40, 2); light.position.set(s.x, y + 9, s.z); PF.scene.add(light);
+    var light = PF.siteLight(0x9fe8ff, 2.2, 40, 2, s.x, y + 9, s.z);
     PF.docks.push({ id: 'station', name: 'Fathom Station', x: dx, y: y + 3, z: dz, r: 7 });
     PF.pois.push({ id: 'station', name: 'Fathom Station', x: s.x, y: y + 4, z: s.z, r: 60, oc: 25, note: 'A research habitat. Recharge here without surfacing.' });
   }
 
   /* ---------------------------------------------------------------- wrecks */
-  function hullGeo(L, W, Hh, bow) {
-    var g = new THREE.BoxGeometry(W, Hh, L, 4, 3, 16), p = g.attributes.position;
-    for (var i = 0; i < p.count; i++) { var x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = z / (L / 2); var tap = t > 0.55 ? 1 - Math.pow((t - 0.55) / 0.45, 1.6) * bow : t < -0.85 ? 0.92 : 1; var keel = y < 0 ? 1 - (-y / (Hh / 2)) * 0.35 : 1; p.setX(i, x * Math.max(0.04, tap) * keel); }
-    g.computeVertexNormals(); return g;
-  }
   function buildMaiden() {
-    var s = S.maiden, y = PF.height(s.x, s.z), r = K.rng(5), RUST = [0x6e3c28, 0x7d4a30, 0x5a3a2e, 0x8a5a3a], items = [];
-    // bow section, listing on its side
-    var bow = [];
-    bow.push({ geo: X(hullGeo(40, 11, 8, 1), 0, 0, 0), color: 0x5a2e26 });
-    bow.push({ geo: X(box(10.6, 0.3, 39), 0, 4, -0.5), color: 0x6a5a4a });
-    for (var i = 0; i < 3; i++) bow.push({ geo: X(box(7, 1.2, 6), 0, 4.6, -12 + i * 9), color: pick(r, RUST) });
-    bow.push({ geo: X(cyl(0.3, 0.4, 12, 6), 0, 10, 6), color: 0x4a3a30 }); bow.push({ geo: X(box(0.3, 0.3, 9), 0, 13, 6, 0.6, 0, 0), color: 0x4a3a30 });
-    var bm = merged(bow, { roughness: 0.95, m: 'rust' }); bm.position.set(s.x + 12, y + 3.2, s.z + 16); bm.rotation.set(0.04, 0.5, 0.32); PF.scene.add(bm);
-    // stern section, upright with the bridge tower and funnel
-    var st = [];
-    st.push({ geo: X(hullGeo(30, 11, 8, 0), 0, 0, 0, 0, PI, 0), color: 0x5a2e26 });
-    st.push({ geo: X(box(10.6, 0.3, 29), 0, 4, 0), color: 0x6a5a4a });
-    st.push({ geo: X(box(9, 5, 8), 0, 6.5, -6), color: 0xb8b0a0 }); st.push({ geo: X(box(9.4, 2.4, 6), 0, 10.2, -6.4), color: 0xc0b8a8 });
-    for (i = 0; i < 6; i++) st.push({ geo: X(box(1.0, 0.7, 0.1), -3.6 + i * 1.45, 10.4, -3.35), color: 0x1a2a30 });
-    st.push({ geo: X(cyl(1.4, 1.6, 6, 12), 0, 12, -10), color: 0x2e3a4a }); st.push({ geo: X(cyl(1.45, 1.45, 0.8, 12), 0, 13.6, -10), color: 0xb84a30 });
-    st.push({ geo: X(cyl(0.25, 0.25, 6, 6), 0, 14.4, -4), color: 0x4a3a30 });
-    st.push({ geo: X(cyl(1.6, 1.6, 0.25, 4), 0, -1.5, -15.4, PI / 2, 0, 0), color: 0x3a3a3a });   // propeller hub
-    for (i = 0; i < 4; i++) st.push({ geo: X(box(0.25, 2.6, 0.9), Math.cos(i * PI / 2) * 1.3, -1.5 + Math.sin(i * PI / 2) * 1.3, -15.6, 0, 0, i * PI / 2), color: 0x9a7a3a });
-    var sm = merged(st, { roughness: 0.92, m: 'rust' }); sm.position.set(s.x - 18, y + 3.4, s.z - 12); sm.rotation.set(-0.06, 0.62, -0.08); PF.scene.add(sm);
-    // debris + containers
-    for (i = 0; i < 14; i++) { var a = r() * 6.28, d = 8 + r() * 30, cx = s.x + Math.cos(a) * d, cz = s.z + Math.sin(a) * d; items.push({ geo: X(box(2.4, 2.6, 6), cx, PF.height(cx, cz) + 1.0, cz, (r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.6), color: pick(r, [0x8a3a2a, 0x2a5a7a, 0x6a7a3a, 0xa87a2a, 0x4a4a4a]) }); }
-    PF.scene.add(merged(items, { roughness: 0.9, m: 'rust' }));
+    var s = S.maiden, y = PF.height(s.x, s.z);
+    PF.Garden.buildMaiden(merged);
     [[12, 16, 0.5, 40], [-18, -12, 0.62, 30]].forEach(function (q) { for (var k = -2; k <= 2; k++) solid(s.x + q[0] + Math.sin(q[2]) * k * q[3] / 5, y + 4, s.z + q[1] + Math.cos(q[2]) * k * q[3] / 5, 6.2); });
     PF.pois.push({ id: 'maiden', name: 'Wreck of the Ferrous Maiden', x: s.x, y: y + 4, z: s.z, r: 55, oc: 30, note: 'A cargo freighter that broke its back on the reef in a storm. Salvage everywhere.' });
   }
   function buildGull() {
-    var s = S.gull, y = PF.height(s.x, s.z), items = [], r = K.rng(9);
-    var hull = new THREE.SphereGeometry(1, 20, 10, 0, PI * 2, PI / 2, PI / 2); hull.scale(4.2, 4.6, 15); items.push({ geo: X(hull, 0, 3, 0), color: 0x5a4030 });
-    for (var i = 0; i < 12; i++) { var rib = new THREE.TorusGeometry(4, 0.22, 5, 10, PI); rib.rotateZ(PI); items.push({ geo: X(rib, 0, 3.3, -9 + i * 1.6, 0, 0, 0), color: 0x6a4a34 }); }
-    items.push({ geo: X(box(7.2, 0.25, 9), 0, 3.0, -6), color: 0x7a5a40 });
-    items.push({ geo: X(box(6, 3, 4), 0, 4.4, -11.5), color: 0x6a4a34 });
-    items.push({ geo: X(cyl(0.3, 0.38, 17, 7), 0, 3.2, 3, 1.25, 0.3, 0), color: 0x5a4030 });   // fallen mast
-    items.push({ geo: X(cyl(0.25, 0.32, 11, 7), 0, 9, -3, 0.15, 0, 0.2), color: 0x5a4030 });
-    items.push({ geo: X(box(0.2, 0.2, 6), 0, 12.5, -2.6, 0, 0, 0.2), color: 0x5a4030 });
-    for (i = 0; i < 4; i++) items.push({ geo: X(cyl(0.22, 0.28, 1.8, 8).rotateX(PI / 2), 3.6, 3.4, -6 + i * 3, 0, 0.12, 0), color: 0x2a2a2a });
-    var m = merged(items, { roughness: 0.95, m: 'wood' }); m.position.set(s.x, y + 0.4, s.z); m.rotation.set(0.05, 2.1, 0.4); PF.scene.add(m);
+    var s = S.gull, y = PF.height(s.x, s.z);
+    PF.Garden.buildGull(merged);
     for (var k = -2; k <= 2; k++) solid(s.x + Math.sin(2.1) * k * 5.5, y + 3, s.z + Math.cos(2.1) * k * 5.5, 4.4);
     PF.pois.push({ id: 'gull', name: 'Wreck of the Gull\'s Lament', x: s.x, y: y + 3, z: s.z, r: 45, oc: 20, note: 'An old trading schooner, ribs open to the reef fish.' });
   }
@@ -407,7 +391,7 @@
     PF.scene.add(merged(items, { roughness: 0.95, glow: 3, m: 'rock' }));
     var wg = K.merge([{ geo: X(cyl(0.06, 0.08, 1.2, 5), 0, 0.6, 0), color: 0xe8e0d0 }, { geo: X(new THREE.SphereGeometry(0.11, 6, 5), 0, 1.25, 0), color: 0xe83a3a, emissive: 1 }]);
     inst(wg, PF.mat({ merged: true, roughness: 0.6, glow: 1.5, sway: 0.15 }), worms);
-    var gl = new THREE.PointLight(0xff7a3a, 2.5, 60, 2); gl.position.set(s.x, PF.height(s.x, s.z) + 10, s.z); PF.scene.add(gl);
+    var gl = PF.siteLight(0xff7a3a, 2.5, 60, 2, s.x, PF.height(s.x, s.z) + 10, s.z);
     PF.pois.push({ id: 'vents', name: 'The Ember Vents', x: s.x, y: PF.height(s.x, s.z) + 6, z: s.z, r: 70, oc: 35, note: 'Hot springs in the deep. Life here eats heat, not sunlight.' });
   }
 
@@ -433,11 +417,15 @@
   }
 
   /* ---------------------------------------------------------------- salvage crates */
-  function buildCrates() {
-    var r = K.rng(404), spots = [];
+  function crateList(r) {
+    r = r || K.rng(404); var spots = [];
     function around(site, n, rad, val) { for (var i = 0; i < n; i++) { var a = i / n * 6.28 + r() * 0.6, d = rad * (0.4 + r() * 0.7), x = site.x + Math.cos(a) * d, z = site.z + Math.sin(a) * d; spots.push({ x: x, z: z, v: val, site: site.name }); } }
     around(S.maiden, 7, 34, 30); around(S.gull, 5, 18, 20); around(S.gate, 4, 30, 40); around(S.kelp, 4, 100, 20); around(S.reef, 4, 110, 15);
     around(S.vents, 4, 70, 50); around({ x: (PF.TRENCH.ax + PF.TRENCH.bx) / 2, z: (PF.TRENCH.az + PF.TRENCH.bz) / 2, name: 'the Sunless Trench' }, 4, 40, 80); around(S.hole, 3, 10, 40);
+    return spots;
+  }
+  function buildCrates() {
+    var r = K.rng(404), spots = crateList(r);
     var g = K.merge([{ geo: box(1.1, 0.8, 0.8), color: 0x5a6a5a }, { geo: X(box(1.14, 0.12, 0.84), 0, 0.2, 0), color: 0xffc04a, emissive: 2.6 }, { geo: X(box(0.2, 0.3, 0.86), 0, -0.05, 0), color: 0x2a2a2a }]);
     var mat = PF.mat({ merged: true, roughness: 0.5, metalness: 0.4, glow: 3, tri: { t: 'panel', s: 1.2, k: 0.8 } });
     spots.forEach(function (s, i) {

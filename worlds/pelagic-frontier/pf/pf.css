@@ -99,3 +99,28 @@
 #pf-intro .k-controls b { color: var(--acc); font-weight: 600; white-space: nowrap; }
 #pf-intro .k-controls span { color: var(--ink2); }
 #pf-intro .k-btn { margin-top: 6px; padding: 12px 28px; font: 500 13px var(--px); letter-spacing: .3em; background: var(--acc); color: #04222a; border: 0; border-radius: 12px; cursor: pointer; }
+
+/* boss bar */
+#pf-boss { left: 50%; top: 122px; width: min(460px, 60vw); transform: translate(-50%, -8px); text-align: center; opacity: 0; transition: opacity .4s, transform .4s var(--ease); text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+#pf-boss.on { opacity: 1; transform: translate(-50%, 0); }
+#pf-boss b { font: 500 13px var(--px); letter-spacing: .34em; color: #ffc9a0; }
+#pf-boss div { height: 5px; margin: 7px 0 5px; border-radius: 3px; background: rgba(0,0,0,.45); overflow: hidden; }
+#pf-boss i { display: block; height: 100%; background: linear-gradient(90deg, #ff6a3a, #ffc060); transition: width .25s; }
+#pf-boss small { font: 500 11px var(--sans); letter-spacing: .1em; color: var(--ink2); }
+
+/* sea chart */
+#pf-chart { inset: 0; display: grid; place-items: center; background: rgba(2,12,18,.9); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+#pf-chart.on { opacity: 1; visibility: visible; pointer-events: auto; }
+#pf-chart .pane { width: min(82vh, 94vw); }
+#pf-chart header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+#pf-chart header b { font: 500 14px var(--px); letter-spacing: .3em; color: var(--acc); }
+#pf-chart header span { flex: 1; font-size: 12px; color: var(--ink2); }
+#pf-chart header button { background: rgba(255,255,255,.06); color: var(--ink); border: 1px solid rgba(255,255,255,.2); border-radius: 10px; padding: 6px 10px; font: 500 12px var(--sans); cursor: pointer; }
+#pf-chart .sheet { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(127,232,220,.3); }
+#pf-chart canvas { display: block; width: 100%; height: auto; }
+#pf-chart .pins { position: absolute; inset: 0; }
+#pf-chart .pin { position: absolute; transform: translate(-7px, -7px); display: flex; align-items: center; gap: 5px; padding: 0; background: none; border: 0; color: #fff; cursor: pointer; font: 600 11px var(--sans); text-shadow: 0 0 5px #02202a, 0 0 2px #02202a; white-space: nowrap; }
+#pf-chart .pin i { width: 13px; height: 13px; border-radius: 50%; background: var(--acc); border: 2px solid #04222c; }
+#pf-chart .pin:hover i, #pf-chart .pin:focus-visible i { background: #ffd36e; }
+#pf-chart .pin:hover, #pf-chart .pin:focus-visible { z-index: 2; color: #ffe6b0; outline: none; }
+#pf-chart .pin.lft { flex-direction: row-reverse; transform: translate(calc(-100% + 7px), -7px); }

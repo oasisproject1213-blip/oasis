@@ -29,52 +29,12 @@
   PF.Wren = function (scene) {
     var g = new THREE.Group(); scene.add(g);
     var model = new THREE.Group(); g.add(model);
-    // hull: a lathe teardrop, warm white over graphite with an orange belt
-    var pts = []; for (var k = 0; k <= 24; k++) { var t = k / 24, rad = Math.pow(Math.sin(t * PI), 0.62) * 1.12 * (t < 0.5 ? 1 : 1 - (t - 0.5) * 0.55); pts.push(new THREE.Vector2(Math.max(rad, 0.05), (t - 0.5) * 6.0)); }
-    var hull = new THREE.LatheGeometry(pts, 48); hull.rotateX(PI / 2); hull.rotateY(PI); hull = hull.toNonIndexed();
-    var hp = hull.attributes.position, hc = [], he = [], C = new THREE.Color();
-    for (var i = 0; i < hp.count; i++) { var y = hp.getY(i), z = hp.getZ(i); C.set(y < -0.45 ? 0x2c343e : Math.abs(z + 0.4) < 0.25 && y > -0.45 ? 0xe8742a : 0xefebe2); if (z > 2.3) C.set(0x2c343e); hc.push(C.r, C.g, C.b); he.push(0); }
-    hull.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hull.setAttribute('emissive', new THREE.Float32BufferAttribute(he, 1)); hull.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(hp.count * 2), 2));
-    var parts = [{ geo: hull }];
-    function P(geo, col, em) { parts.push({ geo: geo, color: col, emissive: em || 0 }); }
-    // canopy frame + seats
-    P(X(new THREE.TorusGeometry(0.98, 0.07, 8, 28), 0, 0.12, 1.75), 0x2c343e);
-    P(X(new THREE.BoxGeometry(0.5, 0.6, 0.5), -0.32, -0.15, 1.9), 0x3a3a3a); P(X(new THREE.BoxGeometry(0.5, 0.6, 0.5), 0.32, -0.15, 1.9), 0x3a3a3a);
-    P(X(new THREE.SphereGeometry(0.17, 10, 8), 0.32, 0.38, 2.0), 0xd8a070);   // the pilot
-    P(X(new THREE.BoxGeometry(1.1, 0.25, 0.3), 0, -0.25, 2.55), 0x20262c);
-    P(X(new THREE.BoxGeometry(0.9, 0.12, 0.05), 0, -0.05, 2.45), 0x6ff0e0, 1.2);   // dash
-    // side thruster pods
-    [-1, 1].forEach(function (sd) {
-      P(X(new THREE.BoxGeometry(0.9, 0.18, 0.8), sd * 1.15, -0.25, -0.3), 0xefebe2);
-      P(X(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 18).rotateX(PI / 2), sd * 1.75, -0.25, -0.3), 0xe8742a);
-      P(X(new THREE.CylinderGeometry(0.3, 0.3, 1.52, 18, 1, true).rotateX(PI / 2), sd * 1.75, -0.25, -0.3), 0x1a1e22);
-      P(X(new THREE.SphereGeometry(0.16, 10, 8), sd * 1.75, -0.25, 0.48), 0xfff4d8, 2.5);   // pod lamps
-      P(X(new THREE.SphereGeometry(0.07, 6, 5), sd * 2.18, -0.05, -0.3), sd < 0 ? 0xff3a2a : 0x3aff6a, 2.5);  // nav lights
-    });
-    // tail: shroud ring, fins
-    P(X(new THREE.TorusGeometry(0.62, 0.09, 8, 24), 0, 0, -2.95), 0xe8742a);
-    P(X(new THREE.BoxGeometry(0.08, 1.4, 0.9), 0, 0.55, -2.55), 0xefebe2); P(X(new THREE.BoxGeometry(1.9, 0.08, 0.8), 0, 0, -2.5), 0xefebe2);
-    P(X(new THREE.BoxGeometry(0.1, 0.5, 0.1), 0, 1.08, 0.3), 0x2c343e); P(X(new THREE.SphereGeometry(0.09, 8, 6), 0, 1.35, 0.3), 0xffb050, 2.5);   // mast + beacon
-    P(X(new THREE.BoxGeometry(0.9, 0.12, 1.6), 0, 1.0, -0.6), 0xd8d4ca);    // deck hatch
-    var body = new THREE.Mesh(K.merge(parts), PF.mat({ merged: true, roughness: 0.36, metalness: 0.2, glow: 3, env: 1.2, tri: { t: 'panel', s: 1.6, k: 0.9, g: 1.12, local: true } }));
-    var src = hull.attributes.color.array, dst = body.geometry.attributes.color.array; for (i = 0; i < src.length; i++) dst[i] = src[i];
-    body.castShadow = true; model.add(body);
-    var glass = new THREE.Mesh(new THREE.SphereGeometry(0.98, 28, 18, 0, PI * 2, 0, PI * 0.62).rotateX(PI / 2.3), PF.mat({ color: 0xbfe8ff, roughness: 0.02, metalness: 0.6, transparent: true, opacity: 0.32, depthWrite: false, env: 2 }));
-    glass.position.set(0, 0.12, 1.85); glass.renderOrder = 6; model.add(glass);
-    // propellers
-    function prop(n, rad) { var it = []; for (var b = 0; b < n; b++) it.push({ geo: X(new THREE.BoxGeometry(0.12, rad, 0.03), 0, rad / 2, 0, 0.35, 0, b / n * PI * 2), color: 0x9aa0a6 }); it.push({ geo: new THREE.SphereGeometry(0.1, 8, 6), color: 0x2c343e }); return new THREE.Mesh(K.merge(it), PF.mat({ merged: true, metalness: 0.7, roughness: 0.3 })); }
-    var mainProp = prop(5, 0.52); mainProp.position.set(0, 0, -2.95); model.add(mainProp);
-    var sideProps = [-1, 1].map(function (sd) { var pr = prop(4, 0.27); pr.position.set(sd * 1.75, -0.25, -1.0); model.add(pr); return pr; });
+    var mdl = PF.Models.wren(); model.add(mdl.group);
+    var mainProps = mdl.props, sideProps = mdl.sides;
     // lamps: one spot for the beam, a soft fill around the hull
-    var spot = new THREE.SpotLight(0xfff0d8, 0, 110, 0.48, 0.55, 1.4); spot.position.set(0, -0.2, 2.6); spot.target.position.set(0, -2.2, 22); model.add(spot); model.add(spot.target);
+    var spot = new THREE.SpotLight(0xfff0d8, 0, 110, 0.48, 0.55, 1.4); spot.position.set(0, 1.15, 1.6); spot.target.position.set(0, -1.6, 24); model.add(spot); model.add(spot.target);
     var fill = new THREE.PointLight(0xbfe8ff, 0, 14, 2); fill.position.set(0, 1.2, 0); model.add(fill);
-    // a faint visible cone for the beam in murky water
-    var cone = new THREE.Mesh(new THREE.ConeGeometry(4.6, 26, 24, 1, true).translate(0, -13, 0).rotateX(-PI / 2 + 0.08), new THREE.ShaderMaterial({
-      uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: 'varying float vZ; varying vec3 vN, vV; void main(){ vZ = position.z; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform float uK; varying float vZ; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(vN, vV)), 1.5); float a = e * smoothstep(26.0, 2.0, vZ) * smoothstep(0.0, 2.5, vZ) * uK * 0.09; gl_FragColor = vec4(vec3(1.0, 0.95, 0.85) * a, 1.0); }'
-    }));
-    cone.position.set(0, -0.2, 2.6); cone.renderOrder = 7; model.add(cone);
+    var lampP = new V3(), lampT = new V3();
 
     var w = {
       group: g, pos: g.position, vel: new V3(), yaw: 0, pitch: 0, roll: 0, battery: 1, hull: 1, lamps: true, lampAuto: true, depth: 0, surfaced: true, speed: 0, throttle: 0,
@@ -126,7 +86,7 @@
         w.roll = K.damp(w.roll, wantRoll + swayR, 2.5, dt);
         g.rotation.set(w.pitch + swayP, w.yaw, w.roll, 'YXZ');
         // props
-        var spin = (mv.y * 22 + (boost ? 10 : 0)) * power; mainProp.rotation.z += spin * dt; sideProps.forEach(function (p, j) { p.rotation.z += (mv.x * (j ? -1 : 1) * 18 + up * 10 + spin * 0.4) * dt; });
+        var spin = (mv.y * 22 + (boost ? 10 : 0)) * power; mainProps.forEach(function (p, j) { p.rotation.z += (spin + 0.6) * (j ? -1 : 1) * dt; }); var gl = Math.min(1, w.throttle * (boost ? 1.2 : 0.75)) * power; mdl.glows.forEach(function (q) { q.ring.opacity = K.damp(q.ring.opacity, 0.25 + gl * 0.75, 6, dt); q.sp.opacity = K.damp(q.sp.opacity, gl * 0.55, 6, dt); }); sideProps.forEach(function (p, j) { p.rotation.z += (mv.x * (j ? -1 : 1) * 18 + up * 10 + spin * 0.4) * dt; });
         w.throttle = Math.min(1, Math.abs(mv.y) + Math.abs(mv.x) * 0.5 + Math.abs(up) * 0.5) * (boost ? 1.4 : 1);
         // battery: thrust and lamps drain, the solar skin trickles it back at the surface by day
         var drain = (0.0016 + w.throttle * 0.004 * (boost ? 1.8 : 1) + (w.lamps && spot.intensity > 0 ? 0.0008 : 0)) / st.battery;
@@ -141,7 +101,8 @@
         var lampOn = w.lamps && (w.lampAuto ? dark > 0.05 : true);
         var li = lampOn ? (w.lampAuto ? Math.max(0.35, dark) : 1) * st.lamp : 0;
         spot.intensity = K.damp(spot.intensity, li * 9, 5, dt); fill.intensity = K.damp(fill.intensity, li * 1.2, 5, dt);
-        spot.distance = 70 + st.lamp * 50; cone.material.uniforms.uK.value = spot.intensity / 9 * (w.depth > 2 ? 1 : 0);
+        spot.distance = 70 + st.lamp * 50;
+        var vol = PF.volume; if (vol && io.piloted !== false) { g.updateMatrixWorld(); lampP.setFromMatrixPosition(spot.matrixWorld); lampT.setFromMatrixPosition(spot.target.matrixWorld).sub(lampP).normalize(); vol.u.uLp.value.copy(lampP); vol.u.uLd.value.copy(lampT); vol.u.uLc.value.set(0.885, 0.965); vol.u.uLk.value = spot.intensity / 9 * (w.depth > 2 ? 1 : 0); }
         PF.env.lampBoost = spot.intensity / 9;
         return { boost: boost, hitFloor: hitFloor };
       },
@@ -153,39 +114,15 @@
   /* ================================================================ the diver */
   PF.Diver = function (scene) {
     var g = new THREE.Group(); scene.add(g);
-    var suit = PF.mat({ color: 0x1f3a44, roughness: 0.55, tri: { t: 'skin', s: 0.35, k: 0.8, local: true } }), trim = PF.mat({ color: 0xe8742a, roughness: 0.5 }), skin = PF.mat({ color: 0xc89a7a, roughness: 0.7 }), dark = PF.mat({ color: 0x15191c, roughness: 0.4 });
-    function part(geo, mat, x, y, z, parent) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; (parent || g).add(m); return m; }
-    var root = new THREE.Group(); g.add(root); root.position.y = 0.95;   // hips
-    var hood = PF.mat({ color: 0x182a32, roughness: 0.6 });
-    part(new THREE.SphereGeometry(0.17, 12, 10).scale(1.05, 0.7, 0.8), suit, 0, 0.0, 0, root);   // pelvis
-    var torso = part(new THREE.CylinderGeometry(0.19, 0.16, 0.5, 14).scale(1, 1, 0.72), suit, 0, 0.3, 0, root);
-    part(new THREE.SphereGeometry(0.2, 14, 10).scale(1.08, 0.62, 0.78), suit, 0, 0.27, 0, torso);   // chest
-    part(new THREE.CylinderGeometry(0.205, 0.2, 0.2, 14, 1, true).scale(1, 1, 0.76), trim, 0, 0.06, 0, torso);   // dive vest
-    part(new THREE.BoxGeometry(0.05, 0.36, 0.02), trim, 0.09, 0.12, 0.15, torso); part(new THREE.BoxGeometry(0.05, 0.36, 0.02), trim, -0.09, 0.12, 0.15, torso);
-    part(new THREE.CylinderGeometry(0.07, 0.08, 0.08, 10), hood, 0, 0.4, 0, torso);   // neck
-    var head = part(new THREE.SphereGeometry(0.125, 16, 12).scale(0.95, 1.05, 1), hood, 0, 0.53, 0.0, torso);
-    part(new THREE.SphereGeometry(0.1, 12, 10).scale(1, 0.95, 0.6), skin, 0, -0.03, 0.065, head);   // face
-    var mask = part(new THREE.SphereGeometry(0.105, 14, 10, 0, PI * 2, 0, PI * 0.5).rotateX(PI / 2), PF.mat({ color: 0x9fe8f4, roughness: 0.05, metalness: 0.7, emissive: 0x0a2a30 }), 0, 0.015, 0.085, head); mask.scale.set(1.08, 0.7, 0.75);
-    part(new THREE.TorusGeometry(0.1, 0.012, 6, 18).scale(1.08, 0.7, 1), trim, 0, 0.015, 0.11, head);
-    part(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 6), dark, 0.03, -0.09, 0.12, head).rotation.z = 0.6;   // regulator
-    var tank = part(new THREE.CylinderGeometry(0.1, 0.1, 0.56, 14), PF.mat({ color: 0xe8c03a, roughness: 0.3, metalness: 0.45 }), 0, 0.12, -0.21, torso);
-    part(new THREE.SphereGeometry(0.1, 12, 8, 0, PI * 2, 0, PI / 2), PF.mat({ color: 0xe8c03a, roughness: 0.3, metalness: 0.45 }), 0, 0.28, 0, tank);
-    part(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 8), dark, 0, 0.36, 0, tank);
-    var lamp = part(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 8).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4d8 }), 0.11, 0.06, 0.06, head);
-    function limb(len, rad, mat, parent, x, y, z, endGeo, endMat) {
-      var pv = new THREE.Group(); pv.position.set(x, y, z); parent.add(pv);
-      part(new THREE.SphereGeometry(rad * 1.05, 10, 8), mat, 0, 0, 0, pv);
-      part(new THREE.CylinderGeometry(rad, rad * 0.78, len, 10), mat, 0, -len / 2, 0, pv);
-      part(new THREE.SphereGeometry(rad * 0.82, 10, 8), mat, 0, -len, 0, pv);
-      if (endGeo) part(endGeo, endMat || mat, 0, -len - 0.04, 0, pv);
-      return pv;
-    }
-    var armL = limb(0.56, 0.05, suit, torso, -0.24, 0.3, 0, new THREE.SphereGeometry(0.048, 8, 6).scale(0.9, 1.3, 0.7), dark), armR = limb(0.56, 0.05, suit, torso, 0.24, 0.3, 0, new THREE.SphereGeometry(0.048, 8, 6).scale(0.9, 1.3, 0.7), dark);
-    var legL = limb(0.82, 0.075, suit, root, -0.1, 0, 0), legR = limb(0.82, 0.075, suit, root, 0.1, 0, 0);
-    var finG = new THREE.CylinderGeometry(0.11, 0.07, 0.56, 8, 1).scale(1, 1, 0.2); finG.rotateX(PI / 2); finG.translate(0, 0, 0.2);
-    var finL = part(finG, trim, 0, -0.87, 0.04, legL), finR = part(finG, trim, 0, -0.87, 0.04, legR);
-    part(new THREE.BoxGeometry(0.11, 0.07, 0.22), dark, 0, -0.86, 0.04, legL); part(new THREE.BoxGeometry(0.11, 0.07, 0.22), dark, 0, -0.86, 0.04, legR);
-    var light = new THREE.SpotLight(0xfff0d8, 0, 30, 0.5, 0.6, 1.5); light.position.set(0, 0, 0.1); head.add(light); var lt = new THREE.Object3D(); lt.position.set(0, -0.3, 4); head.add(lt); light.target = lt;
+    var fig = PF.Models.diver(), root = new THREE.Group(); root.position.y = 0.96; g.add(root); fig.root.position.y = -0.96; root.add(fig.root);
+    // on land the figure plays shared motion clips; in the water it uses its own scuba kick
+    var mixer = new THREE.AnimationMixer(fig.root), acts = {}, cur = null, swimW = 0, MO = K.Motion;
+    ['idle-subtle', 'walk', 'jog', 'jump-air', 'swim-idle', 'climbup-1m-rm', 'interact'].forEach(function (n) { try { var a = mixer.clipAction(MO.retarget('human', n, fig.root)); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[n] = a; } catch (e) { console.warn('[pf] clip ' + n, e.message); } });
+    function play(name, dt, rate) { Object.keys(acts).forEach(function (n) { var a = acts[n]; a.setEffectiveWeight(K.damp(a.getEffectiveWeight(), n === name ? 1 : 0, 9, dt)); }); if (acts[name]) acts[name].timeScale = rate || 1; cur = name; }
+    var head = fig.bones.head;
+    var light = new THREE.SpotLight(0xfff0d8, 0, 30, 0.5, 0.6, 1.5); var lt = new THREE.Object3D(), la = new THREE.Object3D(); la.position.set(0.1, 0.15, 0.1); lt.position.set(0, -0.3, 4); head.add(la); head.add(lt);
+    // the lamp itself lives in the scene, not on the head: hiding the diver must not change the number of lights (that rebuilds every shader)
+    scene.add(light); scene.add(light.target);
 
     var d = {
       group: g, pos: g.position, vel: new V3(), yaw: 0, body: 0, mode: 'swim', o2: 1, hp: 1, onGround: false, depth: 0, climbing: 0, visible: false, kick: 0, noisy: false,
@@ -248,20 +185,20 @@
         if (d.depth > st.diveDepth) d.hp = Math.max(0, d.hp - dt * 0.04 * (1 + (d.depth - st.diveDepth) / 10));
         d.noisy = sprint;
         // pose
-        g.rotation.set(0, d.yaw, 0); root.rotation.x = d.body;
-        root.position.y = d.mode === 'swim' ? 0.55 : 0.95;
-        var k = Math.sin(d.kick), swim = d.mode === 'swim';
-        legL.rotation.x = swim ? k * 0.45 : k * 0.6; legR.rotation.x = swim ? -k * 0.45 : -k * 0.6;
-        armL.rotation.x = swim ? 0.25 + Math.sin(d.kick * 0.5) * 0.08 : -k * 0.5; armR.rotation.x = swim ? 0.25 - Math.sin(d.kick * 0.5) * 0.08 : k * 0.5;
-        armL.rotation.z = swim ? 0.2 : 0.08; armR.rotation.z = swim ? -0.2 : -0.08;
-        finL.visible = finR.visible = swim || d.pos.y < wave;
-        head.rotation.x = swim ? -d.body * 0.55 : 0;
+        var swim = d.mode === 'swim', moving2 = d.vel.length(), ride = d.riding ? 1 : 0;
+        g.rotation.set(0, d.yaw, 0); d.roll = K.damp(d.roll || 0, swim ? U.clamp(-PF.angDiff(d.yaw, d._y == null ? d.yaw : d._y) / Math.max(dt, 1e-3) * 0.3, -0.6, 0.6) : 0, 4, dt); d._y = d.yaw;
+        root.rotation.set(d.body, 0, 0); fig.root.rotation.y = 0; root.rotation.order = 'YXZ'; root.rotation.z = d.roll; root.position.y = swim ? 0.62 : 0.96;
+        var hs2 = Math.hypot(d.vel.x, d.vel.z), go = swim && (moving2 > 0.5 || d.body > 0.8 || ride) ? 1 : 0; swimW = K.damp(swimW, go, 6, dt); d.reach = K.damp(d.reach || 0, ride, 6, dt);
+        if (swim) play('swim-idle', dt, 0.8); else if (d.climbing > 0) play('climbup-1m-rm', dt, 1.6); else if (!d.onGround && d.vel.y < -1.5 || d.vel.y > 1) play('jump-air', dt); else if (hs2 > 3.4) play('jog', dt, hs2 / 4.0); else if (hs2 > 0.25) play('walk', dt, hs2 / 1.55); else play('idle-subtle', dt);
+        mixer.update(dt); fig.kick(d.kick, ride ? 0.35 : U.clamp(0.35 + moving2 * 0.28, 0.4, 1.15), swimW, U.clamp(d.body, 0, 1.5) * 0.75, d.reach);
+        fig.fins.forEach(function (f) { f.visible = swim || d.pos.y < wave - 0.3; }); d.fig = fig;
+        if (PF.volume && io.active) { head.updateMatrixWorld(); PF.volume.u.uLp.value.setFromMatrixPosition(la.matrixWorld); PF.volume.u.uLd.value.setFromMatrixPosition(lt.matrixWorld).sub(PF.volume.u.uLp.value).normalize(); PF.volume.u.uLc.value.set(0.87, 0.97); PF.volume.u.uLk.value = light.intensity / 3.5 * 0.5; }
         // head lamp in the dark
-        var dark = U.clamp((d.depth - 15) / 25, 0, 1) + PF.env.night; light.intensity = K.damp(light.intensity, swim && dark > 0.1 ? 3.5 : 0, 4, dt);
+        light.position.setFromMatrixPosition(la.matrixWorld); light.target.position.setFromMatrixPosition(lt.matrixWorld); var dark = U.clamp((d.depth - 15) / 25, 0, 1) + PF.env.night; light.intensity = K.damp(light.intensity, swim && dark > 0.1 ? 3.5 : 0, 4, dt);
         return { inWater: inWater, headUnder: headUnder };
       },
       place: function (x, y, z, yaw) { d.pos.set(x, y, z); d.vel.set(0, 0, 0); d.yaw = yaw || 0; d.climbing = 0; },
-      show: function (on) { g.visible = on; d.visible = on; }
+      show: function (on) { g.visible = on; if (!on) light.intensity = 0; d.visible = on; }
     };
     d.show(false);
     return d;
