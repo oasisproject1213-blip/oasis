@@ -45,19 +45,20 @@
 
   /* ---------------------------------------------------------------- soldiers */
   function man(team, extra) { return { team: team, k: 'husk', x: 0, y: -99, z: 0, yaw: team ? 0 : PI, hp: 0, st: 'gone', t: R() * 6, lane: 0, off: 0, a: 'idle', at: R() * 3, pa: 0, pb: 0, tg: null, cd: 0, think: R(), burst: 0, bt: 0, hit: 0, tint: FOE, extra: !!extra, vx: 0, vz: 0, seed: R(), s: 1 }; }
+  function tintOf(m) { return m.team ? FOE : WAR.command ? BM.Command.tint(m) : COMPANY[Math.floor(m.seed * COMPANY.length)]; }
   function place(m, first) {
     var T0 = TY[m.k = pick(m.team)], dir = m.team ? -1 : 1, x, z, tries = 0;
     if (m.extra) { m.lane = (m.seed < 0.5 ? -1 : 1) * rnd(170, 350); m.off = rnd(6, 34); } else { m.lane = (R() + R() - 1) * 125; m.off = T0.mode === RIFLE ? rnd(14, 44) : rnd(5, 18); }
     do {
-      x = m.lane + rnd(-20, 20); z = WAR.front + dir * (first ? m.off + rnd(0, 70) : m.team ? rnd(72, 130) : rnd(95, 170));
+      x = m.lane + rnd(-20, 20); z = WAR.front + dir * (first ? m.off + rnd(0, 70) : m.team ? rnd(72, 130) + (WAR.command ? 55 : 0) : rnd(95, 170));
       if (!m.extra && WAR.spawnFoe && m.team && !first) { x = WAR.spawnFoe.x + rnd(-WAR.spawnFoe.w, WAR.spawnFoe.w); z = WAR.spawnFoe.z + rnd(-10, 10); }
       if (!m.extra && WAR.arena) { x = rnd(-60, 60); z = WAR.arena.z + dir * rnd(50, 90); }
       var hw = BM.halfWidth(z) - 14; x = Math.max(-hw, Math.min(hw, x)); tries++;
     } while (tries < 8 && (BM.height(x, z) < -4 || (P && !first && Math.hypot(x - P.pos.x, z - P.pos.z) < 60) || Math.abs(z + 680) < 24 || (Math.abs(z - BM.riverZ(x)) < 26 && Math.abs(x) > 9)));
-    m.x = x; m.z = z; m.y = ground(x, z); m.hp = T0.hp * (m.team ? WAR.foeHp : 1); m.st = 'go'; m.tg = null; m.s = (T0.s || 1) * (0.96 + m.seed * 0.08); m.tint = m.team ? FOE : COMPANY[Math.floor(m.seed * COMPANY.length)]; m.sink = 0; m.hit = 0; m.burst = 0; anim(m, T0.run); m.at = R() * 2;
+    m.x = x; m.z = z; m.y = ground(x, z); m.hp = T0.hp * (m.team ? WAR.foeHp : 1); m.st = 'go'; m.tg = null; m.s = (T0.s || 1) * (0.96 + m.seed * 0.08); m.tint = tintOf(m); m.sink = 0; m.iced = 0; m.hit = 0; m.burst = 0; anim(m, T0.run); m.at = R() * 2;
   }
   function anim(m, a, once) { if (m.a === a && !once) return; m.pa = BM.frame(m.a, m.at, m.once ? false : true); m.pb = 1; m.a = a; m.at = 0; m.once = !!once; }
-  WAR.anim = anim;
+  WAR.anim = anim; WAR.place = place;
 
   WAR.init = function (sc) {
     scene = WAR.scene = sc; var U = BM.Units, q = K.quality ? K.quality.detail : 1, mats = { f: BM.material({ mode: 'crowd', scale: 2.2, detail: 'paint', dust: 0.3 }), e: BM.material({ mode: 'crowd', scale: 2.2, detail: 'metal', dust: 0.2, glow: 6 }) };
@@ -88,6 +89,9 @@
   }
   function hurtMan(m, d, by, dx, dz, hard) { if (m.st === 'dead' || m.st === 'gone') return false; m.hp -= d; m.hit = 1; if (m.hp <= 0) { kill(m, by, dx, dz, hard); return true; } if (hard && m.k !== 'brute' && m.st !== 'stun') { m.st = 'stun'; m.stT = 0.7; anim(m, 'hit', true); } return false; }
   WAR.hurtMan = hurtMan;
+  /* cold: everyone hostile to `team` in the circle stops where they stand; titans slow to a crawl */
+  var ICE = new T.Color('#bfe9ff'); function thaw(m) { m.iced = 0; m.tint = tintOf(m); }
+  WAR.chill = function (x, z, r, sec, team, web) { WAR.men.forEach(function (m) { if (m.team === team || m.st === 'dead' || m.st === 'gone') return; var dx = m.x - x, dz = m.z - z; if (dx * dx + dz * dz > r * r) return; if (m.st !== 'stun') anim(m, web ? 'hit' : TY[m.k].idle, true); m.st = 'stun'; m.stT = Math.max(m.stT || 0, sec * (0.8 + R() * 0.4)); if (!web) { m.iced = 1; m.tint = ICE; } }); WAR.giants.forEach(function (g) { if (g.team !== team && g.alive && Math.hypot(g.pos.x - x, g.pos.z - z) < r + g.scale * 0.4) g.ice = Math.max(g.ice || 0, sec * (g.boss ? 0.5 : 0.8)); }); };
 
   function shoot(m, tx, ty, tz, big) {
     var s = Math.sin(m.yaw), c = Math.cos(m.yaw), x = m.x + s * 0.75 - c * 0.12, y = m.y + 1.36 * m.s, z = m.z + c * 0.75 + s * 0.12, d = FX.dist(x, y, z);
@@ -99,10 +103,10 @@
     if (m.pb > 0) m.pb = Math.max(0, m.pb - dt * 6.5); if (m.hit > 0) m.hit = Math.max(0, m.hit - dt * 5);
     if (m.st === 'dead') {
       m.dt += dt; m.at += dt * 1.25; if (m.air) { m.x += m.kx * dt; m.z += m.kz * dt; m.y += m.ky * dt; m.ky -= 16 * dt; var g = ground(m.x, m.z); if (m.y <= g) { m.y = g; m.air = 0; } }
-      if (m.dt > 7) m.sink += dt * 0.35; if (m.dt > 9.5) { m.st = 'gone'; m.t = m.extra ? rnd(0, 2) : (m.team ? rnd(0.3, 2.5) / WAR.foeScale : rnd(2, 6)); m.y = -99; } return;
+      if (m.dt > 7) m.sink += dt * 0.35; if (m.dt > 9.5) { m.st = 'gone'; m.t = m.extra ? rnd(0, 2) : (m.team ? rnd(0.3, 2.5) / WAR.foeScale * (WAR.command ? 2.2 : 1) : WAR.command ? rnd(9, 22) : rnd(2, 6)); m.y = -99; } return;
     }
     if (m.st === 'gone') { m.t -= dt; if (m.t <= 0 && !WAR.hold) place(m); return; }
-    if (m.st === 'stun') { m.stT -= dt; m.at += dt; if (m.stT <= 0) m.st = 'go'; return; }
+    if (m.st === 'stun') { m.stT -= dt; m.at += m.iced ? dt * 0.03 : dt; if (m.stT <= 0) { m.st = 'go'; if (m.iced) thaw(m); } return; }
     m.think -= dt; m.cd -= dt;
     var tg = m.tg, isP = tg === 'player'; if (isP && !(P && P.alive)) { tg = m.tg = null; isP = false; } if (tg && !isP && (tg.st === 'dead' || tg.st === 'gone')) tg = m.tg = null;
     if (m.think <= 0) {
@@ -113,7 +117,8 @@
       // stay clear of friends
       m.sx = m.sz = 0; var l = cells[m.team].get(key(m.x, m.z)); if (l) for (i = 0; i < l.length && i < 14; i++) { var o = l[i]; if (o === m) continue; var ex = m.x - o.x, ez = m.z - o.z, e2 = ex * ex + ez * ez; if (e2 < 5 && e2 > 1e-4) { m.sx += ex / e2; m.sz += ez / e2; } }
     }
-    var gx, gz, tx, tz, ty, d = 1e9, stop = false;
+    var gx, gz, tx, tz, ty, d = 1e9, stop = false, od = !m.team && !m.extra && WAR.orders ? WAR.orders[Math.floor(m.seed * 4)] : null, ox0 = 0, oz0 = 0, gd = 0;
+    if (od) { var oa = m.seed * 97.3, or = Math.sqrt(m.seed * 4 % 1) * (od.r || 20); ox0 = od.x + Math.cos(oa) * or; oz0 = od.z + Math.sin(oa) * or * 0.7; gd = Math.hypot(ox0 - m.x, oz0 - m.z); }
     if (tg) { tx = isP ? P.pos.x : tg.x; tz = isP ? P.pos.z : tg.z; ty = (isP ? P.pos.y : tg.y); d = Math.hypot(tx - m.x, tz - m.z); }
     if (m.atk > 0) {                                    // committed to a swing
       m.atk -= dt; m.at += dt * (m.k === 'brute' ? 0.95 : 1.35); if (tg) m.yaw = K.dampAngle(m.yaw, Math.atan2(tx - m.x, tz - m.z), 8, dt);
@@ -122,10 +127,10 @@
         else if (tg && d < Y.range + 1.1) { if (isP) P.hurt(Y.dmg * 0.55 * WAR.foeDmg, m.x, m.z, true); else { if (near) { FX.hit(tx, ty + 1.2, tz, m.team, 5); FX.clang(tx, ty, tz); } hurtMan(tg, Y.dmg * rnd(0.7, 1.3), null, Math.sin(m.yaw), Math.cos(m.yaw)); } } }
       if (m.atk <= 0) { m.cd = rnd(Y.cd[0], Y.cd[1]); anim(m, Y.idle); } return;
     }
-    if (tg && Y.mode === BLADE) {
+    if (tg && Y.mode === BLADE && !(od && gd > 30 && d > 9)) {
       if (d < Y.range) { stop = true; if (m.cd <= 0) { var a = Y.atk[Math.floor(R() * Y.atk.length)], L = BM.clips[a].dur / (m.k === 'brute' ? 0.95 : 1.35); m.atk = L; m.atkMid = L * (m.k === 'brute' ? 0.5 : 0.6); m.struck = false; anim(m, a, true); return; } }
       gx = tx; gz = tz;
-    } else if (tg && d < Y.range && !(m.off > 0 && Math.abs(m.z - (WAR.front + (m.team ? -1 : 1) * m.off)) > 60)) {
+    } else if (tg && Y.mode === RIFLE && d < Y.range && (od ? gd < 20 || d < 24 : !(m.off > 0 && Math.abs(m.z - (WAR.front + (m.team ? -1 : 1) * m.off)) > 60))) {
       stop = true;
       if (m.burst > 0) { m.bt -= dt; if (m.bt <= 0) { m.burst--; m.bt = m.k === 'heavy' ? 0.075 : 0.11; m.at = 0.02;
         var dst = d, hitP = isP ? 0.30 - Math.min(0.17, dst * 0.002) - (P.speed > 5 ? 0.11 : 0) - (P.cover ? 0.1 : 0) : 0.34, hit = R() < hitP, mi = hit ? 0.25 : 1.6;
@@ -133,9 +138,9 @@
         if (hit) { if (isP) P.hurt(Y.dmg * 0.62 * WAR.foeDmg, m.x, m.z); else { if (near) FX.hit(tx, ty + 1.2, tz, m.team, 3); hurtMan(tg, Y.dmg * rnd(0.8, 1.4), null, Math.sin(m.yaw), Math.cos(m.yaw)); } } else if (near) FX.earth(tx + rnd(-2, 2), ground(tx, tz), tz + rnd(-2, 2)); if (!m.burst) m.cd = rnd(Y.cd[0], Y.cd[1]); } }
       else if (m.cd <= 0) { m.burst = Y.burst; m.bt = 0.1; anim(m, 'fire', false); }
       m.yaw = K.dampAngle(m.yaw, Math.atan2(tx - m.x, tz - m.z), 7, dt);
-    } else { var fz2 = WAR.arena ? WAR.arena.z : WAR.front; gx = m.lane * (WAR.arena ? 0.4 : 1); gz = fz2 + (m.team ? -1 : 1) * (m.off - (m.team ? WAR.press || 0 : WAR.push)); if (Math.abs(gz - m.z) < 2.5 && Math.abs(gx - m.x) < 7) stop = true; }
+    } else if (od) { gx = ox0; gz = oz0; if (gd < 2.5) stop = true; } else { var fz2 = WAR.arena ? WAR.arena.z : WAR.front; gx = m.lane * (WAR.arena ? 0.4 : 1); gz = fz2 + (m.team ? -1 : 1) * (m.off - (m.team ? WAR.press || 0 : WAR.push)); if (Math.abs(gz - m.z) < 2.5 && Math.abs(gx - m.x) < 7) stop = true; }
     if (stop) { if (!m.burst) anim(m, Y.idle === 'idle' && tg ? 'fire' : Y.idle); if (m.a === 'fire') m.at = Math.min(m.at + dt, 0.45); else m.at += dt; if (m.sx || m.sz) { m.x += (m.sx || 0) * dt * 0.5; m.z += (m.sz || 0) * dt * 0.5; m.y = ground(m.x, m.z); } return; }
-    route(m.x, m.z, gx, gz, way); var wx = way.x - m.x, wz = way.z - m.z, wl = Math.hypot(wx, wz) || 1, sp = Y.speed * (0.9 + m.seed * 0.2); wx = wx / wl + (m.sx || 0) * 0.35; wz = wz / wl + (m.sz || 0) * 0.35; wl = Math.hypot(wx, wz) || 1;
+    route(m.x, m.z, gx, gz, way); var wx = way.x - m.x, wz = way.z - m.z, wl = Math.hypot(wx, wz) || 1, sp = Y.speed * (0.9 + m.seed * 0.2) * (od && gd > 40 ? 1.7 : 1); wx = wx / wl + (m.sx || 0) * 0.35; wz = wz / wl + (m.sz || 0) * 0.35; wl = Math.hypot(wx, wz) || 1;
     m.vx = K.damp(m.vx, wx / wl * sp, 5, dt); m.vz = K.damp(m.vz, wz / wl * sp, 5, dt); var ox = m.x, oz = m.z; m.x += m.vx * dt; m.z += m.vz * dt;
     if (BM.height(m.x, m.z) < -4.5 && ground(m.x, m.z) < -4.5) { m.x = ox; m.z = oz; m.vx *= -0.5; m.vz *= -0.5; m.lane *= 0.9; }
     if (near || m.think < 0.05) if (BM.collide(m, 0.4, 1.7)) { var side = m.seed < 0.5 ? 1 : -1; m.x += -wz / wl * side * dt * sp; m.z += wx / wl * side * dt * sp; }
@@ -205,7 +210,7 @@
     var n = { h0: 0, h1: 0, g0: 0, g1: 0 };
     WAR.tanks.forEach(function (k, i) {
       if (!k.alive) { k.wait -= dt; if (k.wait <= 0 && !WAR.hold && !WAR.arena) placeTank(k); return; } if (WAR.arena) { k.alive = false; k.wait = 5; return; }
-      var gz = WAR.front + (k.team ? -1 : 1) * k.off, gx = k.lane; route(k.x, k.z, gx, gz, way); var dx = way.x - k.x, dz = way.z - k.z, d = Math.hypot(dx, dz), want = d > 7 ? (k.team ? 4 : 5.5) : 0;
+      var gz = WAR.front + (k.team ? -1 : 1) * k.off, gx = k.lane; if (!k.team && WAR.tankOrder) { gx = WAR.tankOrder.x + (i - 3) * 9; gz = WAR.tankOrder.z + (i % 4) * 5; } route(k.x, k.z, gx, gz, way); var dx = way.x - k.x, dz = way.z - k.z, d = Math.hypot(dx, dz), want = d > 7 ? (k.team ? 4 : 5.5) : 0;
       k.v = K.damp(k.v, want, 1.4, dt); if (d > 4) k.yaw = K.dampAngle(k.yaw, Math.atan2(dx, dz), 0.9, dt); var nx = k.x + Math.sin(k.yaw) * k.v * dt, nz = k.z + Math.cos(k.yaw) * k.v * dt; if (ground(nx, nz) > -4) { k.x = nx; k.z = nz; } BM.collide(k, 2.6, 2);
       k.y = K.damp(k.y, ground(k.x, k.z) + (k.team ? 0.1 : 0.55 + Math.sin(t * 2 + i) * 0.08), 8, dt); BM.normal(k.x, k.z, NN); k.n.lerp(NN, Math.min(1, dt * 4)).normalize();
       k.cd -= dt; if (!k.tg || k.cd < 0.02 && k.tg.st === 'dead') k.tg = foeSpot(k.team, k.x, k.z, 150); if (k.tg) { k.tur = K.dampAngle(k.tur, Math.atan2(k.tg.x - k.x, k.tg.z - k.z), 2.4, dt); if (k.cd <= 0) { k.cd = rnd(3, 6); var s = Math.sin(k.tur), c = Math.cos(k.tur), o = { x: k.x + s * 5, y: k.y + 2.4, z: k.z + c * 5, team: k.team, r: 4.6, dmg: 75, size: 4.6, g: 9 }; WAR.lob(o, k.tg.x + rnd(-4, 4), k.tg.y + 0.4, k.tg.z + rnd(-4, 4), 85); FX.muzzle(o.x, o.y, o.z, k.team, 3.4); FX.dust(k.x, k.y, k.z, 3, 6); FX.gun(k.x, k.y, k.z, k.team, true); k.kick = 1; k.tg = null; } }
@@ -216,7 +221,7 @@
       if (!s.alive) { s.wait -= dt; if (s.wait <= 0) { s.alive = true; s.hp = 260; s.fall = 0; s.p.set((s.team ? -1 : 1) * 380, 150, WAR.front + (s.team ? -260 : 260)); } return; }
       if (s.fall) { s.fall += dt; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.q.multiply(Q2.setFromAxisAngle(NN.set(0.3, 0.2, 1).normalize(), dt * 2.4)); if (R() < dt * 40) { FX.flame(s.p.x, s.p.y, s.p.z, 2.6); FX.puff(s.p.x, s.p.y, s.p.z, 3, 0.05, 2.6); } if (s.p.y < BM.height(s.p.x, s.p.z) + 1) { s.alive = false; s.wait = rnd(18, 34); FX.explode(s.p.x, BM.height(s.p.x, s.p.z), s.p.z, 13, { hot: true }); WAR.blast(s.p.x, s.p.y, s.p.z, 9, 160, 1 - s.team, null); WAR.blast(s.p.x, s.p.y, s.p.z, 7, 60, s.team, null); } }
       else {
-        s.a += s.w * dt; var cx = Math.cos(s.a) * s.r, cz = WAR.front + (s.team ? -30 : 30) + Math.sin(s.a * 2) * s.r * 0.5, cy = s.h + Math.sin(s.a * 3) * 12 + 10, ox = s.p.x, oy = s.p.y, oz = s.p.z; VV.set(cx, cy, cz).sub(s.p); var L = VV.length(); VV.multiplyScalar(Math.min(1, 42 / (L + 1e-3))); s.v.lerp(VV, Math.min(1, dt * 0.9)); s.p.addScaledVector(s.v, dt); var yw = Math.atan2(s.v.x, s.v.z), turn = K.lerpAngle(s.yaw || yw, yw, 1) - (s.yaw || yw); s.yaw = yw; s.bank = K.damp(s.bank || 0, Math.max(-0.9, Math.min(0.9, -turn / Math.max(dt, 0.004) * 0.9)), 2.5, dt); s.q.setFromEuler(new T.Euler(-Math.atan2(s.v.y, 40) + 0.08, yw, s.bank, 'YXZ'));
+        s.a += s.w * dt; var so = !s.team && WAR.shipOrder, sr = so ? s.r * 0.45 : s.r, cx = (so ? so.x : 0) + Math.cos(s.a) * sr, cz = (so ? so.z : WAR.front + (s.team ? -30 : 30)) + Math.sin(s.a * 2) * sr * 0.5, cy = s.h + Math.sin(s.a * 3) * 12 + 10, ox = s.p.x, oy = s.p.y, oz = s.p.z; VV.set(cx, cy, cz).sub(s.p); var L = VV.length(); VV.multiplyScalar(Math.min(1, 42 / (L + 1e-3))); s.v.lerp(VV, Math.min(1, dt * 0.9)); s.p.addScaledVector(s.v, dt); var yw = Math.atan2(s.v.x, s.v.z), turn = K.lerpAngle(s.yaw || yw, yw, 1) - (s.yaw || yw); s.yaw = yw; s.bank = K.damp(s.bank || 0, Math.max(-0.9, Math.min(0.9, -turn / Math.max(dt, 0.004) * 0.9)), 2.5, dt); s.q.setFromEuler(new T.Euler(-Math.atan2(s.v.y, 40) + 0.08, yw, s.bank, 'YXZ'));
         s.cd -= dt; if (s.cd <= 0) { if (!s.burst) { s.tg = foeSpot(s.team, s.p.x, s.p.z, 170); s.burst = s.tg ? 14 : 0; s.cd = s.tg ? 0.07 : 1; } else { s.burst--; s.cd = s.burst ? 0.07 : rnd(2, 5); if (s.tg) { var tx = s.tg.x + rnd(-4, 4), tz = s.tg.z + rnd(-4, 4), ty = BM.height(tx, tz); FX.tracer(s.p.x, s.p.y - 1.5, s.p.z, tx, ty, tz, s.team, 300, 1.3); if (R() < 0.5) FX.earth(tx, ty, tz); if (R() < 0.3) WAR.blast(tx, ty + 0.6, tz, 1.5, 32, s.team, null, true); FX.gun(s.p.x, s.p.y, s.p.z, s.team, true); } } } if (s.hp < 110 && R() < dt * 14) FX.puff(s.p.x, s.p.y, s.p.z, 2.4, 0.06, 2); if (R() < dt * 0.006) s.hp = 0, s.fall = 0.01;
       }
       var j = n['g' + s.team]++; MM.compose(s.p, s.q, ONE); veh['g' + s.team].setMatrixAt(j, MM);

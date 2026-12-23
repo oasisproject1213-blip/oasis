@@ -6,7 +6,7 @@
   'use strict';
   var K = OASIS.Kit, BM = window.BM, WAR = BM.WAR, FX = BM.FX, T = THREE, V3 = T.Vector3, PI = Math.PI, R = Math.random, S = OASIS.settings;
   var tmp = new V3(), tmp2 = new V3(), f = new V3(), rt = new V3(), mz = new V3(), aimP = new V3();
-  var P = BM.player = { pos: new V3(0, 0, 850), vel: new V3(), yaw: PI, pitch: 0.04, alive: true, hp: 100, maxHp: 100, sh: 80, maxSh: 80, attackers: 0, speed: 0, grounded: true, wep: 0, charge: 0, fuel: 1, mech: null, bike: null, shake: 0, strikeCd: 0, nades: 3, nadeCd: 0, up: {}, boons: {}, god: false, deadT: 0, control: true, zoom: 0 };
+  var P = BM.player = { pos: new V3(0, 0, 850), vel: new V3(), yaw: PI, pitch: 0.04, alive: true, hp: 100, maxHp: 100, sh: 80, maxSh: 80, attackers: 0, speed: 0, grounded: true, wep: 0, charge: 0, fuel: 1, mech: null, fighter: 'colossus', bike: null, shake: 0, strikeCd: 0, nades: 3, nadeCd: 0, up: {}, boons: {}, god: false, deadT: 0, control: true, zoom: 0 };
   var WEP = P.WEP = [
     { id: 'carbine', name: 'Warden carbine', mag: 40, ammo: 40, rate: 0.092, dmg: 24, reload: 1.5 },
     { id: 'breaker', name: 'Breaker', mag: 4, ammo: 4, rate: 0.75, dmg: 230, reload: 2.0 },
@@ -56,10 +56,11 @@
   P.dismount = function () { if (!P.bike) return; P.bike = null; bikeM.visible = false; A.inner.position.set(0, 0, 0); A.root.rotation.set(0, P.yaw, 0); P.setWep(P.wep); };
   P.callMech = function () {
     if (P.mech || P.charge < 1 || P.pending) return false; P.charge = 0; var x = P.pos.x + Math.sin(P.yaw) * 20, z = P.pos.z + Math.cos(P.yaw) * 20; if (BM.ground(x, z) < -4 || Math.abs(x) > BM.halfWidth(z) - 16) { x = P.pos.x; z = P.pos.z + 16; }
-    var g = BM.giant({ kind: 'colossus', x: x, z: z, yaw: P.yaw, hp: 5200 * (1 + 0.25 * (P.up.colossus || 0)) }); g.pos.y = 420; g.drop = { v: 90 }; g.dmgK = 1 + 0.2 * (P.up.colossus || 0) + (P.boons.might || 0); g.speedK = 1.25; g.mine = true; g.guard = 0.55; g.power = 80; P.pending = g; g.onLand = function () { g.waitT = 0; }; return true;
+    var g = BM.spawnAlly(P.fighter, x, z, P.yaw); g.speedK = 1.25; g.mine = true; g.guard = 0.55; g.power = g.powerMax = g.beast ? g.F.power : 80; P.pending = g; g.onLand = function () { g.waitT = 0; }; return true;
   };
-  P.board = function () { var g = P.pending; if (!g || g.drop) return; if (P.bike) P.dismount(); P.pending = null; P.mech = g; g.ctrl = { x: 0, z: 0, yaw: P.yaw, pitch: 0 }; A.root.visible = false; g.fireT = 0; K.audio.tone(70, 1.2, { type: 'sawtooth', vol: 0.14, slide: 160 }); if (WAR.on.board) WAR.on.board(true); g.onDie = function () { P.eject(); }; };
-  P.eject = function () { var g = P.mech; if (!g) return; P.mech = null; g.ctrl = null; P.pos.set(g.pos.x - Math.sin(P.yaw) * 3, g.pos.y + g.scale * 1.75, g.pos.z - Math.cos(P.yaw) * 3); P.vel.set(-Math.sin(P.yaw) * 7, 15, -Math.cos(P.yaw) * 7); P.grounded = false; P.sh = P.maxSh; A.root.visible = true; A.key = null; P.god = true; setTimeout(function () { P.god = false; }, 1600); if (g.alive) { g.max = g.hp = Math.min(g.hp, 1500); g.speedK = 1; } if (WAR.on.board) WAR.on.board(false); };
+  BM.spawnAlly = function (id, x, z, yaw) { var up = P.up.colossus || 0, bst = id !== 'colossus' && BM.FIGHTERS[id], hp = (bst ? bst.hp : 5200) * (1 + 0.25 * up), g = bst ? BM.beast({ id: id, x: x, z: z, yaw: yaw == null ? PI : yaw, hp: hp }) : BM.giant({ kind: 'colossus', x: x, z: z, yaw: yaw == null ? PI : yaw, hp: hp }); if (!g.F) g.F = BM.FIGHTERS.colossus; g.pos.y = bst && bst.air ? 260 : 420; g.drop = { v: bst && bst.air ? 60 : 90 }; g.dmgK = 1 + 0.2 * up + (P.boons.might || 0); return g; };
+  P.board = function () { var g = P.pending; if (!g || g.drop) return; if (P.bike) P.dismount(); P.pending = null; P.mech = g; g.ctrl = { x: 0, z: 0, yaw: P.yaw, pitch: 0, up: 0, fwd: 0, aim: new V3().copy(g.pos).addScaledVector(f, 60) }; g.frozen = false; A.upper(null); A.root.visible = !!(g.beast && g.F.saddle); if (g.beast) { P.setWep(P.wep); guns.forEach(function (q) { q.visible = false; }); A.play('driving', { fade: 0 }); BM.roar(g.F.voice, 0.8); if (g.F.air) { g.air = true; g.vel.y = 14; } } g.fireT = 0; K.audio.tone(70, 1.2, { type: 'sawtooth', vol: 0.14, slide: 160 }); if (WAR.on.board) WAR.on.board(true); g.onDie = function () { P.eject(); }; };
+  P.eject = function () { var g = P.mech; if (!g) return; P.mech = null; g.ctrl = null; P.pos.set(g.pos.x - Math.sin(P.yaw) * 3, Math.max(g.pos.y, BM.ground(g.pos.x, g.pos.z)) + g.scale * 1.75, g.pos.z - Math.cos(P.yaw) * 3); if (g.beast) { P.setWep(P.wep); A.root.rotation.set(0, P.yaw, 0); A.key = null; g.beamT = 0; if (g.dive > 0) g.dive = 0.001; } P.vel.set(-Math.sin(P.yaw) * 7, 15, -Math.cos(P.yaw) * 7); P.grounded = false; P.sh = P.maxSh; A.root.visible = true; A.key = null; P.god = true; setTimeout(function () { P.god = false; }, 1600); if (g.alive) { g.max = g.hp = Math.min(g.hp, 1500); g.speedK = 1; } if (WAR.on.board) WAR.on.board(false); };
 
   /* ---------------------------------------------------------------- the frame */
   P.update = function (dt, t, G) {
@@ -74,7 +75,7 @@
     if (ctl) {
       if (input.hit('Digit1')) P.setWep(0); if (input.hit('Digit2')) P.setWep(1); if (input.hit('Digit3')) P.setWep(2); if (input.mouse.wheel && !input.suspended) P.setWep((P.wep + (input.mouse.wheel > 0 ? 1 : 2)) % 3); if (input.padHit(3)) P.setWep((P.wep + 1) % 3);
       if (input.hit('KeyV') || input.padHit(12)) { if (P.bike) P.dismount(); else P.mount(); }
-      if (input.hit('KeyX') || input.padHit(13)) { if (P.pending) { if (P.pending.pos.distanceTo(P.pos) < 60) P.board(); } else if (!P.callMech() && WAR.on.note) WAR.on.note('The colossus is still charging. Win ground and break Forgeborn to charge it.'); }
+      if (input.hit('KeyX') || input.padHit(13)) { if (P.pending) { if (P.pending.pos.distanceTo(P.pos) < 60) P.board(); } else if (!P.callMech() && WAR.on.note) WAR.on.note('Your ' + BM.FIGHTERS[P.fighter].name + ' is still charging. Win ground and break Forgeborn to charge it.'); }
       if (P.pending && !P.pending.drop && input.hit('KeyE') && P.pending.pos.distanceTo(P.pos) < 26) { P.board(); return; }
       if ((input.hit('KeyQ') || input.padHit(5)) && P.strikeCd <= 0) { aim(260); P.strikeCd = 32; BM.skyfall(aimP.x, aimP.z); }
       if ((input.hit('KeyG') || input.padHit(4)) && P.nades > 0) { P.nades--; if (P.nadeCd <= 0) P.nadeCd = 9; aim(60); mz.copy(P.pos).setY(P.pos.y + 1.6).addScaledVector(f, 0.8); if (!P.bike) A.upper('grenade-throw', { once: true, from: 0.75, speed: 1.5, fade: 0.05 }), P.throwT = 0.55; WAR.lob({ x: mz.x, y: mz.y, z: mz.z, team: 0, r: 6, dmg: 170 * dmgK('breaker'), size: 5, by: 'player', g: 14 }, aimP.x, aimP.y, aimP.z, 26); }
@@ -131,7 +132,16 @@
     P.away = false; if (!BM.G.cine) camera(dt, t, 1);
   }
 
+  function beastFrame(dt, t, wx, wz, fire, alt, ctl) {
+    var g = P.mech, c = g.ctrl, F = g.F, mv = input.move(); c.x = wx; c.z = wz; c.fwd = ctl ? mv.y : 0; c.yaw = P.yaw; c.pitch = K.clamp(P.pitch, -1, 1.1); c.run = ctl && (input.down('ShiftLeft') || input.padDown(10)); g.power -= dt; P.speed = g.v; P.zoom = 0;
+    aim(F.range * 3.2); c.aim.copy(aimP); c.fire = fire; c.punch = ctl && ((input.mouse.hit[2] && !input.suspended) || input.pad.lt > 0.5); c.special = ctl && (input.hit('KeyF') || input.padHit(2)); var sp = ctl && (input.down('Space') || input.padDown(0)), dn = ctl && (input.down('KeyC') || input.down('AltLeft') || input.padDown(1)); c.pound = !F.air && ctl && (input.hit('Space') || input.padHit(0)); c.up = F.air ? (sp ? 1 : 0) - (dn ? 1 : 0) : 0; if (fire && F.rate) P.shake += dt * 0.5; if (fire && !F.rate) P.shake = Math.max(P.shake, 0.22);
+    P.pos.copy(g.pos); var gy = BM.ground(g.pos.x, g.pos.z); if (P.pos.y < gy) P.pos.y = gy; if (ctl && ((input.hit('KeyQ') || input.padHit(5)) && P.strikeCd <= 0)) { P.strikeCd = 32; BM.skyfall(aimP.x, aimP.z); }
+    if (ctl && (input.hit('KeyE') || input.hit('KeyX')) || g.power <= 0) { P.eject(); return; }
+    if (F.saddle) { g.actor.at(F.saddle[0], F.saddle[1], F.saddle[2], F.saddle[3], mz); A.play('driving'); A.pitch = 0; A.root.quaternion.copy(g.actor.root.quaternion); A.root.position.copy(mz).add(tmp.set(0, -0.15, -0.2).applyQuaternion(A.root.quaternion)); A.update(dt); A.root.updateMatrixWorld(true); A.root.visible = !(g.dive > 0); }
+    P.away = g.pos.y > gy + 45; if (!BM.G.cine) { M[2] = F.cam; camera(dt, t, 2); }
+  }
   function mechFrame(dt, t, wx, wz, fire, fireHit, alt, ctl) {
+    if (P.mech.beast) return beastFrame(dt, t, wx, wz, fire, alt, ctl); M[2] = MC;
     var g = P.mech, c = g.ctrl; c.x = wx; c.z = wz; c.yaw = P.yaw; c.pitch = K.clamp(P.pitch, -0.5, 0.7); c.run = ctl && input.down('ShiftLeft'); c.punch = ctl && ((input.mouse.hit[2] && !input.suspended) || input.pad.lt > 0.5 || input.hit('KeyF')); c.pound = ctl && (input.hit('Space') || input.padHit(0)); g.power -= dt; g.fireT -= dt; P.speed = g.v; P.zoom = 0;
     if (fire && g.fireT <= 0) { g.fireT = 0.21; aim(420); aimP.x += (R() - 0.5) * 1.5; aimP.z += (R() - 0.5) * 1.5; g.fire(aimP.x, aimP.y, aimP.z); P.shake += 0.05; }
     P.pos.copy(g.pos); if (ctl && ((input.hit('KeyQ') || input.padHit(5)) && P.strikeCd <= 0)) { aim(320); P.strikeCd = 32; BM.skyfall(aimP.x, aimP.z); }
@@ -139,13 +149,13 @@
   }
 
   /* ---------------------------------------------------------------- camera: shoulder, chase and giant */
-  var M = [{ h: 1.62, back: 3.1, side: 0.62, up: 0.12 }, { h: 1.7, back: 7.2, side: 0, up: 0.9 }, { h: 23, back: 34, side: 11, up: 5 }], blend = { h: 1.62, back: 3.1, side: 0.62, up: 0.12 };
+  var M = [{ h: 1.62, back: 3.1, side: 0.62, up: 0.12 }, { h: 1.7, back: 7.2, side: 0, up: 0.9 }, { h: 23, back: 34, side: 11, up: 5 }], blend = { h: 1.62, back: 3.1, side: 0.62, up: 0.12 }, MC = M[2];
   function camera(dt, t, mode) {
     var m = M[mode], k = camInit ? 1 - Math.exp(-dt * (mode === 2 ? 2.4 : 5)) : 1; ['h', 'back', 'side', 'up'].forEach(function (n) { blend[n] += (m[n] - blend[n]) * k; }); var z = P.zoom, back = blend.back * (1 - z * 0.52), side = blend.side * (1 - z * 0.12);
     tmp.copy(P.pos); tmp.y += blend.h * (P.alive ? 1 : 0.5) - (landT > 0 ? landT * 0.6 : 0); landT -= dt; if (camInit) { look.x = tmp.x; look.z = tmp.z; look.y = K.damp(look.y, tmp.y, mode === 2 ? 6 : 18, dt); } else look.copy(tmp);
     var d = tmp2.copy(rt).multiplyScalar(side).addScaledVector(f, -back); d.y += blend.up; var L = d.length(); d.multiplyScalar(1 / L); var w = mode === 2 ? L : Math.min(L, Math.max(0.5, BM.ray(look, d, L + 0.4) - 0.35)); P.camL = P.camL == null || !camInit || w < P.camL ? w : K.damp(P.camL, w, 5, dt); camP.copy(look).addScaledVector(d, P.camL); var gh = BM.height(camP.x, camP.z) + 0.3; if (camP.y < gh) camP.y = gh; camInit = true;
     P.shake = Math.max(0, Math.min(1.2, P.shake) - dt * 1.9); var s = S.get('cameraShake') === false ? 0 : P.shake * P.shake; cam.position.copy(camP); cam.position.x += Math.sin(t * 61) * s * 0.22; cam.position.y += Math.sin(t * 73 + 1) * s * 0.22; tmp.copy(cam.position).add(f); cam.lookAt(tmp); cam.rotateZ(Math.sin(t * 47) * s * 0.03 + (mode === 1 && P.bike ? P.bike.lean * -0.12 : 0));
-    var base = S.get('fov') || 70, fv = base * (1 - z * 0.36) + (mode === 1 ? Math.min(16, P.speed * 0.34) : 0) + (mode === 0 && P.speed > 7.4 ? 5 : 0); fovK = fovK ? K.damp(fovK, fv, 9, dt) : fv; if (Math.abs(cam.fov - fovK) > 0.02) { cam.fov = fovK; cam.updateProjectionMatrix(); }
+    var base = S.get('fov') || 70, fv = base * (1 - z * 0.36) + (mode === 1 ? Math.min(16, P.speed * 0.34) : mode === 2 && P.mech && P.mech.beast ? Math.min(14, P.speed * 0.2) : 0) + (mode === 0 && P.speed > 7.4 ? 5 : 0); fovK = fovK ? K.damp(fovK, fv, 9, dt) : fv; if (Math.abs(cam.fov - fovK) > 0.02) { cam.fov = fovK; cam.updateProjectionMatrix(); }
   }
   P.resetCam = function () { camInit = false; };
 

@@ -57,11 +57,12 @@
   function cached(k, f) { return geoCache[k] || (geoCache[k] = f()); }
   var _c = new T.Color(), _m = new M4(), _n = new T.Matrix3(), _v = new V3(), UP = new V3(0, 1, 0);
 
-  BM.Build = function (q) {
+  BM.Build = function (q, index) {
+    var IX0 = index || IX;
     q = q || 0; var parts = [], stack = [new M4()], cur = { color: 0x888888, metal: 0.5, rough: 0.5, glow: 0, tint: 0, bone: 0 }, B = { q: q, parts: parts };
     /* material state: B.mat({color, metal, rough, glow, tint}) applies to every part added after it */
     B.mat = function (o) { cur = Object.assign({}, cur, { glow: 0, tint: 0 }, o); return B; };
-    B.bone = function (n) { cur = Object.assign({}, cur, { bone: typeof n === 'number' ? n : IX[n] }); return B; };
+    B.bone = function (n) { cur = Object.assign({}, cur, { bone: typeof n === 'number' ? n : IX0[n] }); return B; };
     B.push = function (x, y, z, rx, ry, rz, s) {
       var m = new M4().compose(new V3(x || 0, y || 0, z || 0), new Q4().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')), new V3(s || 1, s || 1, s || 1));
       stack.push(stack[stack.length - 1].clone().multiply(m)); return B;
@@ -101,7 +102,7 @@
         var g = p.g, pa = g.attributes.position.array, na = g.attributes.normal.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : pa.length / 3, e = p.m.elements, c = p.c;
         _n.getNormalMatrix(p.m); var f = _n.elements, flip = p.m.determinant() < 0; _c.set(c.color);
         // colours are authored in sRGB and stored linear (as square roots, to keep dark tones smooth in 8 bits)
-        var cr = Math.pow(_c.r, 1.1) * 255, cg = Math.pow(_c.g, 1.1) * 255, cb = Math.pow(_c.b, 1.1) * 255;
+        var cr = Math.pow(_c.r, 1.1) * 255, cg = Math.pow(_c.g, 1.1) * 255, cb = Math.pow(_c.b, 1.1) * 255, sk = g.userData.soft;   // soft: blended bones and per-vertex materials (creatures)
         for (var i = 0; i < n; i++, o++) {
           var k = flip ? i - i % 3 + 2 - i % 3 : i, v = (ix ? ix[k] : k) * 3, x = pa[v], y = pa[v + 1], z = pa[v + 2];
           P[o * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[o * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[o * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
@@ -109,7 +110,7 @@
           N[o * 4] = nx * l; N[o * 4 + 1] = ny * l; N[o * 4 + 2] = nz * l;
           C[o * 4] = cr; C[o * 4 + 1] = cg; C[o * 4 + 2] = cb; C[o * 4 + 3] = 255;
           A[o * 4] = c.metal * 255; A[o * 4 + 1] = c.rough * 255; A[o * 4 + 2] = Math.min(1, c.glow) * 255; A[o * 4 + 3] = c.tint * 255;
-          J[o * 4] = c.bone; W[o * 4] = 255;
+          if (sk) { var vi = v / 3, q4 = vi * 4, sum = 0; for (var h = 0; h < 4; h++) { J[o * 4 + h] = sk.j[q4 + h]; sum += W[o * 4 + h] = Math.round(sk.w[q4 + h] * 255); } W[o * 4] += 255 - sum; if (sk.pal) { var pc = sk.pal[sk.pi[vi]]; C[o * 4] = pc.r8[0]; C[o * 4 + 1] = pc.r8[1]; C[o * 4 + 2] = pc.r8[2]; A[o * 4] = pc.metal * 255; A[o * 4 + 1] = pc.rough * 255; A[o * 4 + 2] = Math.min(1, pc.glow || 0) * 255; A[o * 4 + 3] = 0; } } else { J[o * 4] = c.bone; W[o * 4] = 255; }
         }
       });
       var g = new T.BufferGeometry();
@@ -135,7 +136,7 @@
     o = o || {}; var crowd = o.mode === 'crowd', skin = o.mode === 'skin';
     var m = new T.MeshStandardMaterial({ color: o.mul == null ? 0xffffff : o.mul, roughness: 1, metalness: 1, envMapIntensity: o.env == null ? 1.25 : o.env, side: o.side || T.FrontSide });
     if (skin) m.skinning = true;
-    var u = m.userData.u = { uAnim: animTex, uDet: { value: K.Surface.texture(o.detail || 'hull') }, uDetS: { value: o.scale || 1.5 }, uDetN: { value: o.normal == null ? 0.8 : o.normal }, uGlowK: { value: o.glow == null ? 5 : o.glow },
+    var u = m.userData.u = { uAnim: animTex, uDet: { value: o.tex || K.Surface.texture(o.detail || 'hull') }, uDetS: { value: o.scale || 1.5 }, uDetN: { value: o.normal == null ? 0.8 : o.normal }, uGlowK: { value: o.glow == null ? 5 : o.glow },
       uTint: { value: new T.Color(o.tint == null ? 0xffffff : o.tint) }, uHit: { value: 0 }, uDust: { value: o.dust == null ? 0.35 : o.dust }, uAshC: BM.shared.uAsh, uBTime: BM.shared.uTime, uPulse: { value: o.pulse || 0 }, uHeat: { value: 0 } };
     m.userData.noSurface = true;
     m.onBeforeCompile = function (sh) {

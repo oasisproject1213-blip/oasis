@@ -44,7 +44,7 @@
       if (t >= 0 && t <= bd + S * 0.12 && (g.open > 0 || !g.boss) && g.team) b = { s: g, d: Math.min(t, bd), kind: 'giant', weak: true }; return b;
     };
     g.hurt = function (d, by, weak) {
-      if (!g.alive || g.safe) return false; if (g.guard) d *= g.guard; if (g.boss && !weak && by !== 'colossus') d *= g.open > 0 ? 0.7 : 0.35; g.hp -= d; g.hitF = Math.min(1, g.hitF + d / 250); if (g.onHurt) g.onHurt(d, by); if (g.hp > 0) return false; g.die(by); return true;
+      if (!g.alive || g.safe) return false; if (g.guard) d *= g.guard; if (g.boss && !weak && by !== 'colossus') d *= g.open > 0 ? 0.7 : 0.35; if (g.boss && by === 'colossus' && d < 1e6) { d = Math.min(d, Math.max(0, g.bud)); g.bud -= d; } g.hp -= d; g.hitF = Math.min(1, g.hitF + d / 250); if (g.onHurt) g.onHurt(d, by); if (g.hp > 0) return false; g.die(by); return true;
     };
     g.die = function (by) { g.alive = false; g.hp = 0; g.dead = 0.001; g.atk = null; A.upper(null); A.play('death-a', { once: true, speed: 0.75, fade: 0.4 }); if (WAR.on.giantDown) WAR.on.giantDown(g, by); if (g.onDie) g.onDie(by); };
     g.remove = function () { WAR.scene.remove(A.root); var i = WAR.giants.indexOf(g); if (i >= 0) WAR.giants.splice(i, 1); };
@@ -58,13 +58,14 @@
       }
       g.bone(a.bone, tmp); if (a.ground) tmp.y = BM.ground(tmp.x, tmp.z) + 0.5;
       if (a.ground || tmp.y < g.pos.y + S * 0.5) { FX.explode(tmp.x, a.ground ? tmp.y : BM.ground(tmp.x, tmp.z), tmp.z, a.r * 0.62, { hot: g.team }); FX.dust(tmp.x, tmp.y, tmp.z, a.r, 18); } else { FX.hit(tmp.x, tmp.y, tmp.z, g.team, 20); FX.glow(tmp.x, tmp.y, tmp.z, S * 0.5, 2, 1.2, 0.6, 0.25); FX.clang(tmp.x, tmp.y, tmp.z); K.audio.tone(90, 0.5, { vol: 0.25, slide: 40, type: 'sawtooth' }); }
-      FX.stomp(tmp.x, tmp.z, 2.6); WAR.blast(tmp.x, a.ground ? tmp.y : Math.min(tmp.y, g.pos.y + S * 0.35), tmp.z, a.r, a.dmg * (g.dmgK || 1), g.team, g.ctrl ? 'colossus' : null, false, null);
-      WAR.giants.forEach(function (e) { if (e.team === g.team || !e.alive) return; var d = Math.hypot(e.pos.x - tmp.x, e.pos.z - tmp.z); if (d < a.r * 0.6 + e.scale * 0.35) { e.hurt(a.dmg * (g.dmgK || 1), g.ctrl ? 'colossus' : null); FX.hit(tmp.x, e.pos.y + e.scale * 1.2, tmp.z, e.team, 24); } });
+      FX.stomp(tmp.x, tmp.z, 2.6); WAR.blast(tmp.x, a.ground ? tmp.y : Math.min(tmp.y, g.pos.y + S * 0.35), tmp.z, a.r, a.dmg * (g.dmgK || 1), g.team, g.ctrl || WAR.command && !g.team ? 'colossus' : null, false, null);
+      WAR.giants.forEach(function (e) { if (e.team === g.team || !e.alive) return; var d = Math.hypot(e.pos.x - tmp.x, e.pos.z - tmp.z); if (d < a.r * 0.6 + e.scale * 0.35 && e.pos.y - g.pos.y < S * 1.6) { e.hurt(a.dmg * (g.dmgK || 1), g.ctrl || WAR.command && !g.team ? 'colossus' : null); FX.hit(tmp.x, e.pos.y + e.scale * 1.2, tmp.z, e.team, 24); } });
       if (a.wave) BM.waves.push({ x: tmp.x, y: tmp.y, z: tmp.z, r: 3, max: a.wave, v: 30, team: g.team, dmg: a.dmg * 0.22, hit: false }); if (a.open) { g.open = a.open; }
     }
 
     g.update = function (dt, t) {
-      var ctl = g.ctrl, moving = 0, tf = C.tf * g.speedK; g.hitF = Math.max(0, g.hitF - dt * 2.5); mat.userData.u.uHit.value = g.hitF * 0.35; g.open = Math.max(0, g.open - dt); mat.userData.u.uHeat.value = K.damp(mat.userData.u.uHeat.value, g.alive ? Math.max(g.open > 0 ? 0.28 : 0, (1 - g.hp / g.max) * (g.team ? 0.42 : 0.15)) : 0, 3, dt);
+      if (g.ice > 0 && g.alive) { g.ice -= dt; if (Math.random() < dt * 14) { A.bonePos(SPH[Math.floor(R() * SPH.length)][0], tmp); FX.glow(tmp.x, tmp.y, tmp.z, S * 0.3, 0.3, 0.9, 1.4, 0.5); FX.spawn('smoke', tmp.x, tmp.y, tmp.z, 0, -1, 0, 1.6, S * 0.1, S * 0.3, 0.6, 0.75, 0.85, -0.6); } dt *= g.boss ? 0.6 : 0.1; }
+      var ctl = g.ctrl, moving = 0, tf = C.tf * g.speedK; if (g.boss) g.bud = Math.min(1500, (g.bud == null ? 1500 : g.bud) + dt * (WAR.command ? 340 : 900) * (g.open > 0 ? 1.4 : 1)); g.hitF = Math.max(0, g.hitF - dt * 2.5); mat.userData.u.uHit.value = g.hitF * 0.35; g.open = Math.max(0, g.open - dt); mat.userData.u.uHeat.value = K.damp(mat.userData.u.uHeat.value, g.alive ? Math.max(g.open > 0 ? 0.28 : 0, (1 - g.hp / g.max) * (g.team ? 0.42 : 0.15)) : 0, 3, dt);
       if (!g.alive) {
         var pd = g.dead; g.dead += dt; if (pd < 3 && R() < dt * 9) { A.bonePos(SPH[Math.floor(R() * SPH.length)][0], tmp); FX.explode(tmp.x, tmp.y, tmp.z, S * 0.28 + R() * 3, { air: true, hot: true }); }
         if (pd < 3.1 && g.dead >= 3.1) { A.bonePos('spine_03', tmp); FX.dust(tmp.x, g.pos.y, tmp.z, S * 1.1, 26); FX.explode(tmp.x, g.pos.y + 2, tmp.z, S * 0.7, { hot: g.team }); FX.stomp(tmp.x, tmp.z, 4); } if (g.dead > 16) A.root.position.y -= dt * 1.6; if (g.dead > 26 && !g.keep) g.remove(); A.update(dt); return;
@@ -83,7 +84,7 @@
         if (ctl.pound) g.attack('pound'); else if (ctl.punch) { g.combo = ((g.combo || 0) + 1) % 3; g.attack(['jab', 'cross', 'hook'][g.combo]); }
       } else if (!g.frozen) {
         g.cd -= dt; g.think = (g.think || 0) - dt;
-        if (g.think <= 0 || !g.tg) { g.think = 0.6; var best = null, bd = 210; WAR.giants.forEach(function (e) { if (e.team !== g.team && e.alive && !e.drop) { var d = Math.hypot(e.pos.x - g.pos.x, e.pos.z - g.pos.z); if (d < bd) { bd = d; best = e; } } }); g.foe = best; if (best) g.tg = best.pos; else { var P = BM.player, pdist = P ? Math.hypot(P.pos.x - g.pos.x, P.pos.z - g.pos.z) : 1e9; if (g.team && P && P.alive && (pdist < 130 || g.boss)) g.tg = P.pos; else g.tg = WAR.foeSpot(g.team, g.pos.x, g.pos.z, 150) || { x: g.pos.x * 0.6, z: WAR.front + (g.team ? 8 : -8) }; } }
+        if (g.think <= 0 || !g.tg) { g.think = 0.6; var best = null, bd = g.order ? 90 : 210; WAR.giants.forEach(function (e) { if (e.team !== g.team && e.alive && !e.drop) { var d = Math.hypot(e.pos.x - g.pos.x, e.pos.z - g.pos.z); if (d < bd) { bd = d; best = e; } } }); g.foe = best; if (best) g.tg = best.pos; else { var P = BM.player, pdist = P ? Math.hypot(P.pos.x - g.pos.x, P.pos.z - g.pos.z) : 1e9; if (g.team && P && P.alive && !P.away && (pdist < 130 || g.boss)) g.tg = P.pos; else g.tg = (g.order && Math.hypot(g.order.x - g.pos.x, g.order.z - g.pos.z) > 40 ? g.order : null) || WAR.foeSpot(g.team, g.pos.x, g.pos.z, 150) || g.order || { x: g.pos.x * 0.6, z: WAR.front + (g.team ? 8 : -8) }; } }
         var dx = g.tg.x - g.pos.x, dz = g.tg.z - g.pos.z, D = Math.hypot(dx, dz), near = D < C.reach + (g.foe ? g.foe.scale * 0.35 : 0);
         if (g.cd <= 0) { if (g.boss) { var ph = g.hp / g.max, r0 = R(); if (near) g.attack(r0 < 0.6 ? 'hslam' : 'hsweep'); else if (r0 < (ph < 0.6 ? 0.6 : 0.35)) g.attack('rain'); else if (D < 75) g.attack('hslam'); else g.cd = 0.8; if (g.onAttack) g.onAttack(); } else if (near) g.attack(['jab', 'cross', 'hook', 'pound'][Math.floor(R() * 4)]); else if (g.team && D < 130 && R() < 0.5) g.attack('spit'); else if (!g.team && D < 170) { g.cannon = 6; g.cd = 4 + R() * 3; } else g.cd = 1; }
         if (!g.atk) { if (!near) { BM.route(g.pos.x, g.pos.z, g.tg.x, g.tg.z, way); if (WAR.arena) { way.x = g.tg.x; way.z = g.tg.z; } dx = way.x - g.pos.x; dz = way.z - g.pos.z; D = Math.hypot(dx, dz) || 1; g.mvx = dx / D; g.mvz = dz / D; moving = g.boss ? 1.35 : 1.15; } g.yaw = K.dampAngle(g.yaw, Math.atan2(dx, dz), 1.3, dt); }
@@ -95,10 +96,10 @@
       if (!g.atk) { if (g.v > 0.8) { var back = ctl && (ctl.x * Math.sin(ctl.yaw) + ctl.z * Math.cos(ctl.yaw)) < -0.2; A.play(back ? 'walk-backwards' : C.walk, { speed: g.v / (C.walkV * S) * (back ? 0.9 : 1), fade: 0.4 }); } else A.play(C.idle, { speed: C.tf, fade: 0.5 }); }
       g.pos.y = K.damp(g.pos.y, BM.ground(g.pos.x, g.pos.z), 5, dt); A.root.position.copy(g.pos); A.root.rotation.y = g.yaw; if (ctl) { A.pitch = K.damp(A.pitch, ctl.pitch * 0.5, 6, dt); } A.update(dt);
       A.root.updateMatrixWorld(true);
-      ['foot_l', 'foot_r'].forEach(function (b, i) { A.bonePos(b, tmp); var h = (tmp.y - g.pos.y) / S; if (g.foot[i] && h < 0.118 && g.v > 1) { g.foot[i] = 0; FX.dust(tmp.x, BM.ground(tmp.x, tmp.z), tmp.z, S * 0.42, 9); FX.stomp(tmp.x, tmp.z, 1); BM.scorch(tmp.x, tmp.z, S * 0.1); WAR.blast(tmp.x, g.pos.y + 0.5, tmp.z, S * 0.16, 500, g.team, ctl ? 'colossus' : null, true); } else if (h > 0.15) g.foot[i] = 1; });
+      ['foot_l', 'foot_r'].forEach(function (b, i) { A.bonePos(b, tmp); var h = (tmp.y - g.pos.y) / S; if (g.foot[i] && h < 0.118 && g.v > 1) { g.foot[i] = 0; FX.dust(tmp.x, BM.ground(tmp.x, tmp.z), tmp.z, S * 0.42, 9); FX.stomp(tmp.x, tmp.z, 1); BM.scorch(tmp.x, tmp.z, S * 0.1); WAR.blast(tmp.x, g.pos.y + 0.5, tmp.z, S * 0.16, 500, g.team, ctl || WAR.command && !g.team ? 'colossus' : null, true); } else if (h > 0.15) g.foot[i] = 1; });
       if (g.team && R() < dt * 8) { A.bonePos('spine_03', tmp); FX.puff(tmp.x - Math.sin(g.yaw) * S * 0.25, tmp.y + S * 0.5, tmp.z - Math.cos(g.yaw) * S * 0.25, S * 0.16, 0.05, 2.6); }
     };
-    g.fire = function (tx, ty, tz) { var s = (g.shot = (g.shot || 0) + 1) % 2; A.bonePos('hand_l', tmp); tmp.y += 0.6; WAR.lob({ x: tmp.x + (s ? 0.5 : -0.5), y: tmp.y, z: tmp.z, team: g.team, r: 5.5, dmg: 150 * (g.dmgK || 1), size: 4.4, g: 2, by: g.ctrl ? 'colossus' : null }, tx, ty, tz, 150); FX.muzzle(tmp.x, tmp.y, tmp.z, g.team, 4); FX.gun(tmp.x, tmp.y, tmp.z, false, true); K.audio.tone(120, 0.16, { vol: 0.12, slide: 45 }); };
+    g.fire = function (tx, ty, tz) { var s = (g.shot = (g.shot || 0) + 1) % 2; A.bonePos('hand_l', tmp); tmp.y += 0.6; WAR.lob({ x: tmp.x + (s ? 0.5 : -0.5), y: tmp.y, z: tmp.z, team: g.team, r: 5.5, dmg: 150 * (g.dmgK || 1), size: 4.4, g: 2, by: g.ctrl || WAR.command && !g.team ? 'colossus' : null }, tx, ty, tz, 150); FX.muzzle(tmp.x, tmp.y, tmp.z, g.team, 4); FX.gun(tmp.x, tmp.y, tmp.z, false, true); K.audio.tone(120, 0.16, { vol: 0.12, slide: 45 }); };
     WAR.giants.push(g); return g;
   };
 
