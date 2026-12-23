@@ -8,7 +8,7 @@
   'use strict';
   var root = document.documentElement, store = OASIS.account.store('o-work'), panel = null, back = null, view = 'home', awake = true, photo = null;
   var VIEWS = { live: 'Follow the day', crown: 'Ringed giant', aurora: 'Northern lights', rose: 'Rose dawn', day: 'Clear day', gold: 'Golden hour', moon: 'Moonlit lake', plain: 'Plain', photo: 'Your picture' };
-  var HUES = { classic: ['Classic', '#8fb7ff', '#7fd6a4', '#ffb27a', '#d6a2f2'], jewel: ['Jewel', '#5f8bff', '#23c7a4', '#ff6f7d', '#b06bff'], ember: ['Ember', '#ffd27a', '#ffa45c', '#ff7a59', '#ff5d86'], sea: ['Sea', '#9fd8ff', '#6fe0d2', '#7fb3ff', '#a8b8ff'], bloom: ['Bloom', '#c8b6ff', '#b8e3c0', '#ffc2a8', '#ffb3d6'], silver: ['Silver', '#dfe5ef', '#c7cedb', '#e9e2d8', '#d3d0e2'] };
+  var HUES = { classic: ['Classic', '#8fb7ff', '#7fd6a4', '#ffb27a', '#d6a2f2', '#ffe08a', '#8fe3dc'], jewel: ['Jewel', '#5f8bff', '#23c7a4', '#ff6f7d', '#b06bff', '#ffc23d', '#38b6ff'], ember: ['Ember', '#ffd27a', '#ffa45c', '#ff7a59', '#ff5d86', '#ffe9a8', '#ff8f8f'], sea: ['Sea', '#9fd8ff', '#6fe0d2', '#7fb3ff', '#a8b8ff', '#c9e6ff', '#58c7d9'], bloom: ['Bloom', '#c8b6ff', '#b8e3c0', '#ffc2a8', '#ffb3d6', '#ffe3a3', '#a9dcec'], silver: ['Silver', '#dfe5ef', '#c7cedb', '#e9e2d8', '#d3d0e2', '#e6e0c4', '#c4dadb'] };
   /* desk, deep, lift, lift2, pop, dialog, stage, bench */
   var TONES = { graphite: ['Graphite', '#1b1e25', '#14161b', '#262a33', '#323743', '#2a2e38', '#23272f', '#22262e', '#3a3f4a'], midnight: ['Midnight', '#141a33', '#0d1126', '#1f2747', '#2c365e', '#222b4d', '#1b2341', '#19203c', '#323c63'], plum: ['Plum', '#251a2e', '#1a1221', '#33263e', '#443454', '#382b44', '#2d2137', '#2b2034', '#493a56'], pine: ['Pine', '#14231f', '#0d1916', '#1e322c', '#2a443c', '#223830', '#1b2e28', '#182a25', '#35504a'], cocoa: ['Cocoa', '#26201d', '#1b1614', '#352c28', '#473b36', '#3a302c', '#2e2623', '#2b2421', '#51453f'] };
   var LIST = { scene: Object.keys(VIEWS), hues: Object.keys(HUES).concat('own'), tone: Object.keys(TONES), glass: ['clear', 'frost', 'solid'], font: ['match', 'serif', 'pixel'], start: ['home', 'last'] };
@@ -21,9 +21,9 @@
     if (P.scene === 'photo') { if (photo) OW.scene.set({ photo: photo }); else OW.db.photo().then(function (u) { if (P.scene !== 'photo') return; if (OW.SAFE_IMG.test(u || '')) { photo = u; OW.scene.set({ photo: u }); if (panel) fill(); } else OW.scene.set('crown', now); run(); }, function () { OW.scene.set('crown', now); run(); }); }
     else OW.scene.set(P.scene === 'live' ? byClock() : P.scene, now); run();
   }
-  function hues() { return P.hues === 'own' ? [0, P.own, P.own, P.own, P.own] : HUES[P.hues]; }
+  function hues() { return P.hues === 'own' ? [0, P.own, P.own, P.own, P.own, P.own, P.own] : HUES[P.hues]; }
   function apply(first) {
-    var h = hues(), t = TONES[P.tone]; ['write', 'sheets', 'present', 'canvas'].forEach(function (a, i) { root.style.setProperty('--a-' + a, h[i + 1]); });
+    var h = hues(), t = TONES[P.tone]; ['write', 'sheets', 'present', 'canvas', 'board', 'plan'].forEach(function (a, i) { root.style.setProperty('--a-' + a, h[i + 1]); });
     ['desk', 'deep', 'lift', 'lift2', 'pop', 'dlg', 'stage', 'bench'].forEach(function (k, i) { root.style.setProperty('--' + k, t[i + 1]); });
     var b = document.body.classList; ['clear', 'frost', 'solid'].forEach(function (g) { b.toggle('g-' + g, P.glass === g); }); ['match', 'serif', 'pixel'].forEach(function (g) { b.toggle('f-' + g, P.font === g); });
     root.style.setProperty('--hello', P.font === 'serif' ? "Georgia, 'Times New Roman', serif" : P.font === 'pixel' ? "'Pixelify Sans', var(--ui)" : 'var(--ui)'); b.toggle('no-hello', !P.hello); b.toggle('behind', P.behind && P.scene !== 'plain'); scene(first); if (!first && OW.nav) OW.nav.hello();

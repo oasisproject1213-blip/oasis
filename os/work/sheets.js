@@ -10,13 +10,14 @@
   function H(t) { return { i: t, s: { b: 1, bg: '#e4efe9' } }; }
   var CUR0 = { nf: 'cur', cur: '₹', dp: 0 };
   OW.app('sheets', {
-    name: 'O-Sheets', plural: 'Spreadsheets', line: 'Budgets, lists and charts', blank: 'Untitled spreadsheet', opens: ['xlsx', 'csv', 'tsv'],
+    name: 'O-Sheets', plural: 'Spreadsheets', line: 'Budgets and charts', blank: 'Untitled spreadsheet', opens: ['xlsx', 'csv', 'tsv'],
     templates: [
       { name: 'Blank', make: function () { return { active: 0, sheets: [S('Sheet1')] }; } },
       { name: 'Monthly budget', make: function () { var L = ['Rent', 'Food', 'Travel', 'Phone and internet', 'Fun', 'Savings'], rows = [[H('Category'), H('Planned'), H('Spent'), H('Left')]].concat(L.map(function (n, i) { var r = i + 2; return [n, { i: '0', s: CUR0 }, { i: '0', s: CUR0 }, { i: '=B' + r + '-C' + r, s: CUR0 }]; }), [[{ i: 'Total', s: { b: 1 } }, { i: '=SUM(B2:B7)', s: Object.assign({ b: 1 }, CUR0) }, { i: '=SUM(C2:C7)', s: Object.assign({ b: 1 }, CUR0) }, { i: '=B8-C8', s: Object.assign({ b: 1 }, CUR0) }]]); return { active: 0, sheets: [S('Budget', rows, { cw: { 0: 170 }, fr: 1, charts: [{ id: OW.uid(), type: 'column', title: 'Planned and spent', range: 'A1:C7', x: 480, y: 24, w: 460, h: 280 }] })] }; } },
       { name: 'Task list', make: function () { return { active: 0, sheets: [S('Tasks', [[H('Task'), H('Who'), H('Due'), H('Done')], ].concat(Array.from({ length: 12 }, function () { return ['', '', '', { i: 'FALSE' }]; })), { cw: { 0: 280, 1: 130 }, fr: 1, filter: { r1: 0, c1: 0, r2: 60, c2: 3, off: {} } })] }; } },
       { name: 'Loan planner', make: function () { return { active: 0, sheets: [S('Loan', [[H('Loan amount'), { i: '500000', s: CUR0 }], [H('Yearly interest'), { i: '9%', s: { nf: 'pct', dp: 1 } }], [H('Years'), '5'], [H('Monthly payment'), { i: '=-PMT(B2/12,B3*12,B1)', s: Object.assign({ b: 1 }, CUR0) }], [H('Total interest'), { i: '=B4*B3*12-B1', s: CUR0 }]], { cw: { 0: 170, 1: 130 } })] }; } }
     ],
+    text: function (d) { return (d.sheets || []).map(function (s) { return s.name + ' ' + Object.keys(s.cells || {}).map(function (k) { return s.cells[k].i; }).join(' '); }).join(' '); },
     from: function (file, ext) { if (ext === 'xlsx') return OW.office.readXlsx(file); return file.text().then(function (t) { var rows = csv(t, ext === 'tsv' ? '\t' : ''); return { active: 0, sheets: [S('Sheet1', rows.slice(0, MAXR).map(function (r) { return r.slice(0, MAXC).map(function (v) { return v[0] === '=' ? "'" + v : v; }); }))] }; }); },
     fix: fix,
     thumb: function (t) { var n = OW.el('<div class="sh-th"><table></table></div>'), tb = n.firstChild; (t.rows || []).slice(0, 7).forEach(function (r) { var tr = tb.insertRow(); r.slice(0, 5).forEach(function (c) { var td = tr.insertCell(); td.textContent = String(c[0]).slice(0, 20); if (/^#[0-9a-f]{6}$/i.test(c[1])) td.style.background = c[1]; if (c[2]) td.style.fontWeight = 600; if (c[3]) td.style.textAlign = 'right'; }); }); if (t.ch) { var h = doc.createElement('span'); h.innerHTML = OW.icon('chart'); n.appendChild(h); } return n; },

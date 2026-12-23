@@ -1,8 +1,8 @@
 /* =====================================================================================
-   WORK · the silver tray icon for O-Work, the OASIS work suite (O-Write, O-Sheets, O-Present, O-Canvas).
+   WORK · the silver tray icon for O-Work, the OASIS work suite (O-Write, O-Sheets, O-Present, O-Canvas, O-Board, O-Plan).
    A click opens os/work/index.html in a full-screen layer. It is loaded the first time it's needed and
    then stays open behind OASIS, so closing it never loses your place. Loaded by OASIS.html only.
-     OASIS.work.open('write' | 'sheets' | 'present' | 'canvas')   opens O-Work with a new, empty file
+     OASIS.work.open('write' | 'sheets' | 'present' | 'canvas' | 'board' | 'plan')   opens O-Work with a new, empty file
    Talks to the page with postMessage: { owork: 'ready'|'close' } from it, { owork: 'shown'|'hidden'|'new' } to it.
    ===================================================================================== */
 (function (OASIS) {

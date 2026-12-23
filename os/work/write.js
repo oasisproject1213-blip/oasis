@@ -11,13 +11,14 @@
   function D(html, p) { return { html: html, assets: {}, page: Object.assign({}, base, p) }; }
 
   OW.app('write', {
-    name: 'O-Write', plural: 'Documents', line: 'Documents, notes and stories', blank: 'Untitled document', opens: ['docx', 'txt', 'md', 'html', 'htm'],
+    name: 'O-Write', plural: 'Documents', line: 'Documents and stories', blank: 'Untitled document', opens: ['docx', 'txt', 'md', 'html', 'htm'],
     templates: [
       { name: 'Blank', make: function () { return D('<p><br></p>'); } },
       { name: 'Letter', make: function () { return D('<p style="text-align:right">Your name<br>Your address<br>' + today() + '</p><p>Their name<br>Their address</p><p><br></p><p>Dear …,</p><p>Say why you are writing in the first sentence.</p><p>Add the details they need, one idea to a paragraph.</p><p>Finish with what you would like to happen next.</p><p><br></p><p>Kind regards,</p><p>Your name</p>', { font: 'Georgia', pt: 11 }); } },
       { name: 'Report', make: function () { return D('<h1 class="lead">Report title</h1><p>Your name, ' + today() + '</p><h1>Summary</h1><p>The answer in three sentences, for someone who reads nothing else.</p><h1>What we found</h1><p>Start with the finding that matters most.</p><table><tbody><tr><th>Measure</th><th>Before</th><th>Now</th></tr><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><h1>What to do next</h1><ol><li>The first step</li><li>The second step</li></ol>'); } },
       { name: 'Meeting notes', make: function () { return D('<h1 class="lead">Meeting notes</h1><p>' + today() + '</p><h2>Here today</h2><p><br></p><h2>What we decided</h2><ul><li><br></li></ul><h2>To do</h2><ul class="check"><li data-on="false">Who does what, by when</li></ul>'); } }
     ],
+    text: function (d) { return OW.desk.strip(d.html || ''); },
     from: function (file, ext) {
       if (ext === 'docx') return OW.office.readDocx(file).then(function (h) { return D(h, { foreign: true }); });
       return file.text().then(function (t) { return D(ext === 'txt' ? t.split(/\r?\n/).map(function (l) { return '<p>' + (esc(l) || '<br>') + '</p>'; }).join('') : ext === 'md' ? markdown(t) : t, { foreign: ext !== 'txt' }); });
