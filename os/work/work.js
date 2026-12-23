@@ -19,8 +19,11 @@
     build: function (el, layer) {
       layer.classList.add('wk-layer'); frame = doc.createElement('iframe'); frame.title = 'O-Work'; frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen'); frame.src = sh.base + 'os/work/index.html'; el.appendChild(frame);
     },
-    open: function () { tell({ owork: 'shown' }); setTimeout(function () { try { frame.focus(); frame.contentWindow.focus(); } catch (e) {} }, 60); },
-    close: function () { tell({ owork: 'hidden' }); try { window.focus(); } catch (e) {} var t = tray(); if (t) t.focus({ preventScroll: true }); }
+    open: function () {
+      setTimeout(function () { if (OASIS.stage && sh.current() === 'work') OASIS.stage.paused = true; }, 500);      // nothing to draw under a full-screen layer, and two moving skies are heavy
+      tell({ owork: 'shown' }); setTimeout(function () { try { frame.focus(); frame.contentWindow.focus(); } catch (e) {} }, 60);
+    },
+    close: function () { if (OASIS.stage) OASIS.stage.paused = false; tell({ owork: 'hidden' }); try { window.focus(); } catch (e) {} var t = tray(); if (t) t.focus({ preventScroll: true }); }
   });
   window.addEventListener('message', function (e) {
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
