@@ -36,6 +36,7 @@
   });
 
   /* ---------- lights: every lamp and shop ---------- */
+  part('plaza plan', function () { C.planPlaza(); });
   part('lights', function () {
     var r = C.rng(5);
     lp.forEach(function (q) { var dx = q[3] ? -q[2] : 0, dz = q[3] ? 0 : -q[2], c = r() < 0.72 ? [1, 0.66, 0.36] : [0.86, 0.92, 1], k = 26; C.light(q[0] + dx * 2.1, 6.75, q[1] + dz * 2.1, { r: c[0] * k, g: c[1] * k, b: c[2] * k }, 24, { hood: 0.85 }); });
@@ -118,9 +119,9 @@
     var bn = Math.min(1, k[1] / 3) * W.dim * clamp(el * 3 + 0.25, 0, 1); U.uBounce.value.setRGB(0.62 * k[2][0], 0.56 * k[2][1], 0.50 * k[2][2]).multiplyScalar(bn * 1.15).add(col.setRGB(0.055, 0.040, 0.070).multiplyScalar(C.night));
     if (under) { HEM.color.setHex(UGH.hs).convertSRGBToLinear(); HEM.groundColor.setHex(UGH.hg).convertSRGBToLinear(); HEM.intensity = UGH.hi * 0.45; mo.intensity = 0; sc.fog.color.setHex(UGH.fg).convertSRGBToLinear(); sc.fog.density = UGH.fd; }
     else { HEM.intensity = 0; sc.fog.color.copy(g(k[6])); sc.fog.density = k[7] * W.fog; }
-    U.uGlowK.value = 0.55 + 1.05 * C.night; C.exposure = k[8] * 1.05; if (FLR.on || GAR.on || inShop) { U.uGlowK.value = 0.5; C.exposure = 1.0; }
+    U.uGlowK.value = 0.55 + 1.05 * C.night; C.exposure = k[8] * 1.05; if (FLR.on || GAR.on || inShop || C.studio) { U.uGlowK.value = 0.5; C.exposure = 1.0; }
     var key = Math.round(hour * (el > -0.15 && el < 0.3 ? 9 : 2.5)) + ':' + Math.round(W.cloud * 5) + ':' + Math.round(W.dim * 5); if (key !== bakedKey) { bakedKey = key; bake(); }
-    if (BP) { BP.threshold = 1.0; BP.strength = ubl * (inShop ? 0.25 : 0.62); BP.radius = 0.55; }
+    if (BP) { BP.threshold = 1.0; BP.strength = ubl * (inShop || C.studio ? 0.25 : 0.62); BP.radius = 0.55; }
   }
 
   // the bay: its water was written for display colours; same waves, now in linear light like everything else
@@ -132,7 +133,8 @@
   });
   part('signs', function () { C.buildSigns(); });
   part('trees', function () { C.buildTrees(); });
-  part('people', function () { C.startPeople(); });
+  part('plaza', function () { C.buildPlaza(); });
+  part('people', function () { C.startPeople(); C.ticks.unshift(C.placeStep); C.startAvatar(); });
   part('cars', function () { C.buildCars(); });
   /* ---------- the old overlays, calmed down ---------- */
   part('calm', function () {
@@ -165,9 +167,9 @@
   /* ---------- final picture ---------- */
   part('grade', function () {
     if (!comp || !GFXM.gp) return; var m = GFXM.gp.material;
-    m.uniforms.uExp2 = { value: 1 }; GFXM.gp.uniforms.uExp2 = m.uniforms.uExp2; C.expU = m.uniforms.uExp2;
+    m.uniforms.uExp2 = { value: 1 }; GFXM.gp.uniforms.uExp2 = m.uniforms.uExp2; C.expU = m.uniforms.uExp2; C.satU = m.uniforms.uSat = GFXM.gp.uniforms.uSat = { value: 1.2 };
     m.fragmentShader = [
-      'uniform sampler2D tDiffuse, tRefl; uniform float t, uSh, uRf, uExp2; uniform vec2 px, uRfPx; varying vec2 vUv;',
+      'uniform sampler2D tDiffuse, tRefl; uniform float t, uSh, uRf, uExp2, uSat; uniform vec2 px, uRfPx; varying vec2 vUv;',
       'vec3 ok3(vec3 c){ return dot(c, vec3(1.0)) >= 0.0 && dot(c, vec3(1.0)) < 1e6 ? c : vec3(0.0); }',
       'float hh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
       // ACES fitted RRT+ODT (Stephen Hill, BakingLab, MIT)
@@ -176,7 +178,7 @@
       'vec4 rf(vec2 u){ vec4 r = texture2D(tRefl, u); return vec4(ok3(r.rgb), r.a >= 0.0 && r.a <= 1.0 ? r.a : 1.0); }',
       'void main(){ vec4 R = uRf > 0.5 ? (rf(vUv) * 4.0 + (rf(vUv + vec2(uRfPx.x, 0.0)) + rf(vUv - vec2(uRfPx.x, 0.0)) + rf(vUv + vec2(0.0, uRfPx.y)) + rf(vUv - vec2(0.0, uRfPx.y))) * 2.0 + rf(vUv + uRfPx) + rf(vUv - uRfPx) + rf(vUv + vec2(uRfPx.x, -uRfPx.y)) + rf(vUv + vec2(-uRfPx.x, uRfPx.y))) / 16.0 : vec4(0.0, 0.0, 0.0, 1.0);',
       '  vec3 c0 = ok3(texture2D(tDiffuse, vUv).rgb); vec3 c = tone(c0 * R.a + R.rgb); vec3 b = (tone(ok3(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb)) + tone(ok3(texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb)) + tone(ok3(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb)) + tone(ok3(texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb))) * 0.25; vec3 s0 = tone(c0); c += clamp(s0 - b, -0.08, 0.08) * uSh * 0.6;',
-      '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.20); c += (hh(gl_FragCoord.xy + fract(t) * 61.0) - 0.5) * 0.012; gl_FragColor = vec4(max(c, 0.0), 1.0); }'].join('\n'); m.needsUpdate = true;
+      '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat); c += (hh(gl_FragCoord.xy + fract(t) * 61.0) - 0.5) * 0.012; gl_FragColor = vec4(max(c, 0.0), 1.0); }'].join('\n'); m.needsUpdate = true;
     // bloom: nothing broken may enter the blur
     var h = BP.materialHighPassFilter; h.fragmentShader = h.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (!(dot(texel.rgb, vec3(1.0)) >= 0.0 && dot(texel.rgb, vec3(1.0)) < 1e6)) texel = vec4(0.0);').replace('min( texel, vec4( 2.5 ) )', 'min( texel, vec4( 6.0 ) )'); h.needsUpdate = true;
     if (GFXM.rp) { var s = GFXM.rp.mat; s.fragmentShader = s.fragmentShader.replace(/vec3 hc=uFog\*1\.2\+mix\(.*?\)\*\.16\*nt_;/, 'vec3 hc=uFog*1.1;').replace('hz=clamp(hz,0.,.5);', 'hz=0.;').replace('float lum=dot(base,vec3(.299,.587,.114));', 'float lum=0.;').replace('ao=mix(ao,1.,smoothstep(.3,.65,max(max(base.r,base.g),base.b)));', 'ao=mix(ao,1.,smoothstep(.8,2.,max(max(base.r,base.g),base.b)));'); s.needsUpdate = true; }
