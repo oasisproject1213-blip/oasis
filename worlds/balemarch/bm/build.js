@@ -9,6 +9,20 @@
   var W = BM.World = { gate: null, batteries: [], beacons: {}, plumes: [] };
   var BASALT = { color: 0x7a706c, metal: 0.05, rough: 0.8 }, BASALT2 = { color: 0x675d5a, metal: 0.05, rough: 0.72 }, STONE = { color: 0x8a7d6e, metal: 0, rough: 0.88 }, SLIT = { color: 0xff6a1e, metal: 0, rough: 0.6, glow: 0.75 }, CANVAS = { color: 0x8c8268, metal: 0, rough: 0.95 }, WOOD = { color: 0x6b5038, metal: 0, rough: 0.9 };
 
+  /* a large still area, cut into blocks: blocks out of view are skipped, and each has simpler versions for a distance
+     at which the difference is smaller than a pixel */
+  var ERR = [0.12, 0.45, 1.5], blocks = [];
+  function area(scene, B, o) {
+    var cells = {}, v = new V3(); B.parts.forEach(function (p) { if (!p.g.boundingSphere) p.g.computeBoundingSphere(); v.copy(p.g.boundingSphere.center).applyMatrix4(p.m); var k = Math.floor(v.x / 200) + ':' + Math.floor(v.z / 200); (cells[k] = cells[k] || []).push(p); });
+    Object.keys(cells).forEach(function (k) {
+      var C = BM.Build(0); C.parts.push.apply(C.parts, cells[k]); var m = add(scene, C, o), g = [m.geometry]; ERR.forEach(function (e) { var f = C.farBuild(e), last = g[g.length - 1]; g.push(f && f.index.count < last.index.count * 0.9 ? f : last); });
+      m.matrixAutoUpdate = false; m.updateMatrix(); m.updateMatrixWorld(true); blocks.push({ m: m, g: g, s: m.geometry.boundingSphere.clone().applyMatrix4(m.matrixWorld) });
+    });
+  }
+  BM.statics = function (cam) {
+    var px = 2 * Math.tan(cam.fov * PI / 360) / Math.max(720, innerHeight * Math.min(2, window.devicePixelRatio || 1));
+    blocks.forEach(function (b) { var d = Math.max(0, b.s.center.distanceTo(cam.position) - b.s.radius), l = 0; while (l < 3 && ERR[l] < d * px) l++; if (b.m.geometry !== b.g[l]) b.m.geometry = b.g[l]; });
+  };
   function add(scene, B, o) { var m = new T.Mesh(B.build(), o.mat); m.name = o.name; m.castShadow = o.cast !== false; m.receiveShadow = true; scene.add(m); return m; }
   /* one flat side of a giant building: pilasters, bands, machinery, burning slits. Faces +z, foot at y 0 */
   function facade(B, w, h, seed, o) {
@@ -45,7 +59,7 @@
     });
     // lintel with the Kiln's mark
     B.push(0, wy, wz, 0, 0, 0).mat(BASALT).box(GW + 4, 20, 22, 0, 46, 0, 0, 0, 0, 1.4).mat(BASALT2).box(GW + 2, 3, 25, 0, 36.5, 0, 0, 0, 0, 0.6).mat(P.IRON).torus(6.2, 0.9, 0, 47, 11.6, 0, 0, 0).mat(SLIT).torus(4.6, 0.35, 0, 47, 11.7, 0, 0, 0); for (i = 0; i < 7; i++) B.mat(P.RUST).geo(new T.ConeBufferGeometry(0.7, 4.4, 5), Math.cos(PI * i / 6) * 8.4, 47 + Math.sin(PI * i / 6) * 8.4, 11.6, 0, 0, PI * i / 6 - PI / 2); B.pop();
-    add(scene, B, { mat: stoneMat, name: 'wall' });
+    area(scene, B, { mat: stoneMat, name: 'wall' });
     // doors
     W.gate = { hp: 1, open: false, doors: [], solid: BM.solid(0, wz, GW / 2, 3, 0, wy - 5, wy + 40), z: wz, y: wy };
     [-1, 1].forEach(function (s) {
@@ -75,7 +89,7 @@
     // the furnace mouth
     var my = BM.height(0, -955) - 2; B.push(0, my, kz + 82, 0, 0, 0).mat(BASALT2).box(12, 52, 16, -29, 26, 0, 0, 0, 0, 2).box(12, 52, 16, 29, 26, 0, 0, 0, 0, 2).box(74, 12, 18, 0, 54, 0, 0, 0, 0, 2).mat(P.IRON).box(80, 3, 20, 0, 61, 0).mat({ color: 0xff8a30, metal: 0, rough: 0.6, glow: 1 }).box(46, 44, 1, 0, 22, -3); for (i = -4; i <= 4; i++) B.mat(P.COAL).box(1.3, 46, 2.4, i * 5.2, 23, 1.2); for (i = 0; i < 4; i++) B.mat(P.COAL).box(48, 1.3, 2.8, 0, 8 + i * 11, 1.4); B.pop();
     BM.solid(0, kz, 105, 76, 0, -20, 400);
-    add(scene, B, { mat: stoneMat, name: 'kiln' });
+    area(scene, B, { mat: stoneMat, name: 'kiln' });
 
     /* ---------------- the slag bridge */
     B = BM.Build(0).bone(0); var by = 3.2; B.mat(STONE).box(23, 2.2, 64, 0, by - 1.1, -250, 0, 0, 0, 0.3);
@@ -104,7 +118,7 @@
     for (i = 0; i < 74; i++) { var lx = (R() - 0.5) * 260, lz = 640 - R() * 1250; if (Math.abs(lz + 250) < 60 || Math.abs(lx) < 7) continue; low(lx, lz, (R() - 0.5) * 0.7, 4 + Math.floor(R() * 5)); }
     // broken walls of the towns that stood here
     for (i = 0; i < 30; i++) { var rx = (R() < 0.5 ? -1 : 1) * (40 + R() * 210), rz = 620 - R() * 1200; if (Math.abs(rz - BM.riverZ(rx)) < 50) continue; var ry = BM.height(rx, rz) - 1, ya = R() * PI, wl = 6 + R() * 10; B.push(rx, ry, rz, 0, ya, 0); for (k = 0; k < 6; k++) { var hh2 = 2 + R() * 7 * (1 - Math.abs(k - 2.5) / 5); B.mat(STONE).box(wl / 6 + 0.1, hh2, 1.1, (k - 2.5) * wl / 6, hh2 / 2, 0, 0, 0, (R() - 0.5) * 0.05, 0.16); if (R() < 0.35) B.mat(P.COAL).box(0.7, 1.2, 1.2, (k - 2.5) * wl / 6, 2.2, 0); } B.pop(); BM.solid(rx, rz, wl / 2, 0.6, ya, ry - 1, ry + 4.5); }
-    add(scene, B, { mat: stoneMat, name: 'fieldworks' });
+    area(scene, B, { mat: stoneMat, name: 'fieldworks' });
     B = BM.Build(0).bone(0); for (i = 0; i < 3; i++) B.mat(P.RUST).box(0.24, 3.2, 0.24, 0, 0.9, 0, [0.95, -0.95, 0][i], [0.4, 0.4, 1.3][i], i === 2 ? 1.1 : 0, 0.03);
     var hedge = new T.InstancedMesh(B.build(), ironMat, 130), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), one = new V3(1, 1, 1), n = 0; hedge.userData.lod = null; hedge.castShadow = hedge.receiveShadow = true;
     [[380, 190], [330, 200], [30, 180], [-40, 170], [-400, 170], [-540, 180]].forEach(function (r) { for (var a = 0; a < 22 && n < 130; a++) { var x = -r[1] + a * r[1] * 2 / 21 + (R() - 0.5) * 6, z = r[0] + (R() - 0.5) * 12; if (Math.abs(x) < 9) continue; M.compose(new V3(x, BM.height(x, z), z), Q.setFromEuler(E.set(R(), R() * 6, 0)), one); hedge.setMatrixAt(n++, M); } }); hedge.count = n; scene.add(hedge);

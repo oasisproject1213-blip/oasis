@@ -126,7 +126,7 @@
           'vec4 scv = texture2D(uSc, vec2((vW.x - ' + X0.toFixed(1) + ') / ' + (NX * CELL).toFixed(1) + ', 1.0 - (vW.z - ' + Z0.toFixed(1) + ') / ' + (NZ * CELL).toFixed(1) + '));',
           'alb = mix(alb, vec3(0.022, 0.019, 0.018), scv.r * 0.78);',
           'float rd = abs(vW.z - riverZ(vW.x)), heat = exp(-max(0.0, rd - 14.0) / 12.0) * step(vW.y, 12.0);',
-          'float crack = smoothstep(0.13, 0.0, abs(gn(vW.xz * 0.33) - 0.5) + (1.0 - heat) * 0.16) * heat;',
+          'float crack = heat > 0.19 ? smoothstep(0.13, 0.0, abs(gn(vW.xz * 0.33) - 0.5) + (1.0 - heat) * 0.16) * heat : 0.0;',
           'alb = mix(alb, vec3(0.03, 0.026, 0.026), heat * 0.75);',
           'gEm = crack * (0.7 + 0.3 * sin(uBTime * 1.3 + vW.x * 0.4)) * 3.0 + heat * heat * 0.16 * clamp(0.35 - N.z * sign(vW.z - riverZ(vW.x)) * 0.9, 0.0, 1.0) * 2.4;',
           'vec2 dn = (s1.xy * 2.0 - 1.0) * nearK * 0.9 + (s2.xy * 2.0 - 1.0) * midK * 0.8 + (s3.xy * 2.0 - 1.0) * 0.35; dn *= 1.0 - pud;',
@@ -139,7 +139,7 @@
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.26, 0.045) * gEm;')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO;');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO;'); sh.fragmentShader = BM.skipDark(sh.fragmentShader);
     };
     mat.customProgramCacheKey = function () { return 'bm-ground'; };
     var dep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dep.onBeforeCompile = function (sh) { sh.uniforms.uH = gu.uH; sh.vertexShader = VTX + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = bmG(position);').replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;'); }; dep.customProgramCacheKey = function () { return 'bm-ground-depth'; };
@@ -154,13 +154,14 @@
       edge(function (e) { return [e, 0]; }, false); edge(function (e) { return [e, n]; }, true); edge(function (e) { return [0, e]; }, true); edge(function (e) { return [n, e]; }, false);
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(P.length).fill(0).map(function (_, i) { return i % 3 === 1 ? 1 : 0; }), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); return g;
     }
-    [1, 2, 4, 8].forEach(function (st, li) { var m = new T.InstancedMesh(patchGeo(st), mat, cols * rows); m.frustumCulled = false; m.userData.noCull = true; m.userData.noSurface = true; m.receiveShadow = true; m.castShadow = li === 0; m.customDepthMaterial = dep; m.count = 0; m.instanceMatrix.setUsage(T.DynamicDrawUsage); for (var q = 0; q < cols * rows; q++) m.setMatrixAt(q, new T.Matrix4()); scene.add(m); lodMesh.push(m); });
+    [1, 2, 4, 8].forEach(function (st, li) { var m = new T.InstancedMesh(patchGeo(st), mat, cols * rows); m.frustumCulled = false; m.userData.noCull = true; m.userData.noSurface = true; m.receiveShadow = true; m.castShadow = li === 0; m.renderOrder = 10; m.customDepthMaterial = dep; m.count = 0; m.instanceMatrix.setUsage(T.DynamicDrawUsage); for (var q = 0; q < cols * rows; q++) m.setMatrixAt(q, new T.Matrix4()); scene.add(m); lodMesh.push(m); });
     for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) { var lo = 1e9, hi = -1e9; for (var b = 0; b <= PC; b += 2) for (var a = 0; a <= PC; a += 2) { var hh = HG[(j * PC + b) * W + i * PC + a]; if (hh < lo) lo = hh; if (hh > hi) hi = hh; } patches.push({ x: X0 + i * PS, z: Z0 + j * PS, box: new T.Box3(new V3(X0 + i * PS, lo - 2, Z0 + j * PS), new V3(X0 + (i + 1) * PS, hi + 1, Z0 + (j + 1) * PS)) }); }
     var F = new T.Frustum(), pm = new T.Matrix4();
     BM.updateLand = function (cam) {
       pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(pm); var n = [0, 0, 0, 0], q = K.quality ? K.quality.view : 1, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+      patches.forEach(function (p) { p.d = p.box.distanceToPoint(cam.position); }); patches.sort(function (a, b) { return a.d - b.d; });      // nearest first: hidden ground is never shaded
       for (var i = 0; i < patches.length; i++) {
-        var p = patches[i], d = p.box.distanceToPoint(cam.position), near = d < 70; if (!near && !F.intersectsBox(p.box)) continue;
+        var p = patches[i], d = p.d, near = d < 70; if (!near && !F.intersectsBox(p.box)) continue;
         var l = d < 85 * q ? 0 : d < 240 * q ? 1 : d < 560 * q ? 2 : 3, e = lodMesh[l].instanceMatrix.array, o = n[l]++ * 16; e[o + 12] = p.x; e[o + 14] = p.z;
       }
       lodMesh.forEach(function (m, l) { m.count = n[l]; m.visible = n[l] > 0; m.instanceMatrix.updateRange.count = n[l] * 16; m.instanceMatrix.needsUpdate = true; });
@@ -174,7 +175,7 @@
         'float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * n(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }',
         'void main(){ vec2 p = vec2(w.x - uT * 1.6, w.z) * 0.085; vec2 q = vec2(fb(p + uT * .02), fb(p + vec2(5.2, 1.3) - uT * .015)); float f = fb(p * 1.6 + q * 2.4); float cr = abs(f - .5) * 2.; float plate = smoothstep(.03, .24, cr + (fb(p * 6.) - .5) * .22);',
         '  vec3 hot = mix(vec3(1.7, .27, .025), vec3(4.6, 1.35, .2), smoothstep(.12, .0, cr)); vec3 cool = vec3(.05, .018, .014) + vec3(.5, .07, .01) * smoothstep(.5, .12, cr) * .6; vec3 c = mix(hot, cool, plate) * uK; gl_FragColor = vec4(c, 1.); }'].join('\n') }));
-    lava.position.y = -7.5; lava.frustumCulled = false; scene.add(lava); BM.lava = lava; BM.LAVA_Y = -7.5;
+    lava.renderOrder = 11; lava.position.y = -7.5; lava.frustumCulled = false; scene.add(lava); BM.lava = lava; BM.LAVA_Y = -7.5;
 
     /* ---- rocks and rubble */
     function rockGeo(seed, det) {
@@ -183,7 +184,7 @@
     }
     var PAL = BM.Units.PAL, stone = function (g) { return BM.Build(0).bone(0).mat({ color: 0x6f635a, metal: 0, rough: 0.88 }).geo(g).build(); }, rm = BM.rockMat = BM.material({ detail: 'rock', scale: 0.7, normal: 1.4, dust: 0.55, env: 0.9 });
     [[31, 3, 150, 1.2, 5.5], [32, 3, 150, 1, 4], [33, 1, 1500, 0.12, 0.5], [34, 1, 1500, 0.1, 0.42]].forEach(function (d, di) {
-      var m = new T.InstancedMesh(stone(rockGeo(d[0], d[1])), rm, d[2]), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new V3(), S = new V3(); m.castShadow = di < 2; m.receiveShadow = true; m.name = 'rocks'; m.userData.lod = null;
+      var m = new T.InstancedMesh(stone(rockGeo(d[0], d[1])), rm, d[2]), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new V3(), S = new V3(); m.castShadow = di < 2; m.receiveShadow = true; m.name = 'rocks'; m.userData.lod = { geometry: stone(rockGeo(d[0], di < 2 ? 1 : 0)), dist: di < 2 ? 240 : 130 };
       for (var i = 0; i < d[2]; i++) { var x, z, t = 0; do { x = (R() - 0.5) * 820; z = 900 - R() * 1520; t++; } while (t < 20 && (Math.abs(z - BM.riverZ(x)) < 32 || (di < 2 && (Math.abs(x) < 26 || Math.abs(x) > BM.halfWidth(z) + 40 || Math.hypot(x, z - 850) < 90)))); var s = d[3] + Math.pow(R(), di < 2 ? 3 : 1.5) * d[4]; E.set(R() * 0.5, R() * 6.3, R() * 0.5); S.set(s * (0.8 + R() * 0.5), s * (0.7 + R() * 0.5), s); P.set(x, BM.height(x, z) - s * 0.25, z); M.compose(P, Q.setFromEuler(E), S); m.setMatrixAt(i, M); if (di < 2 && s > 1.1) BM.solid(x, z, s * 0.72, s * 0.72, 0, P.y - s, P.y + s * 0.62); }
       scene.add(m);
     });
@@ -223,6 +224,7 @@
      It replaces the shader of the sky dome that look.js made, so reflections follow it. */
   BM.skyU = { uFury: { value: 1 }, uFlash: { value: 0 }, uFlashD: { value: new V3(0, 0.3, -1) } };
   BM.buildSky = function (look) {
+    look.sky.renderOrder = 50;                             // after everything solid, so hidden sky costs nothing
     var m = look.sky.material; Object.assign(m.uniforms, BM.skyU);
     m.fragmentShader = [
       'uniform vec3 uSun, uFlashD; uniform float uTime, uDisc, uFury, uFlash; varying vec3 vD;',
@@ -237,7 +239,7 @@
       '  vec3 col = mix(hor, zen, pow(smoothstep(0., .6, h), .55)); col += vec3(1., .62, .3) * pow(mu, 9.) * .5 + vec3(1., .8, .5) * pow(mu, 160.) * 2.2; col += vec3(1., .86, .62) * smoothstep(.9993, .9997, mu) * 26. * uDisc;',
       // the shattered moon
       '  vec3 M = normalize(vec3(.52, .47, -.72)), mx = normalize(cross(vec3(0., 1., 0.), M)), my = cross(M, mx); vec2 q = vec2(dot(d, mx), dot(d, my)) / .17; float front = step(0., dot(d, M));',
-      '  { float r = length(q); vec2 cr = q * 3.; float crack = (fbm(q * 2.2 + 3.) - .5) * 1.1; float bite = q.x * .8 + q.y * .55 + crack * .5; float body = smoothstep(1., .985, r) * smoothstep(.40, .37, bite);',
+      '  if (front > 0. && dot(q, q) < 14.) { float r = length(q); vec2 cr = q * 3.; float crack = (fbm(q * 2.2 + 3.) - .5) * 1.1; float bite = q.x * .8 + q.y * .55 + crack * .5; float body = smoothstep(1., .985, r) * smoothstep(.40, .37, bite);',
       '    vec3 nn = vec3(q, sqrt(max(0., 1. - r * r))); float lit = clamp(dot(nn, normalize(vec3(-.75, .25, .5))), 0., 1.); float cra = fbm(q * 5. + 9.) * .6 + fbm(q * 14.) * .4; vec3 mc = vec3(.62, .60, .60) * (.45 + .8 * cra) * (lit * 1.1 + .05);',
       '    float edge = smoothstep(.30, .37, bite) * step(bite, .39) * smoothstep(1., .9, r); mc += vec3(1., .42, .12) * edge * .55;',
       '    vec2 f = q - vec2(.62, .42); vec2 fr = mat2(.86, .5, -.5, .86) * f; vec2 cell = floor(fr * 4.2), fc = fract(fr * 4.2) - .5; float rnd = h21(cell + 3.); float inR = smoothstep(1.7, .3, length(fr * vec2(.62, 1.35))); vec2 jit = (vec2(h21(cell + 7.), h21(cell + 13.)) - .5) * .5; float sh = max(abs(fc.x - jit.x) * (1. + rnd) + abs(fc.y - jit.y) * .8, abs(fc.y - jit.y)); float fragm = step(sh + (fbm(q * 9.) - .5) * .32, .24 * rnd * inR) * step(.38, bite) * step(.25, rnd);',
@@ -245,12 +247,13 @@
       '    float haze = mix(.72, .95, smoothstep(.1, .5, h)); col = mix(col, col * .45 + mc * 1.15, body * front * haze); col = mix(col, vec3(.46, .42, .42) * (.5 + rnd * .7), fragm * front * .85); col += rc * front; }',
       // two cloud decks: high streaks, and the heavy storm shelf that hangs over the Kiln
       '  vec2 cp = d.xz / (d.y + .13); float t = uTime * .006;',
-      '  float c1 = fbm(cp * .9 + vec2(t, t * .4)), c1b = fbm(cp * .9 + uSun.xz * .16 + vec2(t, t * .4)); float cover = mix(.62, .4, uFury) - .10 * smoothstep(.3, -1., dd.y); float a1 = smoothstep(cover, cover + .26, c1) * smoothstep(-.01, .10, d.y);',
-      '  float thick = smoothstep(cover, cover + .5, c1); float rim = clamp((c1 - c1b) * 5. + .32, 0., 1.);',
+      '  float kiln = exp(-pow(length(d.xz / max(d.y, .06) - vec2(0., -3.4)) * .42, 2.)) + .8 * exp(-pow(abs(d.x) * 2.6, 2.)) * smoothstep(.42, .02, d.y) * step(d.z, 0.);',
+      '  float c1 = d.y > -.01 ? fbm(cp * .9 + vec2(t, t * .4)) : 0.; float cover = mix(.62, .4, uFury) - .10 * smoothstep(.3, -1., dd.y); float a1 = smoothstep(cover, cover + .26, c1) * smoothstep(-.01, .10, d.y);',
+      '  if (a1 > 0.) { float c1b = fbm(cp * .9 + uSun.xz * .16 + vec2(t, t * .4)); float thick = smoothstep(cover, cover + .5, c1); float rim = clamp((c1 - c1b) * 5. + .32, 0., 1.);',
       '  vec3 under = mix(vec3(.098, .090, .108), vec3(.20, .155, .15), side); vec3 lit = mix(vec3(.42, .31, .30), vec3(1.5, .82, .40), pow(side, 1.6)); vec3 cc = mix(lit, under, thick * .85) * (.62 + .7 * rim); cc += vec3(1.2, .6, .26) * pow(mu, 5.) * (1. - thick) * .9;',
-      '  float kiln = exp(-pow(length(d.xz / max(d.y, .06) - vec2(0., -3.4)) * .42, 2.)) + .8 * exp(-pow(abs(d.x) * 2.6, 2.)) * smoothstep(.42, .02, d.y) * step(d.z, 0.); cc += vec3(1., .27, .07) * kiln * uFury * (.35 + .5 * c1b) * (.92 + .08 * sin(uTime * 2.1));',
+      '  cc += vec3(1., .27, .07) * kiln * uFury * (.35 + .5 * c1b) * (.92 + .08 * sin(uTime * 2.1));',
       '  float fl = uFlash * pow(max(dot(d, normalize(uFlashD)), 0.), 6.); cc += vec3(.85, .85, 1.1) * fl * (.3 + 1.6 * c1);',
-      '  col = mix(col, cc, a1 * mix(.72, .96, uFury));',
+      '  col = mix(col, cc, a1 * mix(.72, .96, uFury)); }',
       '  vec3 low = mix(hor * .62, vec3(.55, .2, .1), clamp(kiln, 0., 1.) * uFury * .45); col = mix(col, low, smoothstep(.10, -.02, d.y) * .85);',
       '  gl_FragColor = vec4(max(col, 0.), 1.);',
       '  #include <encodings_fragment>',

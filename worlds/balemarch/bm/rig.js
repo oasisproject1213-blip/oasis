@@ -57,6 +57,22 @@
   function cached(k, f) { return geoCache[k] || (geoCache[k] = f()); }
   var _c = new T.Color(), _m = new M4(), _n = new T.Matrix3(), _v = new V3(), UP = new V3(0, 1, 0);
 
+  function arcs(r, err, most, least) { return r <= err ? Math.min(most, least || 5) : Math.min(most, Math.max(least || 5, Math.ceil(Math.PI / Math.acos(1 - err / r)))); }   // sides a circle needs to stay within err
+  function reach(p) { if (!p.g.boundingSphere) p.g.computeBoundingSphere(); return p.g.boundingSphere.radius * 2 * p.m.getMaxScaleOnAxis(); }
+  /* corners that are the same in every respect are stored once, so the graphics card works each one out once */
+  function weld(g) {
+    var P = g.attributes.position.array, n = P.length / 3, pu = new Uint32Array(P.buffer), at = ['normal', 'aCol', 'aMat', 'skinIndex', 'skinWeight'].map(function (k) { var a = g.attributes[k].array; return new Uint32Array(a.buffer, a.byteOffset, n); });
+    var a0 = at[0], a1 = at[1], a2 = at[2], a3 = at[3], a4 = at[4], size = 4; while (size < n * 2) size *= 2; var table = new Int32Array(size).fill(-1), keep = new Uint32Array(n), ix = new Uint32Array(n), m = 0;
+    for (var i = 0; i < n; i++) {
+      var x = pu[i * 3], y = pu[i * 3 + 1], z = pu[i * 3 + 2], h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(a0[i], 2654435761) ^ Math.imul(a1[i], 1597334677) ^ a2[i]; h ^= h >>> 15; h = Math.imul(h, 2246822519); h = (h ^ h >>> 13) & size - 1;
+      for (;;) { var t = table[h]; if (t < 0) { table[h] = m; keep[m] = i; ix[i] = m++; break; } var k = keep[t]; if (pu[k * 3] === x && pu[k * 3 + 1] === y && pu[k * 3 + 2] === z && a0[k] === a0[i] && a1[k] === a1[i] && a2[k] === a2[i] && a3[k] === a3[i] && a4[k] === a4[i]) { ix[i] = t; break; } h = h + 1 & size - 1; }
+    }
+    Object.keys(g.attributes).forEach(function (k) { var o = g.attributes[k], s = o.itemSize, a = new o.array.constructor(m * s); for (var i = 0; i < m; i++) for (var j = 0, f = keep[i] * s; j < s; j++) a[i * s + j] = o.array[f + j]; g.setAttribute(k, new T.BufferAttribute(a, s, o.normalized)); });
+    g.setIndex(new T.BufferAttribute(m > 65535 ? ix : new Uint16Array(ix), 1)); return g;
+  }
+  /* explosion lights are off most of the time: a light that adds nothing to a pixel is skipped there */
+  BM.skipDark = function (src) { return src.replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace(/(NUM_POINT_LIGHTS; i \+\+ \) \{[\s\S]*?)RE_Direct\( directLight/, '$1if ( directLight.visible ) RE_Direct( directLight')); };
+
   BM.Build = function (q, index) {
     var IX0 = index || IX;
     q = q || 0; var parts = [], stack = [new M4()], cur = { color: 0x888888, metal: 0.5, rough: 0.5, glow: 0, tint: 0, bone: 0 }, B = { q: q, parts: parts };
@@ -74,11 +90,11 @@
     };
     B.box = function (w, h, d, x, y, z, rx, ry, rz, r) {
       if (q >= 2) return B.geo(cached('box', function () { return new T.BoxBufferGeometry(1, 1, 1); }), x, y, z, rx, ry, rz, w, h, d);
-      return B.geo(chamfer(w, h, d, r != null ? r : Math.min(w, h, d) * 0.16), x, y, z, rx, ry, rz);
+      r = r != null ? r : Math.min(w, h, d) * 0.16; B.geo(chamfer(w, h, d, r), x, y, z, rx, ry, rz); parts[parts.length - 1].far = { e: r, f: function (p) { return { g: cached('box', function () { return new T.BoxBufferGeometry(1, 1, 1); }), m: p.m.clone().scale(new V3(w, h, d)), c: p.c }; } }; return B;
     };
     B.cyl = function (r0, r1, h, x, y, z, rx, ry, rz, seg, open) {      // r0 bottom, r1 top
       seg = Math.max(5, Math.round((seg || 14) * [1, 0.6, 0.4][q]));
-      return B.geo(new T.CylinderBufferGeometry(r1, r0, h, seg, 1, !!open), x, y, z, rx, ry, rz);
+      B.geo(new T.CylinderBufferGeometry(r1, r0, h, seg, 1, !!open), x, y, z, rx, ry, rz); parts[parts.length - 1].far = { f: function (p, err) { var n = arcs(Math.max(r0, r1), err, seg); return n < seg ? { g: new T.CylinderBufferGeometry(r1, r0, h, n, 1, !!open), m: p.m, c: p.c } : p; } }; return B;
     };
     B.ball = function (r, x, y, z, sx, sy, sz, rx, ry, rz) {
       return B.geo(cached('s' + q, function () { return new T.SphereBufferGeometry(1, [16, 9, 6][q], [11, 6, 4][q]); }), x, y, z, rx, ry, rz, r * (sx || 1), r * (sy || 1), r * (sz || 1));
@@ -86,7 +102,7 @@
     B.dome = function (r, x, y, z, rx, ry, rz, sx, sy, sz) {
       return B.geo(cached('d' + q, function () { return new T.SphereBufferGeometry(1, [16, 9, 6][q], [7, 4, 2][q], 0, 6.2832, 0, 1.45); }), x, y, z, rx, ry, rz, r * (sx || 1), r * (sy || 1), r * (sz || 1));
     };
-    B.torus = function (R, r, x, y, z, rx, ry, rz, arc) { return B.geo(new T.TorusBufferGeometry(R, r, [8, 5, 3][q], [28, 14, 8][q], arc || 6.2832), x, y, z, rx, ry, rz); };
+    B.torus = function (R, r, x, y, z, rx, ry, rz, arc) { var a = [8, 5, 3][q], b = [28, 14, 8][q]; B.geo(new T.TorusBufferGeometry(R, r, a, b, arc || 6.2832), x, y, z, rx, ry, rz); parts[parts.length - 1].far = { f: function (p, err) { var n = arcs(r, err, a, 3), k = arcs(R + r, err, b); return n < a || k < b ? { g: new T.TorusBufferGeometry(R, r, n, k, arc || 6.2832), m: p.m, c: p.c } : p; } }; return B; };
     /* tapered limb between two points */
     B.limb = function (a, b, r0, r1, flat, seg) {
       var d = _v.copy(b).sub(a), len = d.length(), e = new T.Euler().setFromQuaternion(new Q4().setFromUnitVectors(UP, d.clone().normalize()), 'YXZ');
@@ -117,7 +133,12 @@
       g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true));
       g.setAttribute('aCol', new T.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new T.BufferAttribute(A, 4, true));
       g.setAttribute('skinIndex', new T.BufferAttribute(J, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(W, 4, true));
-      g.computeBoundingSphere(); return g;
+      g.computeBoundingSphere(); return weld(g);
+    };
+    /* the same shapes for a viewer so far away that `err` metres is under a pixel: unseen bevels, sides and
+       specks go (never anything that glows) */
+    B.farBuild = function (err) {
+      var F = BM.Build(q, index); parts.forEach(function (p) { var s = reach(p), w = p; if (s < err && !p.c.glow) return; if (p.far && (p.far.e == null || p.far.e < err)) w = p.far.f(p, err * 0.5); F.parts.push(w); }); return F.parts.length ? F.build() : null;
     };
     return B;
   };
@@ -175,7 +196,7 @@
           'totalEmissiveRadiance += vec3(1.0, 0.33, 0.07) * uHeat * (1.0 - bmD.a) * 9.0;',
           'totalEmissiveRadiance += vec3(1.0, 0.55, 0.25) * vHt * 0.9;'
         ].join('\n'))
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(1.0, bmD.a, 0.7); reflectedLight.indirectSpecular *= mix(1.0, bmD.a, 0.6);');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(1.0, bmD.a, 0.7); reflectedLight.indirectSpecular *= mix(1.0, bmD.a, 0.6);'); sh.fragmentShader = BM.skipDark(sh.fragmentShader);
     };
     m.customProgramCacheKey = function () { return 'bm|' + (o.mode || 'static') + (o.side || 0); };
     return m;
@@ -219,7 +240,7 @@
      geos: [near, mid, far] geometries. Each frame: c.begin(camera); c.put(x,y,z,yaw,scale,rowA,rowB,blend,hit,tint); c.end() */
   BM.Crowd = function (scene, geos, mat, max, dist) {
     var depth = crowdDepth(), L = geos.map(function (g0, li) {
-      var g = new T.BufferGeometry(); for (var k in g0.attributes) g.setAttribute(k, g0.attributes[k]);
+      var g = new T.BufferGeometry(); for (var k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index);
       var n = li === 0 ? Math.min(max, 90) : max;
       var iA = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), iT = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       iA.setUsage(T.DynamicDrawUsage); iT.setUsage(T.DynamicDrawUsage); g.setAttribute('iA', iA); g.setAttribute('iT', iT);

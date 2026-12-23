@@ -40,8 +40,8 @@
         '  if (ty > 3.5) { float w = smoothstep(.72, .96, r) * smoothstep(1., .97, r); gl_FragColor = vec4(vC.rgb * w * (1. - k) * (1. - k), w * (1. - k) * .25); return; }',
         '  if (ty > 2.5) { float g = pow(max(0., 1. - r), 2.2) * (1. - k); gl_FragColor = vec4(vC.rgb * g, 0.); return; }',
         '  if (ty > 1.5) { float g = smoothstep(1., .1, abs(vU.x)) * smoothstep(1., .2, abs(vU.y)) * (1. - k * k); gl_FragColor = vec4(vC.rgb * g * 3.2, 0.); return; }',
-        '  if (r > 1.) discard; vec2 p = vU * 1.7 + vK.z * 37.; float d = fb(p + vec2(0., k * .7)), d2 = fb(p + vec2(0., k * .7) + vL * .32);',
-        '  float body = 1. - smoothstep(.25, .98, r + (.5 - d) * .95);',
+        '  if (r > 1.) discard; vec2 p = vU * 1.7 + vK.z * 37.; float d = fb(p + vec2(0., k * .7));',
+        '  float body = 1. - smoothstep(.25, .98, r + (.5 - d) * .95); if (body <= 0.) discard; float d2 = fb(p + vec2(0., k * .7) + vL * .32);',
         '  float light = clamp(.42 + (d - d2) * 2.8 + dot(vU, vL) * .42, 0., 1.4);',
         '  if (ty > .5) { float a = body * smoothstep(0., .07, k) * pow(1. - k, 1.25) * vNear; vec3 c = vC.rgb * (.35 + light * 1.15); float al = a * .82; gl_FragColor = vec4(c * al, al); return; }',
         // fire: white-hot core cools through orange to black smoke
