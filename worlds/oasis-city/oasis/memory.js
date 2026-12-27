@@ -56,6 +56,49 @@
       });
     });
   };
+  /* one big sheet of lettering (the sign atlas): stored on the card as BC7, sixteen steps between two exact colours in every
+     4x4 block, so letters stay crisp at a quarter of the size. The sheet travels to the worker strip by strip and is then let go. */
+  function press() {
+    function level(s, w, h, out, at) {
+      var X = new Float32Array(48), ix = new Uint8Array(16), bits = new Uint32Array(4), pos;
+      function put(v, n) { var k = pos >> 5, o = pos & 31; bits[k] |= v << o; if (o + n > 32) bits[k + 1] |= v >>> 32 - o; pos += n; }
+      for (var by = 0; by < Math.ceil(h / 4); by++) for (var bx = 0; bx < Math.ceil(w / 4); bx++, at += 16) {
+        var m0 = 0, m1 = 0, m2 = 0, i, j; for (i = 0; i < 16; i++) { var p = (Math.min(h - 1, by * 4 + (i >> 2)) * w + Math.min(w - 1, bx * 4 + (i & 3))) * 4; m0 += X[i * 3] = s[p]; m1 += X[i * 3 + 1] = s[p + 1]; m2 += X[i * 3 + 2] = s[p + 2]; } m0 /= 16; m1 /= 16; m2 /= 16;
+        var c00 = 0, c01 = 0, c02 = 0, c11 = 0, c12 = 0, c22 = 0; for (i = 0; i < 48; i += 3) { var a = X[i] - m0, b = X[i + 1] - m1, c = X[i + 2] - m2; c00 += a * a; c01 += a * b; c02 += a * c; c11 += b * b; c12 += b * c; c22 += c * c; }
+        var e = [m0, m1, m2, m0, m1, m2]; ix.fill(0);
+        if (c00 + c11 + c22 > 1) {
+          var vx = c00 >= c11 && c00 >= c22 ? c00 : c00 > 0 && c11 >= c22 ? c01 : c02, vy = c00 >= c11 && c00 >= c22 ? c01 : c11 >= c22 ? c11 : c12, vz = c00 >= c11 && c00 >= c22 ? c02 : c11 >= c22 ? c12 : c22; if (c11 > c00 && c11 >= c22) vx = c01; else if (c22 > c00 && c22 > c11) vx = c02;
+          for (j = 0; j < 4; j++) { var nx = c00 * vx + c01 * vy + c02 * vz, ny = c01 * vx + c11 * vy + c12 * vz, nz = c02 * vx + c12 * vy + c22 * vz, l = Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)) || 1; vx = nx / l; vy = ny / l; vz = nz / l; }
+          l = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1; vx /= l; vy /= l; vz /= l; var lo = 1e9, hi = -1e9; for (i = 0; i < 48; i += 3) { var t = (X[i] - m0) * vx + (X[i + 1] - m1) * vy + (X[i + 2] - m2) * vz; if (t < lo) lo = t; if (t > hi) hi = t; }
+          e = [m0 + vx * lo, m1 + vy * lo, m2 + vz * lo, m0 + vx * hi, m1 + vy * hi, m2 + vz * hi];
+        }
+        for (i = 0; i < 6; i++) e[i] = Math.max(0, Math.min(127, Math.round((e[i] - 1) / 2)));
+        var d0 = (e[3] - e[0]) * 2, d1 = (e[4] - e[1]) * 2, d2 = (e[5] - e[2]) * 2, dd = d0 * d0 + d1 * d1 + d2 * d2;
+        if (dd) { for (i = 0; i < 16; i++) { t = ((X[i * 3] - e[0] * 2 - 1) * d0 + (X[i * 3 + 1] - e[1] * 2 - 1) * d1 + (X[i * 3 + 2] - e[2] * 2 - 1) * d2) / dd * 15 + 0.5 | 0; ix[i] = t < 0 ? 0 : t > 15 ? 15 : t; }
+          if (ix[0] > 7) { for (i = 0; i < 16; i++) ix[i] = 15 - ix[i]; for (i = 0; i < 3; i++) { t = e[i]; e[i] = e[i + 3]; e[i + 3] = t; } } }
+        bits.fill(0); pos = 0; put(64, 7); for (i = 0; i < 3; i++) { put(e[i], 7); put(e[i + 3], 7); } put(127, 7); put(127, 7); put(1, 1); put(1, 1); put(ix[0], 3); for (i = 1; i < 16; i++) put(ix[i], 4);
+        for (i = 0; i < 4; i++) { var u = bits[i]; out[at + i * 4] = u & 255; out[at + i * 4 + 1] = u >> 8 & 255; out[at + i * 4 + 2] = u >> 16 & 255; out[at + i * 4 + 3] = u >>> 24; }
+      }
+      return at;
+    }
+    function half(s, w, h) { var W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), o = new Uint8Array(W * H * 4); for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var a = (y * 2 * w + x * 2) * 4, b = w > 1 ? 4 : 0, c = h > 1 ? w * 4 : 0, d = (y * W + x) * 4; for (var k = 0; k < 4; k++) o[d + k] = s[a + k] + s[a + b + k] + s[a + c + k] + s[a + b + c + k] + 2 >> 2; } return o; }
+    var L = null, S, tail, nl;
+    onmessage = function (e) {
+      var q = e.data, w = q.w, n = q.rows, s = new Uint8Array(q.data), i, W = w, H = n; if (!L) { L = []; S = []; for (var z = w; ; z >>= 1) { S.push(z); L.push(new Uint8Array(Math.pow(Math.ceil(z / 4), 2) * 16)); if (z === 1) break; } nl = Math.log2(n) - 2; tail = new Uint8Array((w >> nl) * (w >> nl) * 4); }
+      for (i = 0; i <= nl; i++) { level(s, W, H, L[i], q.k * (W / 4) * (H / 4) * 16); if (i < nl) { s = half(s, W, H); W >>= 1; H >>= 1; } } tail.set(s, q.k * s.length);
+      if ((q.k + 1) * n < w) return; W = w >> nl; s = tail; for (i = nl + 1; i < S.length; i++) { s = half(s, W, W); W >>= 1; level(s, W, W, L[i], 0); }
+      postMessage({ L: L, S: S }, L.map(function (x) { return x.buffer; }));
+    };
+  }
+  C.sheet = function (c, t) { // t: the ordinary texture of canvas c, used as it is where the card can't take a pressed one
+    var gl = typeof ren !== 'undefined' && ren.getContext(), w = c.width, n = 256, wk, url; if (!gl || !gl.getExtension('EXT_texture_compression_bptc') || c.height !== w || w < 1024 || w & w - 1) return Promise.resolve(t);
+    return new Promise(function (ok) {
+      try { url = URL.createObjectURL(new Blob(['(' + press + ')()'], { type: 'text/javascript' })); wk = new Worker(url); } catch (e) { return ok(t); }
+      wk.onerror = function () { ok(t); }; var g = c.getContext('2d'), k = 0;
+      wk.onmessage = function (e) { wk.terminate(); URL.revokeObjectURL(url); var x = new THREE.CompressedTexture(e.data.L.map(function (d, i) { return { data: d, width: e.data.S[i], height: e.data.S[i] }; }), w, w, THREE.RGBA_BPTC_Format); x.anisotropy = t.anisotropy; x.minFilter = THREE.LinearMipmapLinearFilter; x.magFilter = THREE.LinearFilter; x.flipY = false; x.needsUpdate = true; ren.initTexture(x); x.mipmaps.forEach(function (m) { m.data = null; }); C.sheet.done = 1; ok(x); };
+      for (; k * n < w; k++) { var d = g.getImageData(0, k * n, w, n).data.buffer; wk.postMessage({ data: d, w: w, rows: n, k: k }, [d]); }
+    });
+  };
   /* Once the card has a drawn picture, the page keeps only a weak hold on its canvas: if the game still paints on it nothing
      changes, and if nobody does the browser gives the memory back. */
   var let_go = C.letGo = { pictures: 0, mb: 0 };

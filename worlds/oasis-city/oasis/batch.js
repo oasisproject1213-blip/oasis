@@ -74,7 +74,7 @@
     if (kind === 'A' && !depth) { sh.vertexShader = 'varying vec2 vPu;\n' + sh.vertexShader.replace('ocFetch();', 'ocFetch(); vPu = vec2(uv.x, 1.0 - uv.y);'); sh.fragmentShader = '#define USE_MAP\nuniform mediump sampler2DArray tPics; varying vec2 vPu; varying vec4 vPa;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= vec4(texture(tPics, vec3(vPu, floor(vPa.x + 0.5))).rgb, 1.0);'); }
     if (!depth) sh.fragmentShader = '#ifndef USE_COLOR\n#define USE_COLOR\n#endif\n' + sh.fragmentShader;
   }
-  function material(m, kind, pics) {
+  function material(m, kind, pics, corners) {
     var n = m.clone(), base = m.customProgramCacheKey(), f = m._obc; n.ocGlow = m.ocGlow; n.ocSkip = m.ocSkip; n.userData = {};
     if (kind === 'P') { n.color.setRGB(1, 1, 1); if (n.emissive) { n.emissive.setRGB(0, 0, 0); n.emissiveIntensity = 1; n.oc = { key: 'plain', vpars: 'varying vec3 vPq;', vert: 'vPq = (0.5 - abs(position)) * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));', fpars: 'varying vec4 vPa; varying vec3 vPe, vPq;',
       // nothing in a street is one even colour: rain streaks, dust at the foot, worn bright edges
@@ -86,8 +86,11 @@
     else if (kind === 'A') { n.color.setRGB(1, 1, 1); n.map = null; }
     else if (kind === 'F') { n.oc = Object.assign({}, m.oc, { vpars: m.oc.vpars.replace(/uniform vec3 uStyles, uWall; uniform float uGeo, uTaper;/, '') }); }
     else if (m.oc) n.oc = m.oc;
-    n.onBeforeCompile = function (sh, r) { if (f) f.call(n, sh, r); inject(sh, kind, false); if (pics) sh.uniforms.tPics = { value: pics }; };
-    n.customProgramCacheKey = function () { return base + '|batch' + kind + (n.oc ? n.oc.key : ''); };
+    var flat = kind === 'P' && !n.emissive && corners;                              // glowing plates laid over a whole roof: only their rim shines, the middle is roof
+    n.onBeforeCompile = function (sh, r) { if (f) f.call(n, sh, r); inject(sh, kind, false);
+      if (flat) { sh.uniforms.uRn = C.U.uNight; sh.vertexShader = 'varying vec4 vRf; varying vec2 vRh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 z3 = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); bool pl = abs(normal.z) > 0.5 && z3.z < 1.5; vec2 pq = pl ? position.xy : position.xz, zq = pl ? z3.xy : z3.xz; vRh = abs(pq) * zq; vRf = vec4(pq * zq, abs(normalize(mat3(instanceMatrix) * normal).y), min(vRh.x, vRh.y) > 1.5 && (pl || z3.y < 3.0) && instanceMatrix[3].y > 6.0 ? 1.0 : 0.0); }');
+        sh.fragmentShader = 'uniform float uRn; varying vec4 vRf; varying vec2 vRh;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vRf.w > 0.5 && vRf.z > 0.9) diffuseColor.rgb = mix(vec3(0.075, 0.073, 0.07) * (1.0 - 0.8 * uRn) + diffuseColor.rgb * 0.035, diffuseColor.rgb, smoothstep(0.55, 0.45, min(vRh.x - abs(vRf.x), vRh.y - abs(vRf.y))));'); } if (pics) sh.uniforms.tPics = { value: pics }; };
+    n.customProgramCacheKey = function () { return base + '|batch' + kind + (n.oc ? n.oc.key : '') + (flat ? 'rim' : ''); };
     n.name = 'batch ' + kind; return n;
   }
   function depthMat(side) { var d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: side }); d.onBeforeCompile = function (sh) { inject(sh, 'O', true); }; d.customProgramCacheKey = function () { return 'batchdepth'; }; return d; }
@@ -116,7 +119,7 @@
     pal = new Float32Array(4 * 4 * mats.length); ptex = new THREE.DataTexture(pal, 4, mats.length, THREE.RGBAFormat, THREE.FloatType); ptex.minFilter = ptex.magFilter = THREE.NearestFilter; ptex.generateMipmaps = false; U.tBP.value = ptex; palette();
     A.sets.forEach(cells); index(); A.blocks = [squares.length, loose.length];
     A.sets.forEach(function (s) {
-      s.mat = material(s.m, s.kind, s.kind === 'A' ? book(s) : null); s.main = geometry(s); var o = s.mesh = new THREE.Mesh(s.main.g, s.mat); o.frustumCulled = false; o.receiveShadow = s.recv; o.castShadow = s.cast; o.renderOrder = s.ro; o.matrixAutoUpdate = false; o.name = 'city'; o.userData.noCull = 1;
+      s.mat = material(s.m, s.kind, s.kind === 'A' ? book(s) : null, [4, 24].indexOf(s.geo.attributes.position.count) >= 0); s.main = geometry(s); var o = s.mesh = new THREE.Mesh(s.main.g, s.mat); o.frustumCulled = false; o.receiveShadow = s.recv; o.castShadow = s.cast; o.renderOrder = s.ro; o.matrixAutoUpdate = false; o.name = 'city'; o.userData.noCull = 1;
       if (s.cast) { s.shad = geometry(s); o.customDepthMaterial = depthMat(s.m.shadowSide != null ? s.m.shadowSide : s.m.side === THREE.FrontSide ? THREE.BackSide : s.m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide); }
       sc.add(o);
       for (var top = 0, y = 0; y < s.sz.length; y++) if (s.sz[y] > top) top = s.sz[y];   // small things hide nothing worth a draw of their own

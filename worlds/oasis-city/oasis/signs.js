@@ -88,7 +88,8 @@
     var L = C.signList, n = L.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     // sorted into 160 m chunks, one draw per visible chunk
     var ch = {}; L.forEach(function (s) { var k = Math.floor(s[0] / 480) + ':' + Math.floor(s[2] / 480); (ch[k] = ch[k] || []).push(s); });
-    var m = C.lit(new THREE.MeshStandardMaterial({ color: 0xffffff }), { key: 'sign', uniforms: { tSign: { value: C.signAtlas.t } }, vpars: 'attribute vec4 s1, s2, s3; varying vec2 vSu; varying vec4 vSk;',
+    var uS = { value: C.U.tGlow.value }, A0 = C.signAtlas.t; if (C.sheet) C.sheet(A0.image, A0).then(function (t) { uS.value = C.signAtlas.t = t; if (t !== A0) { A0.image = null; A0.dispose(); } }); else uS.value = A0;
+    var m = C.lit(new THREE.MeshStandardMaterial({ color: 0xffffff }), { key: 'sign', uniforms: { tSign: uS }, vpars: 'attribute vec4 s1, s2, s3; varying vec2 vSu; varying vec4 vSk;',
       normalV: 'objectNormal = vec3(s2.x, 0.0, s2.y);', vert: 'transformed = vec3(s1.x + s2.y * position.x * s2.z, s1.y + position.y * s2.w, s1.z - s2.x * position.x * s2.z); vSu = position.xy + 0.5; vSk = vec4(s1.w, s3.x, s3.y, s2.w / s2.z);',
       fpars: 'uniform sampler2D tSign; varying vec2 vSu; varying vec4 vSk;\n' + SCR, diffuse: [
         'float k = floor(vSk.x + 0.5); vec3 sc_; vec2 su = vSu; float dv = 0.45 + 0.55 * uNight;',

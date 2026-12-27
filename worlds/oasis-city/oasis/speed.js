@@ -116,6 +116,13 @@
     P.remove = function (o) { if (o.ocP !== undefined) o.ocP = undefined; return r0.call(P, o); };
     P.dispose = function () { P.get = g0; return d0.call(P); };
   };
+  /* The detailed car near the player has its own paint and glass. The game threw those two away and built them anew each time such a
+     car came close or changed its level of detail, a freeze of one to two seconds each time on a laptop. One of each is made with the
+     rest of the city and kept, so the next car finds them ready. */
+  function heroKinds() {
+    if (typeof HV === 'undefined' || !HV.paintMat) return; var g = new THREE.Group(), e = new THREE.BufferGeometry(); ['position', 'normal'].forEach(function (k) { e.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3)); }); e.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
+    var paint = new THREE.MeshPhysicalMaterial({ clearcoat: 1, metalness: 0.5, roughness: 0.3, side: THREE.DoubleSide }), pm = HV.paintMat(paint), glass = HV.paintMat(paint, 'g', pm); g.add(new THREE.Mesh(e, pm), new THREE.Mesh(e, glass)); g.visible = false; g.name = 'detailed car kinds'; g.userData.live = 1; sc.add(g);
+  }
   /* Hands every shader program of the city to the driver at once and lets it build them side by side, instead of
      one after another with a wait each (three.js r128's way: the two-minute start). Then three.js gets its tables. */
   C.prepare = function (done) {
@@ -123,6 +130,7 @@
     var sv = { up: gl.useProgram, own: Object.prototype.hasOwnProperty.call(gl, 'useProgram'), gpp: gl.getProgramParameter, rbd: ren.renderBufferDirect, get: props.get, check: ren.debug.checkShaderErrors, on: C.batch && C.batch.cull };
     try {
       if (C.join) C.join.warm();
+      heroKinds();
       ren.debug.checkShaderErrors = false;
       gl.getProgramParameter = function (p, n) { return n === 35718 || n === 35721 ? 0 : sv.gpp.call(gl, p, n); };
       var mute = []; for (var fn in gl) if (/^uniform(\d|Matrix)/.test(fn)) mute.push(fn); mute.forEach(function (n) { gl[n] = function () {}; });   // and nothing may be written into a program that is not in use
