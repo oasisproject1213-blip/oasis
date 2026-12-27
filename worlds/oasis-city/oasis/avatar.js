@@ -42,7 +42,7 @@
   /* ---------- a look: the paint's numbers plus the gear that rides on the bones ---------- */
   function h2f(h) { var s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 5.960464477539063e-8 : s * Math.pow(2, e - 25) * (1024 + f); }
   var nextId = 1, M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = [0, 1, 2, 3].map(function () { return new THREE.Quaternion(); }), V = [0, 1, 2, 3].map(function () { return new THREE.Vector3(); }), ONE = new THREE.Vector3(1, 1, 1), C0 = new THREE.Vector3(0, 0.95, 0);
-  function bone(B, row, j, q, v) { var d = B.bones.image.data, o = (row * B.bones.image.width + j * 2) * 4; q.set(h2f(d[o]), h2f(d[o + 1]), h2f(d[o + 2]), h2f(d[o + 3])); v.set(h2f(d[o + 4]), h2f(d[o + 5]), h2f(d[o + 6])); }
+  function bone(B, row, j, q, v) { var d = B.steps(), o = (row * B.bones.image.width + j * 2) * 4; q.set(h2f(d[o]), h2f(d[o + 1]), h2f(d[o + 2]), h2f(d[o + 3])); v.set(h2f(d[o + 4]), h2f(d[o + 5]), h2f(d[o + 6])); }
   function clip(B, c, t, j, q, v, q2, v2) { var f = Math.max(0, (t * c.fps) % c.f), a = Math.floor(f); bone(B, c.row + a, j, q, v); bone(B, c.row + (a + 1) % c.f, j, q2, v2); q.slerp(q2, f - a); v.lerp(v2, f - a); }
   C.Look = function (data) {
     var L = { id: nextId++, d: null, u: { avSkin: { value: new THREE.Vector4() }, avHair: { value: new THREE.Vector4() }, avTop: { value: new THREE.Vector4() }, avLegs: { value: new THREE.Vector4() }, avShoes: { value: new THREE.Vector4() }, avGlow: { value: new THREE.Vector4() }, avFin: { value: 0 } }, head: new THREE.Group(), back: new THREE.Group(), seen: -1, sig: '' }, c = new THREE.Color();

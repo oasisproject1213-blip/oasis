@@ -42,13 +42,13 @@
       // the room behind a window: walls, ceiling light, back wall with furniture, shelves for shops
       'vec3 room(vec2 f, vec2 size, vec3 d, float D, vec3 tint, float h, float shop){',
       '  vec3 p = vec3(f * size, 0.0); vec3 s = step(0.0, d); vec3 iv = 1.0 / (abs(d) + 1e-4);',
-      '  float tx = (s.x > 0.5 ? size.x - p.x : p.x) * iv.x, ty = (s.y > 0.5 ? size.y - p.y : p.y) * iv.y, tz = D * iv.z; float t = min(min(tx, ty), tz); vec3 q = p + d * t; vec3 n01 = vec3(q.xy / size, q.z / D); float fall = 1.0 / (1.0 + 0.10 * dot(q - vec3(size.x * 0.5, size.y, D * 0.45), q - vec3(size.x * 0.5, size.y, D * 0.45)));',
+      '  float tx = (s.x > 0.5 ? size.x - p.x : p.x) * iv.x, ty = (s.y > 0.5 ? size.y - p.y : p.y) * iv.y, tz = D * iv.z; float t = min(min(tx, ty), tz); vec3 q = p + d * t; vec3 n01 = vec3(q.xy / size, q.z / D); if (uInOn > 0.5) return ocRoom(q, size, shop, h, length(vWP - cameraPosition) + t); float fall = 1.0 / (1.0 + 0.10 * dot(q - vec3(size.x * 0.5, size.y, D * 0.45), q - vec3(size.x * 0.5, size.y, D * 0.45)));',
       '  vec3 c;',
       '  if (t == tz) { c = tint * 0.8; float fx = n01.x, fy = n01.y;',
-      '    if (shop > 0.5) { float sh = step(0.12, fract(fy * 5.0)); float it = h21(floor(vec2(fx * 26.0, fy * 5.0)) + h * 91.0); c = mix(vec3(0.05), hsv(it, 0.55, 0.9) * (0.35 + 0.65 * step(0.25, it)), sh * step(fy, 0.86)); }',
+      '    if (shop > 0.5 && shop < 1.5) { float sh = step(0.12, fract(fy * 5.0)); float it = h21(floor(vec2(fx * 26.0, fy * 5.0)) + h * 91.0); c = mix(vec3(0.05), hsv(it, 0.55, 0.9) * (0.35 + 0.65 * step(0.25, it)), sh * step(fy, 0.86)); }',
       '    else { float pic = bx(fx, 0.12 + 0.4 * h, 0.4 + 0.4 * h, 0.01) * bx(fy, 0.45, 0.75, 0.01); c = mix(c, hsv(h * 3.7, 0.45, 0.55) * (0.5 + 0.5 * fy), pic); c *= 1.0 - 0.8 * step(fy, 0.24 + 0.1 * h) * step(0.2 * h, fx) * step(fx, 0.55 + 0.4 * h); }',
       '  } else if (t == ty) { if (s.y > 0.5) { vec2 g = abs(fract(vec2(n01.x * max(1.0, floor(size.x / 2.2)), n01.z * 2.0)) - 0.5); c = tint * 0.75 + vec3(3.0) * step(max(g.x, g.y * 1.6), 0.2); fall = 1.0; } else c = mix(vec3(0.16, 0.1, 0.06), vec3(0.18), h) * (0.8 + 0.3 * step(0.5, fract(q.x * 1.6))); }',
-      '  else { c = tint * (0.62 + 0.1 * step(0.5, h)); if (shop > 0.5) { float sh = step(0.12, fract(n01.y * 5.0)); vec2 k = floor(vec2(n01.z * 22.0, n01.y * 5.0)); float it = h21(k + h * 53.0); c = mix(vec3(0.05), hsv(it, 0.5, 0.85) * (0.3 + 0.7 * step(0.25, it)), sh * step(n01.y, 0.8) * step(0.08, n01.z)); } } return c * fall; }'
+      '  else { c = tint * (0.62 + 0.1 * step(0.5, h)); if (shop > 0.5 && shop < 1.5) { float sh = step(0.12, fract(n01.y * 5.0)); vec2 k = floor(vec2(n01.z * 22.0, n01.y * 5.0)); float it = h21(k + h * 53.0); c = mix(vec3(0.05), hsv(it, 0.5, 0.85) * (0.3 + 0.7 * step(0.25, it)), sh * step(n01.y, 0.8) * step(0.08, n01.z)); } } return c * fall; }'
   ].join('\n');
   function facadeCode() {
     var sw = STYLES.map(function (s, i) { return (i ? 'else ' : '') + (i < STYLES.length - 1 ? 'if (st < ' + (i + 0.5).toFixed(1) + ') ' : '') + '{ bay = vec2(' + s[0].toFixed(2) + ',' + s[1].toFixed(2) + '); wr = vec4(' + [s[2], s[4], s[3], s[5]].map(function (v) { return v.toFixed(3); }).join(',') + '); rec = ' + s[6].toFixed(2) + '; wk = ' + s[7].toFixed(1) + '; }'; }).join('\n');
@@ -100,7 +100,7 @@
       '    else if (st > 4.5 && st < 5.5) frame = 1.0 - bx(gm.x, 0.02, sz.x - 0.02, fw.x);',
       '    else if (shop > 0.5) { frame = max(frame, bx(gm.y, sz.y * 0.78 - 0.03, sz.y * 0.78 + 0.03, fw.y)); float dr = step(0.72, h21(vec2(cell.x, seed + 2.0))); if (dr > 0.5) frame = max(frame, bx(abs(gm.x - sz.x * 0.5), 0.88, 0.95, fw.x) + bx(gm.x, sz.x * 0.5 - 0.025, sz.x * 0.5 + 0.025, fw.x)); }',
       '    frame = mix(frame, 0.12, far);',
-      '    vec3 rt = vec3(0.62, 0.56, 0.48) * mix(vec3(1.0), hsv(rr2, 0.5, 1.0), 0.35); float D = shop > 0.5 ? 7.0 : resid > 0.5 ? 4.0 : 9.0; vec3 rm = cd < 260.0 ? room(g, sz, d, D, rt, rr2, shop > 0.5 && st < 8.0 ? 1.0 : 0.0) : rt * 0.35; vec3 avg = rt * 0.42; rm = mix(rm, avg, smoothstep(140.0, 260.0, cd));',
+      '    vec3 rt = vec3(0.62, 0.56, 0.48) * mix(vec3(1.0), hsv(rr2, 0.5, 1.0), 0.35); float D = shop > 0.5 ? 7.0 : resid > 0.5 ? 4.0 : 9.0; vec3 rm = cd < 260.0 ? room(g, sz, d, D, rt, rr2, shop > 0.5 && st < 8.0 ? 1.0 : resid > 0.5 ? 0.0 : 2.0) : rt * 0.35; vec3 avg = rt * 0.42; rm = mix(rm, avg, smoothstep(140.0, 260.0, cd));',
       '    float bl = resid > 0.5 && shop < 0.5 ? step(0.5, rr3) * step(1.0 - g.y, 0.2 + 0.8 * r0_) : (shop < 0.5 ? step(0.75, r0_) * step(1.0 - g.y, rr2) : 0.0); vec3 blc = vec3(0.6, 0.56, 0.48) * (0.75 + 0.25 * step(0.5, fract(gm.y * 11.0)));',
       '    vec3 glassC = wk > 2.5 && shop < 0.5 ? vWC * 0.5 : vec3(0.02, 0.024, 0.026); al = mix(glassC, blc * 0.3, bl * 0.7); ro = 0.055 + 0.03 * nB.r; cityMetal = shop > 0.5 ? 0.0 : (wk > 2.5 ? 0.8 : 0.25); if (cityMetal > 0.5) al = mix(al, vec3(0.42, 0.47, 0.5) * (0.55 + vWC), 0.55);',
       '    cityN = normalize(Nw + Tw * (h21(cell + seed) - 0.5) * 0.035 + vec3(0.0, (h21(cell.yx + seed) - 0.5) * 0.035, 0.0)); if (shop > 0.5) { al = vec3(0.02); }',
@@ -139,7 +139,7 @@
       diffuse: [
         'vec3 Nw = normalize(inverseTransformDirection(vNormal, viewMatrix)); vec3 Tw = normalize(vec3(Nw.z, 0.0, -Nw.x)); vec3 Vw = normalize(vWP - cameraPosition); vec3 d = vec3(dot(Vw, Tw), Vw.y, max(-dot(Vw, Nw), 0.02)); vec2 sz = vS2.xy; float h = vS2.z; vec2 gm = vQ * sz; vec2 fw = fwidth(gm) + 1e-5; float cd = length(vWP - cameraPosition);',
         'vec3 lampT = h < 0.55 ? vec3(1.0, 0.72, 0.44) : h < 0.85 ? vec3(1.0, 0.88, 0.72) : vec3(0.72, 0.86, 1.0); vec3 tint = mix(vec3(0.6, 0.55, 0.47), hsv(h * 5.3, 0.4, 0.7), 0.35);',
-        'vec3 rm = room(clamp(vQ, 0.0, 1.0), sz, d, 5.0, tint, h, 1.0); rm = mix(rm, tint * 0.32, smoothstep(50.0, 130.0, cd)); float open = step(h, 0.88);',
+        'vec3 rm = room(clamp(vQ, 0.0, 1.0), sz, d, clamp(sz.x * 0.9, 4.0, 7.0), tint, h, 1.0); rm = mix(rm, tint * 0.32, smoothstep(50.0, 130.0, cd)); float open = step(h, 0.88);',
         'float n = max(1.0, floor(sz.x / 1.9 + 0.5)); float mx = abs(fract(vQ.x * n) - 0.5) * sz.x / n; float frame = 1.0 - smoothstep(0.03, 0.03 + fw.x, sz.x / n * 0.5 - mx) ; frame = max(frame, 1.0 - bx(gm.y, 0.32, sz.y - 0.07, fw.y)); frame = max(frame, bx(gm.y, sz.y * 0.8 - 0.025, sz.y * 0.8 + 0.025, fw.y)); frame *= 1.0 - 0.6 * smoothstep(60.0, 140.0, cd);',
         'float base = step(gm.y, 0.32); vec3 fc = mix(vec3(0.03), hsv(h * 9.1, 0.5, 0.18), base * step(0.5, fract(h * 13.0)));',
         // some shops are closed: a steel shutter
@@ -182,6 +182,16 @@
       'float mf = smoothstep(100.0, 60.0, length(vWP - cameraPosition)) * uMatOn; vec2 gdx = dFdx(wp), gdy = dFdy(wp); if (mf > 0.0) { vec3 c1, n1; ocMat(2, wp, gdx, gdy, c1, n1); al = mix(al, vec3(0.205, 0.2, 0.192) * (0.62 + 0.75 * nA.r) * mix(vec3(dot(c1, vec3(0.3333))), c1, 0.4) * (1.0 - 0.3 * smoothstep(0.72, 0.78, nB.r)), mf); bump = mix(bump, vec2(-n1.x, n1.y) * 0.9, mf); ro = mix(ro, n1.z, mf); }',
       'float cw = fwidth(ed); al = mix(al, vec3(0.32, 0.315, 0.3) * (0.8 + 0.3 * nB.r), smoothstep(0.42, 0.38, ed)); al *= 1.0 - 0.75 * smoothstep(0.10 + cw, 0.04, abs(ed)) ;',
       'float out_ = step(1449.0, max(abs(wp.x), abs(wp.y))); al = mix(al, vec3(0.075, 0.085, 0.05) * (0.6 + 0.8 * nA.r), out_);'].join('\n') + WETN };
+    return m;
+  };
+  /* the sea front: the same stone without kerbs, with dark granite bands */
+  C.promenade = function () {
+    var m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
+    m.oc = { key: 'promenade', fpars: GP, diffuse: [
+      'vec2 wp = vWP.xz; vec4 nA = texture2D(tNoise, wp * 0.031), nB = texture2D(tNoise, wp * 0.23), nC = texture2D(tNoise, wp * 0.9); float por = 0.75; float nx = texture2D(tNoise, (wp + vec2(0.02, 0.0)) * 0.9).b, nz = texture2D(tNoise, (wp + vec2(0.0, 0.02)) * 0.9).b; vec2 bump = vec2(nx - nC.b, nz - nC.b) * 0.3;',
+            'vec2 q = wp / 1.5; vec2 f = fract(q), id = floor(q); float j = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 1.5; float r = h21(id); vec3 al = mix(vec3(0.25, 0.245, 0.235), vec3(0.19, 0.187, 0.183), r) * (0.72 + 0.45 * nA.r + 0.18 * nC.b); float fw = fwidth(j); float jt = smoothstep(0.012 + fw, 0.004, j) * smoothstep(0.4, 0.1, fw); al *= 1.0 - 0.6 * jt; float ro = 0.8 - 0.1 * r; al *= 1.0 - 0.35 * smoothstep(0.72, 0.78, nB.r);',
+      'float mf = smoothstep(100.0, 60.0, length(vWP - cameraPosition)) * uMatOn; vec2 gdx = dFdx(wp), gdy = dFdy(wp); if (mf > 0.0) { vec3 c1, n1; ocMat(2, wp, gdx, gdy, c1, n1); al = mix(al, vec3(0.205, 0.2, 0.192) * (0.62 + 0.75 * nA.r) * mix(vec3(dot(c1, vec3(0.3333))), c1, 0.4) * (1.0 - 0.3 * smoothstep(0.72, 0.78, nB.r)), mf); bump = mix(bump, vec2(-n1.x, n1.y) * 0.9, mf); ro = mix(ro, n1.z, mf); }',
+      'float bz = smoothstep(0.5 + fwidth(wp.y), 0.5, abs(mod(wp.y, 16.0) - 8.0)); al = mix(al * 1.1, vec3(0.10, 0.105, 0.115) * (0.8 + 0.3 * nB.r), bz * 0.85); ro = mix(ro, 0.4, bz);'].join('\n') + WETN };
     return m;
   };
 })();

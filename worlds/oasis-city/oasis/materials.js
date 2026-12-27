@@ -32,6 +32,8 @@
   var A = new Uint8Array(S * S * 4 * N), B = new Uint8Array(S * S * 4 * N);
   function load(src, i, out) { return C.image(src[i]).then(function (im) { g.drawImage(im, 0, 0, S, S); out.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); src[i] = null; }); }
   Promise.all([].concat(P.a.map(function (x, k) { return load(P.a, k, A); }), P.b.map(function (x, k) { return load(P.b, k, B); }))).then(function () {
-    var a = U.tMA.value, b = U.tMB.value; U.tMA.value = tex(A, S, N); U.tMB.value = tex(B, S, N); a.dispose(); b.dispose(); U.uMatOn.value = 1; C.matReady = Math.round(performance.now());
+    return C.stack(A, S, S, N, true, 8, function (d) { return tex(d, S, N); });
+  }).then(function (packed) {
+    var a = U.tMA.value, b = U.tMB.value; A = null; U.tMA.value = packed; U.tMB.value = tex(B, S, N); B = null; a.dispose(); b.dispose(); U.uMatOn.value = 1; C.matReady = Math.round(performance.now());
   }, function () { console.warn('OASIS CITY: a surface picture did not load, keeping the plain surfaces'); });
 })();

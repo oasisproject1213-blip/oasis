@@ -87,7 +87,7 @@
   C.buildSigns = function () {
     var L = C.signList, n = L.length, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     // sorted into 160 m chunks, one draw per visible chunk
-    var ch = {}; L.forEach(function (s) { var k = Math.floor(s[0] / 240) + ':' + Math.floor(s[2] / 240); (ch[k] = ch[k] || []).push(s); });
+    var ch = {}; L.forEach(function (s) { var k = Math.floor(s[0] / 480) + ':' + Math.floor(s[2] / 480); (ch[k] = ch[k] || []).push(s); });
     var m = C.lit(new THREE.MeshStandardMaterial({ color: 0xffffff }), { key: 'sign', uniforms: { tSign: { value: C.signAtlas.t } }, vpars: 'attribute vec4 s1, s2, s3; varying vec2 vSu; varying vec4 vSk;',
       normalV: 'objectNormal = vec3(s2.x, 0.0, s2.y);', vert: 'transformed = vec3(s1.x + s2.y * position.x * s2.z, s1.y + position.y * s2.w, s1.z - s2.x * position.x * s2.z); vSu = position.xy + 0.5; vSk = vec4(s1.w, s3.x, s3.y, s2.w / s2.z);',
       fpars: 'uniform sampler2D tSign; varying vec2 vSu; varying vec4 vSk;\n' + SCR, diffuse: [
@@ -101,5 +101,6 @@
     var F = C.signFrames, fm = new THREE.MeshStandardMaterial({ color: 0x14151b, roughness: 0.5, metalness: 0.6 }), fc = {}; F.forEach(function (f) { var k = Math.floor(f[0] / 240) + ':' + Math.floor(f[2] / 240); (fc[k] = fc[k] || []).push(f); });
     Object.keys(fc).forEach(function (key) { var l = fc[key], im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), fm, l.length), M = new THREE.Matrix4(), bb = new THREE.Box3(), v = new THREE.Vector3(); l.forEach(function (f, i) { M.makeScale(f[3], f[4], f[5]); M.setPosition(f[0], f[1], f[2]); im.setMatrixAt(i, M); bb.expandByPoint(v.set(f[0], f[1], f[2])); }); bb.expandByScalar(16); im.geometry.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); im.castShadow = false; im.userData.stat = 1; sc.add(im); });
     C.signCount = n;
+    C.signList = C.signFrames = L = F = ch = fc = null;   // 100,000 signs: they are on the card now
   };
 })();

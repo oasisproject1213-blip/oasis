@@ -12,6 +12,28 @@
   var C = window.OC = { U: {}, solids: [], lights: [], EXT: 1600 };
   C.rng = function (a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   C.night = 0; C.wet = 0; C.hour = 18.4;
+  /* The game asks for its first picture as soon as game.js has run, long before the city's own files are in. Hold that
+     request until everything is built and the graphics card has its programs (speed.js, C.prepare), and the loading
+     screen with it. If something goes wrong the hold ends by itself. */
+  (function () {
+    var raf = window.requestAnimationFrame, done = OASIS.loaderDone, held = null, asked = false, open = false;
+    C.release = function () { if (open) return; open = true; window.requestAnimationFrame = raf; if (held) raf.call(window, held); if (asked && done) raf.call(window, function () { raf.call(window, function () { setTimeout(done, 200); }); }); };
+    window.requestAnimationFrame = function (f) { if (!open && typeof loop === 'function' && f === loop) { held = f; return 0; } return raf.call(window, f); };
+    OASIS.loaderDone = function () { if (open) { if (done) done(); } else asked = true; };
+    window.addEventListener('load', function () { setTimeout(function () { if (!C.preparing) C.release(); }, 4000); setTimeout(C.release, 120000); });
+  })();
+
+  /* The game's own lamps (headlight, muzzle flash, fire, cabin) are worked out by the city's lighting like every other
+     light. three.js must never count them: each time that number changed, for instance when you got out of the car,
+     every surface shader in the city was built again and the picture stood still. */
+  C.gameLights = [];
+  ['PointLight', 'SpotLight'].forEach(function (n) { var L = THREE[n]; THREE[n] = class extends L { constructor() { super(...arguments); this.layers.mask = 0; C.gameLights.push(this); } }; });
+  var gl_ = []; C.passLights = function () {
+    for (var i = 0; i < C.gameLights.length; i++) {
+      var l = C.gameLights[i], q = gl_[i] || (gl_[i] = { p: new THREE.Vector3(), c: new THREE.Color() }), o = l, on = l.isPointLight && l.intensity > 0.02; for (; on && o; o = o.parent) if (!o.visible || (!o.parent && !o.isScene)) on = false;
+      if (on) { var r = l.distance || 20; q.p.setFromMatrixPosition(l.matrixWorld); q.c.copy(l.color).convertSRGBToLinear().multiplyScalar(l.intensity * Math.min(26, 0.05 * r * r)); C.addDyn(q.p, q.c, r); }
+    }
+  };
 
   C.srgb = function (hex) { return new THREE.Color(hex).convertSRGBToLinear(); };
 
@@ -75,7 +97,7 @@
     '#if defined( RE_IndirectSpecular )', '  clearcoatRadiance *= mix(cSky, 1.0, 0.25);', '#ifdef CLEARCOAT', '  clearcoatRadiance *= 2.2; radiance *= 1.35;', '#endif', '#endif',
     '  irradiance += uBounce * (0.55 + 0.45 * cSky) * (1.0 - 0.35 * cN.y) * cAO; ',
     '  if (uLampOn > 0.002) {',
-    '    float pw = uPower(cP.xz) * uLampOn; vec3 gl = texture2D(tGlow, cuv(cP.xz + cN.xz * 5.0)).rgb; gl = gl * gl * 6.0; irradiance += gl * pw * exp(-max(cP.y, 0.0) / 13.0) * (0.75 - 0.35 * cN.y) * cAO;',
+    '    float pw = uPower(cP.xz) * uLampOn; vec3 gl = texture2D(tGlow, cuv(cP.xz + cN.xz * 5.0)).rgb; gl = gl * gl * 6.0; irradiance += gl * pw * exp(-max(cP.y, 0.0) / 13.0) * mix(0.75 - 0.35 * cN.y, 2.4, smoothstep(0.7, 0.95, cN.y) * step(cP.y, 2.0)) * cAO;',
     '    ivec2 cc = ivec2(floor((cP.xz + uExt) / 10.0)); int gw = int(uExt * 2.0 / 10.0);',
     '    if (cc.x >= 0 && cc.y >= 0 && cc.x < gw && cc.y < gw) {',
     '      vec4 g0 = texelFetch(tGrid, ivec2(cc.x * 2, cc.y), 0), g1 = texelFetch(tGrid, ivec2(cc.x * 2 + 1, cc.y), 0);',
@@ -165,20 +187,36 @@
     });
     var gd = new Float32Array(G * 2 * G * 4);
     cells.forEach(function (c, i) { c.sort(function (a, b) { return b[0] - a[0]; }); for (var k = 0; k < Math.min(8, c.length); k++) gd[i * 8 + k] = c[k][1]; });
-    function ft(a, w, h) { var t = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
+    function ft(a, w, h) { var t = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = t.ocFree = true; return t; }
     U.tLt.value = ft(d, W, H); U.tGrid.value = ft(gd, G * 2, G);
     var g8 = new Uint8Array(S * S * 4); for (var i = 0; i < S * S; i++) { for (var j = 0; j < 3; j++) g8[i * 4 + j] = Math.min(255, Math.sqrt(gl[i * 3 + j] / 6) * 255); g8[i * 4 + 3] = 255; }
-    var gt = new THREE.DataTexture(g8, S, S, THREE.RGBAFormat); gt.minFilter = gt.magFilter = THREE.LinearFilter; gt.needsUpdate = true; U.tGlow.value = gt;
+    var gt = new THREE.DataTexture(g8, S, S, THREE.RGBAFormat); gt.minFilter = gt.magFilter = THREE.LinearFilter; gt.needsUpdate = gt.ocFree = true; U.tGlow.value = gt;
   };
   /* building heights -> sun marching + sky occlusion textures. solids: {x0,x1,z0,z1,h} */
   C.bakeHeights = function () {
     var S = 1024, E = C.EXT, a = new Float32Array(S * S), k = S / (2 * E);
     C.solids.forEach(function (b) { if (b.h < 3 || b.soft) return; var x0 = Math.max(0, Math.round((b.x0 + E) * k)), x1 = Math.min(S, Math.round((b.x1 + E) * k)), z0 = Math.max(0, Math.round((b.z0 + E) * k)), z1 = Math.min(S, Math.round((b.z1 + E) * k)); for (var z = z0; z < z1; z++) for (var x = x0; x < x1; x++) { var i = z * S + x; if (a[i] < b.h) a[i] = b.h; } });
-    function tex(arr, n) { var h = new Uint8Array(n * n * 4); for (var i = 0; i < n * n; i++) { h[i * 4] = Math.min(255, Math.round(arr[i] / 400 * 255)); h[i * 4 + 3] = 255; } var t = new THREE.DataTexture(h, n, n, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+    function tex(arr, n) { var h = new Uint8Array(n * n * 4); for (var i = 0; i < n * n; i++) { h[i * 4] = Math.min(255, Math.round(arr[i] / 400 * 255)); h[i * 4 + 3] = 255; } var t = new THREE.DataTexture(h, n, n, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = t.ocFree = true; return t; }
     U.tHt.value = tex(a, S);
     var n = 256, b = new Float32Array(n * n), t = new Float32Array(n * n), q = S / n; for (var z = 0; z < n; z++) for (var x = 0; x < n; x++) { var s = 0; for (var i = 0; i < q; i++) for (var j = 0; j < q; j++) s += Math.min(a[(z * q + i) * S + x * q + j], 90); b[z * n + x] = s / (q * q); }
     for (var pass = 0; pass < 2; pass++) { for (z = 0; z < n; z++) for (x = 0; x < n; x++) { s = 0; for (i = -3; i <= 3; i++) s += b[z * n + Math.max(0, Math.min(n - 1, x + i))]; t[z * n + x] = s / 7; } for (z = 0; z < n; z++) for (x = 0; x < n; x++) { s = 0; for (i = -3; i <= 3; i++) s += t[Math.max(0, Math.min(n - 1, z + i)) * n + x]; b[z * n + x] = s / 7; } }
     U.tHb.value = tex(b, n);
+  };
+
+  /* many copies of one thing, split into blocks so the ones out of view are not drawn. list: [x, y, z, sx, sy, sz, turn, kind]; the kind arrives in the shader as instanceColor.r */
+  C.tiled = function (geo, mat, list, size, kinds, shadow) {
+    var cells = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), out = [];
+    if (!geo.boundingSphere) geo.computeBoundingSphere(); var g0 = geo.boundingSphere, gr = g0.radius + g0.center.length();
+    list.forEach(function (q) { var k = Math.floor(q[0] / size) + ':' + Math.floor(q[2] / size); (cells[k] = cells[k] || []).push(q); });
+    Object.keys(cells).forEach(function (k) {
+      var L = cells[k], g = new THREE.BufferGeometry(), b = new THREE.Box3(), big = 0; g.index = geo.index; Object.keys(geo.attributes).forEach(function (n) { g.attributes[n] = geo.attributes[n]; });
+      var im = new THREE.InstancedMesh(g, mat, L.length), a = kinds ? new Float32Array(L.length) : null;
+      L.forEach(function (q, i) { M.compose(P.set(q[0], q[1], q[2]), Q.setFromAxisAngle(Y, q[6] || 0), S.set(q[3], q[4], q[5])); im.setMatrixAt(i, M); b.expandByPoint(P); big = Math.max(big, q[3], q[4], q[5]); if (a) a[i] = q[7]; });
+      if (a) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3); for (var j = 0; j < L.length; j++) im.instanceColor.array[j * 3] = a[j]; }
+      var c = b.getCenter(new THREE.Vector3()), r = b.min.distanceTo(b.max) / 2 + gr * big + 1; g.boundingSphere = new THREE.Sphere(c, r); im.receiveShadow = true; im.castShadow = !!shadow; im.frustumCulled = true; im.userData.stat = 1; im.matrixAutoUpdate = false; sc.add(im); out.push(im);
+      if (typeof TILES !== 'undefined') TILES.push({ m: im, c: c, r: r, big: gr * big, fit: 1 });
+    });
+    return out;
   };
 
   /* ---------- moving lights: call C.addDyn every frame, C.flushDyn once ---------- */

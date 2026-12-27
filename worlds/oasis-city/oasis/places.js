@@ -22,18 +22,21 @@
   }
 
   /* ---------- the square ---------- */
-  C.planPlaza = function () { // before the lights are baked and the trees are planted: empty the little park
-    var x0 = PX.x - 29.3, x1 = PX.x + 29.3, z0 = PX.z - 29.3, z1 = PX.z + 29.3, i, M = new THREE.Matrix4(), v = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+  C.clearPark = function (px, pz) { // before the lights are baked and the trees are planted: empty the little park
+    var old = null, x0 = px - 29.3, x1 = px + 29.3, z0 = pz - 29.3, z1 = pz + 29.3, i, M = new THREE.Matrix4(), v = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
     function inR(x, z) { return x > x0 && x < x1 && z > z0 && z < z1; }
     for (i = tp.length; i--;) if (inR(tp[i][0], tp[i][1])) tp.splice(i, 1); for (i = SOL.length; i--;) if (inR(SOL[i][0], SOL[i][1])) SOL.splice(i, 1);
-    HPAD.push([PX.x, PX.z]); // the game treats a park as one solid block unless it is on this list; the square is open to walk and drive
+    HPAD.push([px, pz]); // the game treats a park as one solid block unless it is on this list; the square is open to walk and drive
     sc.updateMatrixWorld(true); sc.traverse(function (o) {
       if (!o.isMesh || o === gnd || !o.geometry || !o.geometry.attributes.position) return;
       if (o.isInstancedMesh) { var ch = 0; if (o.instanceMatrix.usage === THREE.DynamicDrawUsage) return; for (var k = 0; k < o.count; k++) { o.getMatrixAt(k, M); v.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (inR(v.x, v.z) && v.y < 30) { var s = Math.hypot(M.elements[0], M.elements[1], M.elements[2]), g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius * s < 80) { o.setMatrixAt(k, Z); ch = 1; } } } if (ch) o.instanceMatrix.needsUpdate = true; return; }
       var g2 = o.geometry; if (!g2.boundingBox) g2.computeBoundingBox(); var b = g2.boundingBox.clone().applyMatrix4(o.matrixWorld); if (!(b.max.x > b.min.x)) return;
-      if (b.min.x > x0 - 1 && b.max.x < x1 + 1 && b.min.z > z0 - 1 && b.max.z < z1 + 1 && b.max.y < 30) { o.visible = false; if (o.parent) (C.plazaOld = C.plazaOld || []).push(o); }
+      if (b.min.x > x0 - 1 && b.max.x < x1 + 1 && b.min.z > z0 - 1 && b.max.z < z1 + 1 && b.max.y < 30) { o.visible = false; if (o.parent) (old = old || []).push(o); }
     });
-    (C.plazaOld || []).forEach(function (o) { if (o.parent) o.parent.remove(o); });
+    (old || []).forEach(function (o) { if (o.parent) o.parent.remove(o); });
+  };
+  C.planPlaza = function () {
+    C.clearPark(PX.x, PX.z);
     WORLDS.forEach(function (w, i) { var a = i / NW * PI2, c = lin(w[2]), x = PX.x + Math.sin(a) * PX.r, z = PX.z - Math.cos(a) * PX.r; C.light(x - Math.sin(a) * 1.5, 3, z + Math.cos(a) * 1.5, { r: c.r * 46, g: c.g * 46, b: c.b * 46 }, 20); });
     C.light(PX.x, 6, PX.z, { r: 16, g: 34, b: 50 }, 24); C.light(PX.x - 23, 4, PX.z - 21.5, { r: 60, g: 38, b: 20 }, 16); C.light(PX.x + 23, 4, PX.z - 21.5, { r: 22, g: 40, b: 70 }, 16);
   };
@@ -79,7 +82,7 @@
   };
 
   /* ---------- walking or driving through a gate ---------- */
-  var doors = [], leaving = false;
+  var doors = C.doors = [], leaving = false;
   function gateStep() {
     if (leaving || !run || IN.on || FLY || PLN || BT || inShop || plY > 2) return;
     C.gates.forEach(function (g) { var dx = pl.x - g.x, dz = pl.z - g.z, s = dx * g.nx + dz * g.nz, l = Math.abs(-dx * g.nz + dz * g.nx), sd = s > 0 ? 1 : -1; if (Math.abs(s) > 6 || l > g.r - 0.35) { g.last = 0; return; } if (g.last && sd !== g.last) go(g); g.last = sd; });
@@ -99,7 +102,7 @@
   function blip(a, b, l) { tone(a, l, { to: b, vol: 0.12 }); noise(l, { vol: 0.05, type: 'bandpass', freq: 900 }); }
 
   /* ---------- interiors ---------- */
-  var IN = C.inside = { on: null, act: null, y: 0, vy: 0, vx: 0, vz: 0, look: 0 }, ROOM = {}, black = document.createElement('div'); black.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .5s;pointer-events:none;z-index:36'; document.body.appendChild(black);
+  var IN = C.inside = { on: null, act: null, y: 0, vy: 0, vx: 0, vz: 0, look: 0 }, ROOM = C.rooms = {}, black = document.createElement('div'); black.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .5s;pointer-events:none;z-index:36'; document.body.appendChild(black);
   var card = document.createElement('div'); card.style.cssText = 'position:fixed;left:0;right:0;top:32%;text-align:center;pointer-events:none;z-index:37;opacity:0;transition:opacity .8s;color:#fff;font:500 clamp(26px,4.4vw,52px) Orbitron,sans-serif;letter-spacing:.24em;text-shadow:0 2px 24px #000'; document.body.appendChild(card);
   function title(a, b) { card.innerHTML = ''; var p = document.createElement('div'), q = document.createElement('div'); p.textContent = a; q.textContent = b || ''; q.style.cssText = 'font:500 14px "Segoe UI",sans-serif;letter-spacing:.12em;opacity:.75;margin-top:10px'; card.appendChild(p); card.appendChild(q); card.style.opacity = 1; clearTimeout(title.t); title.t = setTimeout(function () { card.style.opacity = 0; }, 3200); }
   function swap_(f) { black.style.opacity = 1; IN.busy = 1; setTimeout(function () { try { f(); } finally { black.style.opacity = 0; IN.busy = 0; } }, 520); }
@@ -110,7 +113,7 @@
   C.filmOdd = function () { return film.odd; }; C.enterPlace = enter; C.leavePlace = leave;
 
   var walk0 = walk; walk = function (dt) {
-    if (!IN.on) { walk0(dt); if (!inShop && !ACT && !PLF && !ROOF) doors.forEach(function (d) { if (Math.hypot(d.x - pl.x, d.z - pl.z) < d.r) ACT = { t: 'ocp', o: d.fn, m: d.m }; }); return; }
+    if (!IN.on) { walk0(dt); if (!inShop && !ACT && !PLF && !ROOF) doors.forEach(function (d) { if (!d.off && Math.hypot(d.x - pl.x, d.z - pl.z) < d.r) ACT = { t: 'ocp', o: d.fn, m: d.m }; }); return; }
     if (uiOpen || IN.busy) return; dt = Math.min(dt, 0.05); AVp.x = AVp.z = 1e5; ACT = null; MUG = null;
     var up = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), tu = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), R = IN.room; pl.h += tu * 2.2 * dt;
     if (R.float) { // no floor: push yourself along, drift, bounce softly off the shell
