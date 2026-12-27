@@ -39,6 +39,28 @@
   /* local -> world for a structure at (x,z) rotated by rot */
   function tw(x, z, rot, lx, lz) { var c = Math.cos(rot), s = Math.sin(rot); return [x + lx * c + lz * s, z - lx * s + lz * c]; }
   function boxCol(x, z, rot, lx, lz, hw, hd) { var p = tw(x, z, rot, lx, lz); LG.colliders.push({ x: p[0], z: p[1], hw: hw, hd: hd, c: Math.cos(rot), s: Math.sin(rot) }); }
+  /* a raised stone deck: solid from the side, open to whoever already stands at its height */
+  function deckCol(x, z, rot, lx, lz, hw, hd, y0, y1) { boxCol(x, z, rot, lx, lz, hw, hd); var c = LG.colliders[LG.colliders.length - 1]; c.y0 = y0; c.y1 = y1; c.deck = true; }
+  /* a walkable flight of steps: treads, a smooth ramp to walk on, and side walls */
+  function flight(b, x, z, rot, gy, lx, z0, w, h, look, y0) {
+    var run = steps(b, lx, z0, w, h, look, y0), t = gy + (y0 || 0);
+    floor(x, z, rot, lx, z0 + run / 2, w / 2, run / 2, t + h, { from: t, dir: 1 });
+    [-1, 1].forEach(function (k) { deckCol(x, z, rot, lx + k * (w / 2 + 0.2), z0 + run / 2, 0.2, run / 2, t - 0.6, t + h); });
+    return run;
+  }
+  /* steps up the left (k -1) or right (k 1) face x0 of a platform of height h, centred on lz: they run down to the real
+     ground there, however the land falls away */
+  function sideFlight(b, x, z, rot, gy, k, x0, lz, w, h, look) {
+    var run = h * 1.64, g = 0, q; for (var i = 0; i < 4; i++) { q = tw(x, z, rot, k * (x0 + run), lz); g = Math.min(h - 0.6, LG.groundY(q[0], q[1]) - gy); run = Math.max(0.8, (h - g) * 1.64); }
+    var H = h - g + 0.05, n = Math.max(2, Math.round(H / 0.22)), t = run / n;
+    for (i = 0; i < n; i++) { var hh = H * (n - i) / n + 0.6; b.add(LG.box(t, hh, w), look, k * (x0 + (i + 0.5) * t), h - H - 0.6 + hh / 2, lz); }
+    [-1, 1].forEach(function (s) {
+      b.add(LG.box(run, H * 0.6 + 0.6, 0.4), CARVE, k * (x0 + run / 2), h - H - 0.6 + (H * 0.6 + 0.6) / 2, lz + s * (w / 2 + 0.2));
+      deckCol(x, z, rot, k * (x0 + run / 2), lz + s * (w / 2 + 0.2), run / 2, 0.2, gy + h - H - 0.6, gy + h);
+    });
+    floor(x, z, rot, k * (x0 + run / 2), lz, run / 2, w / 2, gy + h, { ax: true, from: gy + h - H, dir: k });
+    return run;
+  }
   function circCol(x, z, rot, lx, lz, r) { var p = tw(x, z, rot, lx, lz); LG.colliders.push({ x: p[0], z: p[1], r: r }); }
   function floor(x, z, rot, lx, lz, hw, hd, y, ramp) { var p = tw(x, z, rot, lx, lz); LG.floors.push({ x: p[0], z: p[1], hw: hw, hd: hd, c: Math.cos(rot), s: Math.sin(rot), y: y, ramp: ramp || null }); }
   function lamp(x, z, rot, lx, ly, lz) { var p = tw(x, z, rot, lx, lz); LG.lamps.push([p[0], ly, p[1]]); }
@@ -55,12 +77,13 @@
     return y;
   }
   /* a flight of steps from y0 down to 0 along +z, centred at (x, z0) */
-  function steps(b, x, z0, w, h, look) {
+  function steps(b, x, z0, w, h, look, y0) {
+    y0 = y0 || 0;
     var n = Math.max(2, Math.round(h / 0.22)), run = 0.36;
-    for (var i = 0; i < n; i++) { var hh = h * (n - i) / n; b.add(LG.box(w, hh, run), look || STONE, x, hh / 2, z0 + i * run + run / 2); }
+    for (var i = 0; i < n; i++) { var hh = h * (n - i) / n; b.add(LG.box(w, hh, run), look || STONE, x, y0 + hh / 2, z0 + i * run + run / 2); }
     // balustrade blocks with elephant-trunk ends
-    b.add(LG.box(0.4, h * 0.6, n * run), CARVE, x - w / 2 - 0.2, h * 0.3, z0 + n * run / 2);
-    b.add(LG.box(0.4, h * 0.6, n * run), CARVE, x + w / 2 + 0.2, h * 0.3, z0 + n * run / 2);
+    b.add(LG.box(0.4, h * 0.6, n * run), CARVE, x - w / 2 - 0.2, y0 + h * 0.3, z0 + n * run / 2);
+    b.add(LG.box(0.4, h * 0.6, n * run), CARVE, x + w / 2 + 0.2, y0 + h * 0.3, z0 + n * run / 2);
     return n * run;
   }
   /* kalasha: the golden pot finial */
@@ -87,8 +110,14 @@
     o = o || {};
     var b = LG.Builder(), H = o.h || 28, W = o.w || 9, look = o.look || CARVE, gy = LG.groundY(x, z);
     var jag = 2.2;  // jagati platform
-    var JW = W + 16, JD = W * 2.6 + 18;
-    b.add(LG.box(JW, jag, JD), STONE, 0, jag / 2, -JD * 0.12);
+    // the platform carries everything: sanctum, pillared hall, the hall's steps and a landing in front of them
+    var JW = W + 16, back = -(W * 2.6 + 18) * 0.62, md = W * 1.25, mz = W / 2 + md / 2 + 0.5, hallF = o.mandapa !== false ? mz + md / 2 + 1 : W / 2 + 1;
+    var front = Math.max((W * 2.6 + 18) * 0.38, hallF + 3.6 + 1.6), JD = front - back, JZ = (front + back) / 2;
+    b.add(LG.box(JW, jag, JD), STONE, 0, jag / 2, JZ);
+    b.add(LG.box(JW + 0.5, 0.3, JD + 0.5), CARVE, 0, 0.15, JZ); b.add(LG.box(JW + 0.24, 0.2, JD + 0.24), CARVE, 0, jag - 0.1, JZ);   // foot and lip mouldings
+    LG.foundation(b, STONE, 0, JZ, JW + 0.3, JD + 0.3, 0.1, x, z, rot, gy);   // the platform reaches down to the land on every side
+    LG.foundation(b, STONE, 0, front + 1.9, 6.6, 4.2, 0.06, x, z, rot, gy);
+    deckCol(x, z, rot, 0, JZ, JW / 2, JD / 2, gy - 1.5, gy + jag);
     var py = jag + plinth(b, W + 2, W + 2, 2.2, look, 6);
     // sanctum walls with offset projections and deep niches
     var wallH = W * 0.75;
@@ -132,9 +161,11 @@
     b.add(LG.box(3.2, 0.5, 0.6), GOLD, 0, py + 3.6, W / 2 + 0.1);
     [-1, 1].forEach(function (s2) { b.add(LG.box(0.45, 3.6, 0.6), look, s2 * 1.35, py + 1.8, W / 2 + 0.1); });
     // the mandapa: pillared hall with a pyramid of stepped roofs
-    var md = W * 1.25, mz = W / 2 + md / 2 + 0.5;
     if (o.mandapa !== false) {
-      b.add(LG.box(md + 2, 1, md + 2), look, 0, py - 0.5, mz);
+      // the hall stands on a solid moulded base that rests on the platform
+      var bh = py - jag; b.add(LG.box(md + 2, bh, md + 2), look, 0, jag + bh / 2, mz);
+      [[0.7, 0.34, 0.17], [0.4, 0.3, 0.5], [0.36, 0.26, bh - 0.13]].forEach(function (q) { b.add(LG.box(md + 2 + q[0], q[1], md + 2 + q[0]), CARVE, 0, jag + q[2], mz); });
+      deckCol(x, z, rot, 0, mz, md / 2 + 1, md / 2 + 1, gy + jag - 0.6, gy + py);
       var pil = LG.pillar(b, 4.6, 0.3);
       for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { if ((i === 1 || i === 2) && (j === 1 || j === 2)) continue; pil(-md / 2 + 0.6 + i * (md - 1.2) / 3, py, mz - md / 2 + 0.6 + j * (md - 1.2) / 3, look, true); }
       var ry = py + 5.3;
@@ -146,17 +177,13 @@
       if (!LG.Interior) boxCol(x, z, rot, 0, 0, W / 2 + 0.8, W / 2 + 0.8);
       floor(x, z, rot, 0, mz, md / 2 + 1, md / 2 + 1, gy + py);
     }
-    floor(x, z, rot, 0, -JD * 0.12, JW / 2, JD / 2, gy + jag);
+    deckCol(x, z, rot, 0, 0, W / 2 + 1, W / 2 + 1, gy + jag - 0.6, gy + py);
+    floor(x, z, rot, 0, JZ, JW / 2, JD / 2, gy + jag);
+    (LG.tall = LG.tall || []).push({ x: x, z: z, r: W * 0.9 });
     // steps up to the jagati and the plinth
-    var front = -JD * 0.12 + JD / 2;
-    steps(b, 0, front, 6, jag, STONE);
-    floor(x, z, rot, 0, front + 0.9, 3, 0.9, gy + jag, { from: gy, dir: 1 });
-    var mFront = mz + md / 2 + 1;
-    steps(b, 0, mFront, 4, py - jag, CARVE);
-    // translate those steps up to the jagati
-    // (built from 0: lift by drawing a filler block underneath)
-    b.add(LG.box(4, jag, 2.5), STONE, 0, jag / 2, mFront + 1.2);
-    floor(x, z, rot, 0, mFront + 1.0, 2, 1.0, gy + py, { from: gy + jag, dir: 1 });
+    var run0 = flight(b, x, z, rot, gy, 0, front, 6, jag, STONE), foot = front + run0;
+    flight(b, x, z, rot, gy, 0, hallF, 5, py - jag, CARVE, jag);
+    var sz = o.mandapa !== false ? mz + md / 2 - 1.2 : 0; [-1, 1].forEach(function (k) { sideFlight(b, x, z, rot, gy, k, JW / 2, sz, 5, jag, STONE); });   // and from both sides
     // the deity within: a softly glowing linga / murti on its pedestal
     var gb = LG.Builder();
     if (o.deity === 'shiva' || !o.deity) {
@@ -172,22 +199,23 @@
     place(scene, gb, x, gy, z, rot);
     var light = new THREE.PointLight(0xffb060, 1.6, 14, 2); var lp = tw(x, z, rot, 0, W * 0.3); light.position.set(lp[0], gy + py + 2.2, lp[1]); scene.add(light);
     // diyas along the platform edge
-    for (i = -3; i <= 3; i++) { lamp(x, z, rot, i * 2.2, gy + jag + 0.1, front - 0.3); }
+    for (i = 0; i < 6; i++) { lamp(x, z, rot, (i % 2 ? 1 : -1) * (4.2 + (i >> 1) * 2.2), gy + jag + 0.1, front - 0.3); }
     // Nandi, the bull, faces the sanctum
-    if (o.nandi) { var nb = LG.Builder(); LG.nandi(nb, 0, 0, 0, 1.2); b.add(LG.box(3, 1.2, 4), CARVE, 0, py - 0.4, mz + md / 2 + 4.2 - 3); place(scene, nb, tw(x, z, rot, 0, mFront - 1.6)[0], gy + py + 0.2, tw(x, z, rot, 0, mFront - 1.6)[1], rot + PI); }
+    if (o.nandi) { var nx = -(JW / 2 - 3.2), nz = front - 3.4, nb = LG.Builder(), np = tw(x, z, rot, nx, nz); LG.nandi(nb, 0, 0, 0, 1.2); b.add(LG.box(2.9, 0.6, 4.3), CARVE, nx, jag + 0.3, nz); b.add(LG.box(3.2, 0.16, 4.6), CARVE, nx, jag + 0.08, nz); place(scene, nb, np[0], gy + jag + 0.62, np[1], rot + PI); boxCol(x, z, rot, nx, nz, 1.6, 2.3); }
     // dhvaja stambha: the golden flag pillar
-    var fz = front - 5;
-    b.add(LG.box(1.6, 1.4, 1.6), CARVE, 0, jag + 0.7, fz);
-    b.add(LG.cyl(0.18, 0.26, 12, 10), GOLD, 0, jag + 7.4, fz);
-    for (i = 0; i < 8; i++) b.add(new THREE.TorusGeometry(0.26, 0.05, 6, 14), GOLD, 0, jag + 2 + i * 1.3, fz, PI / 2);
-    var fp = tw(x, z, rot, 0, fz); flag(scene, fp[0], gy + jag + 12.6, fp[1], o.flag || 0xff7a1a, 2.0);
+    var fz = front - 3.4, fxl = JW / 2 - 3.2; circCol(x, z, rot, fxl, fz, 1.0);
+    b.add(LG.box(1.6, 1.4, 1.6), CARVE, fxl, jag + 0.7, fz);
+    b.add(LG.cyl(0.18, 0.26, 12, 10), GOLD, fxl, jag + 7.4, fz);
+    for (i = 0; i < 8; i++) b.add(new THREE.TorusGeometry(0.26, 0.05, 6, 14), GOLD, fxl, jag + 2 + i * 1.3, fz, PI / 2);
+    var fp = tw(x, z, rot, fxl, fz); flag(scene, fp[0], gy + jag + 12.6, fp[1], o.flag || 0xff7a1a, 2.0);
     var m = place(scene, b, x, gy, z, rot, LG.MAT.monument);
     // tall wild grass and ferns grow up against the old platform (they sway in the wind)
     var gb = LG.Builder(), gr = K.rng(Math.floor(x * 7 + z)), tall = new THREE.PlaneGeometry(0.07, 1.1, 1, 4); tall.translate(0, 0.55, 0);
     var tp = tall.attributes.position; for (i = 0; i < tp.count; i++) { var ty = tp.getY(i); tp.setX(i, tp.getX(i) * (1 - ty / 1.15)); tp.setZ(i, ty * ty * 0.22); }
     for (i = 0; i < 90; i++) {
       var side = Math.floor(gr() * 4), u = gr() - 0.5, off = 0.6 + gr() * 2.4, gx, gz;
-      if (side < 2) { gx = u * JW; gz = -JD * 0.12 + (side ? 1 : -1) * (JD / 2 + off); } else { gx = (side === 2 ? 1 : -1) * (JW / 2 + off); gz = -JD * 0.12 + u * JD; }
+      if (side < 2) { gx = u * JW; gz = JZ + (side ? 1 : -1) * (JD / 2 + off); } else { gx = (side === 2 ? 1 : -1) * (JW / 2 + off); gz = JZ + u * JD; }
+      if (side > 1 && Math.abs(gz - sz) < 3.4) continue;
       if (Math.abs(gx) < 4 && gz > 0) continue;   // keep the approach to the door clear
       var gw = tw(x, z, rot, gx, gz), gh = LG.groundY(gw[0], gw[1]) - gy, n = 5 + Math.floor(gr() * 5), tint = gr();
       for (var j = 0; j < n; j++) { var ga = gr() * 6.28, gd = gr() * 0.3; gb.add(tall, { c: tint < 0.3 ? 0xa89a4a : 0x5a7a2a, r: 0.85, w: 1 }, gx + Math.cos(ga) * gd, gh, gz + Math.sin(ga) * gd, (gr() - 0.5) * 0.5, ga, (gr() - 0.5) * 0.5, 1, 0.6 + gr() * 0.8, 1); }
@@ -195,26 +223,16 @@
     LG.MAT.tallGrass = LG.MAT.tallGrass || LG.mat({ wind: true, side: THREE.DoubleSide, bump: 0, fade: 60 });
     place(scene, gb, x, gy, z, rot, LG.MAT.tallGrass);
     spot((o.id || 'temple') + '.altar', x, z, rot, 0, gy + py, W / 2 + 2.2, PI);
-    spot((o.id || 'temple') + '.door', x, z, rot, 0, gy + jag, front + 3, PI);
+    spot((o.id || 'temple') + '.door', x, z, rot, 0, gy, foot + 2.2, PI);
+    spot((o.id || 'temple') + '.hall', x, z, rot, 0, gy + py, o.mandapa !== false ? mz : W / 2 + 0.6, PI);
+    spot((o.id || 'temple') + '.deck', x, z, rot, 0, gy + jag, front - 1.2, 0);
     return { mesh: m, top: gy + topY, py: gy + py };
   };
 
   /* Nandi: Shiva's bull, seated */
   LG.nandi = function (b, x, y, z, s) {
-    var L = { c: 0x3a3a3e, s: S.MARBLE, r: 0.25 }, G = { c: 0xffc45a, s: S.GOLD, m: 1, r: 0.3 };
-    var body = new THREE.SphereGeometry(1, 20, 14); body.scale(0.75, 0.62, 1.4);
-    b.add(body, L, x, y + 0.7 * s, z, 0, 0, 0, s, s, s);
-    b.add(new THREE.SphereGeometry(0.5, 14, 10), L, x, y + 1.25 * s, z + 0.55 * s, 0, 0, 0, s * 0.9, s * 1.1, s * 0.9);   // hump
-    b.add(new THREE.SphereGeometry(0.42, 14, 10).scale(0.8, 0.95, 1.25), L, x, y + 1.35 * s, z + 1.45 * s, 0.3, 0, 0, s, s, s);  // head
-    b.add(LG.cyl(0.15, 0.2, 0.4, 10), L, x, y + 1.15 * s, z + 1.85 * s, PI / 2.4, 0, 0, s, s, s);   // muzzle
-    [-1, 1].forEach(function (k) {
-      b.add(LG.tube([[0, 0, 0], [k * 0.2, 0.15, 0], [k * 0.28, 0.35, -0.05]], 0.05, 6, 5), L, x + k * 0.22 * s, y + 1.6 * s, z + 1.4 * s, 0, 0, 0, s, s, s);  // horns
-      b.add(new THREE.SphereGeometry(0.15, 8, 6).scale(1.6, 0.5, 1), L, x + k * 0.38 * s, y + 1.45 * s, z + 1.35 * s, 0, 0, k * 0.4, s, s, s);   // ears
-      b.add(LG.cyl(0.12, 0.14, 0.8, 8), L, x + k * 0.45 * s, y + 0.3 * s, z + 0.9 * s, PI / 2, 0, 0, s, s, s);   // folded forelegs
-    });
-    b.add(new THREE.TorusGeometry(0.48, 0.07, 8, 20), G, x, y + 1.12 * s, z + 1.05 * s, 0.9, 0, 0, s, s, s);   // garland collar
-    b.add(new THREE.SphereGeometry(0.1, 8, 6), G, x, y + 0.95 * s, z + 1.35 * s, 0, 0, 0, s, s, s);           // bell
-    b.add(LG.box(1.4, 0.06, 1.6), { c: 0xb8202a, s: S.SILK, r: 0.6 }, x, y + 1.15 * s, z - 0.1, 0, 0, 0, s, s, s);   // saddle cloth
+    LG.put(b, 'nandi', { c: 0x4a4744, s: S.SMOOTH, r: 0.38, plain: true }, x, y, z + 0.1 * s, 0, 2.1 * s);
+    b.add(LG.box(1.9, 0.16, 3.0), { c: 0x4a4744, s: S.SMOOTH, r: 0.5 }, x, y - 0.02 * s, z, 0, 0, 0, s, s, s);
   };
 
   /* ---------------------------------------------------------------- Dravidian gopuram (south-Indian tower gate) */
@@ -270,68 +288,172 @@
   LG.palace = function (scene, x, z, rot) { return LG.Palace.build(scene, x, z, rot); };   // the Raj Mahal lives in palace.js
 
   LG.elephantStatue = function (b, x, y, z, s) {
-    var L = { c: 0xcfc4b4, s: S.MARBLE, r: 0.35 }, G = GOLD;
-    b.add(LG.box(3.6, 1.4, 5.2), CARVE, x, y + 0.7, z, 0, 0, 0, s, s, s);
-    var body = new THREE.SphereGeometry(1, 20, 14); body.scale(1.15, 1.05, 1.6);
-    b.add(body, L, x, y + 3.4 * s, z, 0, 0, 0, s, s, s);
-    for (var i = 0; i < 4; i++) b.add(LG.cyl(0.42, 0.48, 2.2, 10), L, x + (i % 2 ? 0.7 : -0.7) * s, y + 2.4 * s, z + (i < 2 ? 1 : -1) * s, 0, 0, 0, s, s, s);
-    b.add(new THREE.SphereGeometry(0.85, 16, 12), L, x, y + 4.0 * s, z + 1.7 * s, 0, 0, 0, s, s, s);
-    b.add(LG.tube([[0, 0, 0], [0, -0.8, 0.45], [0, -1.7, 0.5], [0, -2.2, 0.85]], function (t) { return 0.3 - t * 0.17; }, 14, 8), L, x, y + 3.8 * s, z + 2.35 * s, 0, 0, 0, s, s, s);
-    [-1, 1].forEach(function (k) {
-      b.add(new THREE.SphereGeometry(0.8, 12, 8).scale(0.15, 1, 0.9), L, x + k * 0.85 * s, y + 4.1 * s, z + 1.3 * s, 0, k * 0.4, 0, s, s, s);
-      b.add(LG.tube([[0, 0, 0], [k * 0.1, -0.3, 0.5], [k * 0.2, 0.0, 0.9]], function (t) { return 0.1 - t * 0.07; }, 8, 6), { c: 0xfff6e0, s: S.MARBLE, r: 0.3 }, x + k * 0.35 * s, y + 3.5 * s, z + 2.2 * s, 0, 0, 0, s, s, s);
-    });
-    b.add(LG.box(2.4, 0.1, 2.6), { c: 0xa0142a, s: S.SILK, r: 0.6 }, x, y + 4.4 * s, z - 0.1, 0, 0, 0, s, s, s);
-    b.add(LG.box(2.2, 0.8, 0.06), G, x, y + 4.0 * s, z + 2.25 * s, 0.3, 0, 0, s * 0.4, s, s);
+    var L = { c: 0xcdbfa8, s: S.SMOOTH, r: 0.5, plain: true };
+    b.add(LG.box(3.4, 0.24, 5.4), STONE, x, y + 0.12 * s, z, 0, 0, 0, s, s, s);
+    b.add(LG.box(3.0, 0.9, 5.0), CARVE, x, y + 0.68 * s, z, 0, 0, 0, s, s, s);
+    b.add(LG.box(3.4, 0.2, 5.4), STONE, x, y + 1.22 * s, z, 0, 0, 0, s, s, s);
+    LG.put(b, 'elephant', L, x, y + 1.3 * s, z, 0, 4.2 * s);
   };
+
+  /* a hip roof with 45-degree hips over a W x D plan, eaves overhanging by ov, ridge at height H */
+  function hipRoof(W, D, H, ov) {
+    var X = W / 2 + ov, Z = D / 2 + ov, long = X >= Z, rl = Math.abs(X - Z) * 0.9, pos = [], nrm = [];
+    var A = [-X, 0, -Z], B = [X, 0, -Z], C = [X, 0, Z], E = [-X, 0, Z];
+    var R1 = long ? [-rl, H, 0] : [0, H, -rl], R2 = long ? [rl, H, 0] : [0, H, rl];
+    function tri(a, b, c) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (ny < 0) { var t = b; b = c; c = t; nx = -nx; ny = -ny; nz = -nz; }
+      var l = Math.hypot(nx, ny, nz) || 1;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (var i = 0; i < 3; i++) nrm.push(nx / l, ny / l, nz / l);
+    }
+    if (long) { tri(E, C, R2); tri(E, R2, R1); tri(A, B, R2); tri(A, R2, R1); tri(B, C, R2); tri(E, A, R1); }
+    else { tri(A, E, R2); tri(A, R2, R1); tri(B, C, R2); tri(B, R2, R1); tri(A, B, R1); tri(E, C, R2); }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    return g;
+  }
+  LG.hipRoof = hipRoof;
 
   /* ---------------------------------------------------------------- town houses */
   var HOUSE_C = [0xf2e6d0, 0xe8c88a, 0xd8a070, 0x8aa8d8, 0xe8a8a0, 0xf0d8b0, 0xd8b890];
+  var DADO_C = [0x9a4a30, 0x8a5a3a, 0xb07038, 0x6a4a3a, 0x3a5a6a];
+  var CURT = [0x9a2a22, 0xc07a2a, 0x2e3e6e, 0x7a2a52, 0xd8c8a8, 0x2e6a4a];   // window curtains: madder red, saffron, indigo, plum, unbleached cotton, green
+  /* a town house in the old north-Indian manner: a stone plinth with a moulded cap, a painted dado, corner pilasters,
+     string courses and a cornice between storeys, framed windows with sills and hoods on every side, a stone door frame
+     with a step, a chhajja eave on brackets over the ground floor, and either a tiled hip roof with a ridge or a flat
+     roof with a kangura (stepped merlon) parapet. The street layout and the random sequence are the same as before:
+     the extra detail draws from its own generator, so every house stands exactly where it stood. */
+  LG.houseDoors = [];
+  function mirrorX(g) { var o = g.index ? g.toNonIndexed() : g.clone(), p = o.attributes.position, n = o.attributes.normal, i, j, k; for (i = 0; i < p.count; i += 3) { for (j = 0; j < 3; j++) { p.setX(i + j, -p.getX(i + j)); n.setX(i + j, -n.getX(i + j)); } [p, n].forEach(function (a) { for (k = 0; k < 3; k++) { var t = a.array[(i + 1) * 3 + k]; a.array[(i + 1) * 3 + k] = a.array[(i + 2) * 3 + k]; a.array[(i + 2) * 3 + k] = t; } }); } return o; }
   LG.house = function (b, x, y, z, rot, r) {
     var w = 6 + r() * 5, d = 6 + r() * 4, floors = 1 + (r() < 0.5 ? 1 : 0) + (r() < 0.15 ? 1 : 0), col = LG.pick(r, HOUSE_C);
+    var hr = K.rng((Math.floor(x * 131) ^ Math.floor(z * 977) ^ 0x5bd1) >>> 0);
     var PL = { c: col, s: S.PLASTER, r: 0.9 }, TRIM = { c: 0xf6efe0, s: S.PLASTER, r: 0.9 };
+    var DADO = { c: LG.pick(hr, DADO_C), s: S.PLASTER, r: 0.92 }, FRAME = { c: 0x4a3020, s: S.WOOD, r: 0.7 }, SILL = { c: 0xd8c0a0, s: S.SANDSTONE, r: 0.85 };
     var put = function (geo, lk, lx, ly, lz, rx, ry, rz) { var p = tw(x, z, rot, lx, lz); b.add(geo, lk, p[0], y + ly, p[1], rx || 0, (ry || 0) + rot, rz || 0); };
-    var fh = 3.4;
+    var fh = 3.4, nw0 = Math.max(1, Math.floor(w / 2.4)), doorX = -(w / 2) + (Math.floor(nw0 / 2) + 0.5) * w / nw0;
+    // the house stands level with the higher ground under it, on a stone base that reaches down the slope; steps lead up to the door
+    var span = LG.groundSpan(x, z, rot, w, d), dq = tw(x, z, rot, doorX, d / 2 + 1.0), rise; y = Math.min(span[1], span[0] + 3.0) - 0.12;
+    var fb = { add: function (g, lk, lx, ly, lz) { put(g, lk, lx, ly, lz); } }; LG.foundation(fb, STONE, 0, 0, w + 0.5, d + 0.5, 0.05, x, z, rot, y);
+    rise = y + 0.6 - LG.height(dq[0], dq[1]);
+    for (var st = 0, ns0 = Math.min(14, Math.ceil(rise / 0.2)); st < ns0; st++) put(LG.box(2.0, rise - st * rise / ns0 + 0.4, 0.34), STONE, doorX, 0.6 - (rise + st * rise / ns0 + 0.4) / 2, d / 2 + 0.36 + st * 0.32);
+    if (ns0 > 0) floor(x, z, rot, doorX, d / 2 + 0.2 + ns0 * 0.16, 1.0, ns0 * 0.16, y + 0.6, { from: y + 0.6 - rise, dir: 1 });
+    // plinth: stone base, a projecting moulded cap and a shadow line under it
     put(LG.box(w + 0.4, 0.6, d + 0.4), STONE, 0, 0.3, 0);
+    put(LG.box(w + 0.62, 0.14, d + 0.62), STONE, 0, 0.6, 0);
+    /* one window on a face. face: 0 front (+z), 1 back (-z), 2 right (+x), 3 left (-x); u = position along the face */
+    function win(face, u, cy, W2, D2, lit, big) {
+      var ww = big ? 0.95 : 0.8, wh = big ? 1.3 : 1.1;
+      var ax = face < 2 ? u : (face === 2 ? W2 : -W2), az = face < 2 ? (face === 0 ? D2 : -D2) : u, ry = face === 0 ? 0 : face === 1 ? PI : face === 2 ? PI / 2 : -PI / 2;
+      var nx = face === 2 ? 1 : face === 3 ? -1 : 0, nz = face === 0 ? 1 : face === 1 ? -1 : 0, tx = nz !== 0 ? 1 : 0, tz = nx !== 0 ? 1 : 0;
+      var at = function (geo, lk, du, dy, dn, rx) { put(geo, lk, ax + tx * du + nx * dn, cy + dy, az + tz * du + nz * dn, rx || 0, ry, 0); };
+      at(LG.box(ww, wh, 0.1), { c: 0x1e1612, r: 0.6, e: lit, eg: 0.55, eh: wh }, 0, 0, 0.0);                 // the dark opening, lamplit at night (brighter low down)
+      at(LG.box(0.1, wh + 0.2, 0.16), FRAME, -ww / 2 - 0.05, 0, 0.04); at(LG.box(0.1, wh + 0.2, 0.16), FRAME, ww / 2 + 0.05, 0, 0.04);
+      at(LG.box(ww * 0.07, wh, 0.06), FRAME, 0, 0, 0.06);                                                   // mullion
+      at(LG.box(ww, ww * 0.06, 0.06), FRAME, 0, wh * 0.2, 0.06);                                            // transom
+      if (hr() < 0.55) {                                                                                     // a half-drawn cotton curtain, backlit at night
+        var cs = hr() < 0.5 ? -1 : 1, cw = ww * (0.26 + hr() * 0.12);
+        at(LG.box(cw, wh * 0.94, 0.03), { c: CURT[(hr() * CURT.length) | 0], r: 0.95, e: lit * 0.16, eg: 0.5, eh: wh }, cs * (ww - cw) / 2, -wh * 0.02, 0.055);
+      }
+      at(LG.box(ww + 0.42, 0.1, 0.26), SILL, 0, -wh / 2 - 0.1, 0.1);                                        // sill
+      at(LG.box(ww + 0.5, 0.14, 0.3), TRIM, 0, wh / 2 + 0.18, 0.1);                                         // hood moulding
+      if (big) at(LG.box(ww + 0.7, 0.05, 0.55).rotateX(0.32), TRIM, 0, wh / 2 + 0.42, 0.3);   // little sloping chhajja
+    }
     for (var f = 0; f < floors; f++) {
-      var inset = f * 0.3;
-      put(LG.box(w - inset, fh, d - inset), PL, 0, 0.6 + f * fh + fh / 2, 0);
-      put(LG.box(w - inset + 0.5, 0.22, d - inset + 0.5), TRIM, 0, 0.6 + (f + 1) * fh, 0);
-      // windows: dark recess with carved frame
+      var inset = f * 0.3, W = w - inset, D = d - inset, y0 = 0.6 + f * fh;
+      put(LG.box(W, fh, D), PL, 0, y0 + fh / 2, 0);
+      if (f === 0) put(LG.box(W + 0.05, 0.85, D + 0.05), DADO, 0, y0 + 0.5, 0);                                // painted dado band
+      // corner pilasters with a little base and capital
+      for (var k = 0; k < 4; k++) {
+        var px = (k & 1 ? 1 : -1) * (W / 2 - 0.12), pz = (k & 2 ? 1 : -1) * (D / 2 - 0.12);
+        put(LG.box(0.44, fh - 0.3, 0.44), TRIM, px, y0 + fh / 2 - 0.05, pz);
+        put(LG.box(0.56, 0.16, 0.56), TRIM, px, y0 + fh - 0.3, pz);
+      }
+      // cornice: a two-step moulding between storeys
+      put(LG.box(W + 0.5, 0.22, D + 0.5), TRIM, 0, y0 + fh, 0);
+      put(LG.box(W + 0.26, 0.12, D + 0.26), TRIM, 0, y0 + fh - 0.17, 0);
+      // windows: the street front (same random draws as before), then the sides and the back
       var nw = Math.max(1, Math.floor((w - inset) / 2.4));
       for (var i = 0; i < nw; i++) {
         var wx = -((w - inset) / 2) + (i + 0.5) * (w - inset) / nw;
-        if (f === 0 && i === Math.floor(nw / 2)) { put(LG.box(1.3, 2.3, 0.12), { c: 0x3a2416, s: S.WOOD }, wx, 0.6 + 1.15, (d - inset) / 2 + 0.02); put(LG.box(1.7, 0.25, 0.25), TRIM, wx, 0.6 + 2.45, (d - inset) / 2 + 0.08); continue; }
-        put(LG.box(0.8, 1.1, 0.1), { c: 0x1e1612, r: 0.6, e: r() < 0.6 ? -(1.1 + r() * 0.8) : 0 }, wx, 0.6 + f * fh + 1.9, (d - inset) / 2 + 0.02);   // most windows lamplit at night
-        put(LG.box(1.1, 0.14, 0.3), TRIM, wx, 0.6 + f * fh + 2.5, (d - inset) / 2 + 0.1);
+        if (f === 0 && i === Math.floor(nw / 2)) {
+          // a pair of joined leaves set back in the frame; the household answers a knock (LG.houseDoors)
+          put(LG.box(1.3, 2.3, 0.08), { c: 0x1a100a, s: S.WOOD }, wx, 0.6 + 1.15, (d - inset) / 2 + 0.01); put(LG.box(1.7, 0.25, 0.25), TRIM, wx, 0.6 + 2.45, (d - inset) / 2 + 0.08);
+          [-1, 1].forEach(function (k2) {
+            var lb = { add: function (g, lk, lx, ly, lz, rx, ry, rz, sx, sy, sz) { var g2 = g; if (sx != null) g2 = g.clone().scale(sx, sy == null ? sx : sy, sz == null ? sx : sz); if (rz) g2 = (g2 === g ? g.clone() : g2).rotateZ(rz); if (ry) g2 = (g2 === g ? g.clone() : g2).rotateY(ry); if (rx) g2 = (g2 === g ? g.clone() : g2).rotateX(rx); if (k2 > 0) { g2 = mirrorX(g2); lx = -lx; } put(g2, lk, wx + k2 * 0.65 + lx, 0.63 + ly, D / 2 + 0.1 + lz); } };
+            LG.doorLeaf(lb, 0.645, 2.24, { lite: true });
+          });
+          var dp = tw(x, z, rot, wx, D / 2 + 1.0); LG.houseDoors.push([dp[0], y + 0.6, dp[1], (LG.houseDoors.length * 7) % 5]);
+          // stone door frame, a threshold step and a carved lintel
+          put(LG.box(0.24, 2.5, 0.3), SILL, wx - 0.77, 0.6 + 1.25, D / 2 + 0.06); put(LG.box(0.24, 2.5, 0.3), SILL, wx + 0.77, 0.6 + 1.25, D / 2 + 0.06);
+          put(LG.box(2.1, 0.32, 0.36), { c: 0xd4a983, s: S.CARVED, r: 0.85 }, wx, 0.6 + 2.66, D / 2 + 0.08);
+          continue;
+        }
+        var lit = r() < 0.6 ? -(1.7 + r() * 1.0) : 0;
+        win(0, wx, 0.6 + f * fh + 1.9, W / 2, D / 2 + 0.02, lit, f === 0);
+      }
+      var ns = Math.max(1, Math.floor((D - 1.2) / 2.6));
+      for (i = 0; i < ns; i++) {
+        var u = -(D - 1.2) / 2 + (i + 0.5) * (D - 1.2) / ns;
+        win(2, u, y0 + 1.9, W / 2 + 0.02, D / 2, hr() < 0.6 ? -(1.6 + hr() * 1.0) : 0, f === 0);
+        win(3, u, y0 + 1.9, W / 2 + 0.02, D / 2, hr() < 0.6 ? -(1.6 + hr() * 1.0) : 0, f === 0);
+      }
+      var nb = Math.max(1, Math.floor((W - 1.2) / 3.2));
+      for (i = 0; i < nb; i++) { var ub = -(W - 1.2) / 2 + (i + 0.5) * (W - 1.2) / nb; win(1, ub, y0 + 1.9, W / 2, D / 2 + 0.02, hr() < 0.4 ? -(1.0 + hr() * 0.8) : 0, false); }
+      // the chhajja: a sloping stone eave on brackets along the street front, over the ground floor of taller houses
+      if (f === 0 && floors > 1) {
+        put(LG.box(W + 0.4, 0.07, 1.0).rotateX(0.3), TRIM, 0, y0 + fh - 0.48, D / 2 + 0.45);
+        var nbr = Math.max(2, Math.round(W / 1.6));
+        for (i = 0; i <= nbr; i++) put(LG.box(0.12, 0.12, 0.72).rotateX(-0.75), FRAME, -W / 2 + 0.2 + i * (W - 0.4) / nbr, y0 + fh - 0.85, D / 2 + 0.28);
       }
     }
-    var top = 0.6 + floors * fh;
-    if (r() < 0.45) {
-      // terracotta hip roof
-      var rf = new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.4, 4, 1); rf.rotateY(PI / 4); rf.scale(w / Math.max(w, d), 1, d / Math.max(w, d));
-      put(rf, { c: 0xa85a3a, s: S.TERRACOTTA, r: 0.85 }, 0, top + 1.2, 0);
+    var top = 0.6 + floors * fh, Wt = w - (floors - 1) * 0.3, Dt = d - (floors - 1) * 0.3;
+    var flatRoof = !(r() < 0.45);
+    if (!flatRoof) {
+      // terracotta hip roof: overhanging eaves with a soffit and fascia, a ridge cap, finials on the ridge ends
+      var rh = Math.min(Wt, Dt) * 0.34, ov = 0.55, TILE = { c: 0xa85a3a, s: S.TERRACOTTA, r: 0.85 };
+      put(hipRoof(Wt, Dt, rh, ov), TILE, 0, top + 0.18, 0);
+      put(LG.box(Wt + ov * 2, 0.1, Dt + ov * 2), FRAME, 0, top + 0.12, 0);                                       // fascia / soffit
+      var rl = Math.abs(Wt - Dt) * 0.45, along = Wt >= Dt;
+      if (rl > 0.2) put(LG.box(along ? rl * 2 + 0.3 : 0.24, 0.16, along ? 0.24 : rl * 2 + 0.3), { c: 0x7a3a24, s: S.TERRACOTTA, r: 0.85 }, 0, top + 0.18 + rh + 0.04, 0);
+      [-1, 1].forEach(function (s2) { put(LG.lathe([[0.12, 0], [0.16, 0.12], [0.06, 0.3], [0.1, 0.4], [0.01, 0.6]], 8), { c: 0x8a4428, s: S.TERRACOTTA, r: 0.8 }, along ? s2 * rl : 0, top + 0.18 + rh, along ? 0 : s2 * rl); });
     } else {
-      // flat roof, parapet with merlons, sometimes a little chhatri
+      // flat roof: parapet with a coping and kangura merlons, corner finials, sometimes a little chhatri
       put(LG.box(w + 0.2, 0.7, 0.3), TRIM, 0, top + 0.35, d / 2); put(LG.box(w + 0.2, 0.7, 0.3), TRIM, 0, top + 0.35, -d / 2);
       put(LG.box(0.3, 0.7, d), TRIM, w / 2, top + 0.35, 0); put(LG.box(0.3, 0.7, d), TRIM, -w / 2, top + 0.35, 0);
+      put(LG.box(w + 0.36, 0.1, 0.4), TRIM, 0, top + 0.74, d / 2);
+      var nm = Math.floor(w / 0.9);
+      for (i = 0; i < nm; i++) { var mx = -w / 2 + 0.45 + i * (w - 0.9) / Math.max(1, nm - 1); put(LG.box(0.34, 0.34, 0.26), TRIM, mx, top + 0.96, d / 2); put(LG.box(0.2, 0.16, 0.2), TRIM, mx, top + 1.2, d / 2); }
+      for (k = 0; k < 4; k++) put(LG.lathe([[0.2, 0], [0.2, 0.25], [0.26, 0.32], [0.12, 0.5], [0.16, 0.62], [0.01, 0.85]], 8), TRIM, (k & 1 ? 1 : -1) * w / 2, top + 0.7, (k & 2 ? 1 : -1) * d / 2);
       if (r() < 0.25) { var cp = tw(x, z, rot, w * 0.25, -d * 0.2); chhatri(b, cp[0], y + top, cp[1], 1.1, TRIM, TRIM); }
     }
     // cloth awning over the door
-    if (r() < 0.6) put(LG.box(2.6, 0.06, 1.4), { c: LG.pick(r, [0xc8202a, 0xff9a1a, 0x2a6ac8, 0x1a8a5a, 0xffd040]), s: S.SILK, r: 0.8 }, 0, 3.1, d / 2 + 0.7, -0.25, 0, 0);
+    if (r() < 0.6) put(LG.box(2.6, 0.06, 1.4).rotateX(0.25), { c: LG.pick(r, [0xc8202a, 0xff9a1a, 0x2a6ac8, 0x1a8a5a, 0xffd040]), s: S.SILK, r: 0.8 }, doorX, 3.1, d / 2 + 0.7);
+    // a potted tulsi by the door in some houses
+    if (hr() < 0.6) { var tx2 = doorX + (hr() < 0.5 ? -1 : 1) * 1.55, tq = tw(x, z, rot, tx2, d / 2 + 0.62), ty = Math.max(LG.height(tq[0], tq[1]), y - 0.3); LG.put(b, 'pot', { r: 0.85 }, tq[0], ty, tq[1], hr() * 6, 0.5); LG.bush(tq[0], ty + 0.42, tq[1], 0.34, { flower: LG.pick(hr, [0xff5a8a, 0xffc030, 0xfff4ea]), b: b, nf: 8, fs: 0.045 }); }
     LG.colliders.push({ x: x, z: z, hw: w / 2 + 0.3, hd: d / 2 + 0.3, c: Math.cos(rot), s: Math.sin(rot) });
     lamp(x, z, rot, 0.9, y + 1.0, d / 2 + 0.4);
+    if (LG.homes) LG.homes.push({ x: x, z: z, w: w, d: d, rot: rot, top: y + top, flat: flatRoof });
     return { w: w, d: d };
   };
 
   /* market stall: posts, a striped canopy and wares */
+  LG.stalls = [];
   LG.stall = function (b, x, y, z, rot, r) {
+    LG.stalls.push({ x: x, z: z, rot: rot });
     var put = function (geo, lk, lx, ly, lz, rx, ry, rz) { var p = tw(x, z, rot, lx, lz); b.add(geo, lk, p[0], y + ly, p[1], rx || 0, (ry || 0) + rot, rz || 0); };
     for (var i = 0; i < 4; i++) put(LG.cyl(0.06, 0.07, 2.6, 6), WOOD, (i % 2 ? 1.4 : -1.4), 1.3, (i < 2 ? 1 : -1));
     put(LG.box(3.2, 0.08, 2.4), { c: LG.pick(r, [0xc8202a, 0xff9a1a, 0x2a6ac8, 0xd040a0, 0xffd040]), s: S.SILK, r: 0.8 }, 0, 2.65, 0, 0.12);
     put(LG.box(2.8, 0.9, 1.6), WOOD, 0, 0.45, 0.2);
-    for (i = 0; i < 6; i++) put(new THREE.SphereGeometry(0.22, 8, 6), { c: LG.pick(r, [0xffa020, 0xe83020, 0x80c040, 0xffe060, 0xa05020]), r: 0.6 }, -1 + (i % 3) * 1, 1.05, 0.0 + (i < 3 ? 0 : 0.5));
-    put(LG.lathe([[0.2, 0], [0.32, 0.25], [0.18, 0.55], [0.1, 0.62], [0.14, 0.7]], 10), { c: 0xa85a3a, s: S.TERRACOTTA }, 1.7, 0, 1.2);
+    // a sloping display of trays, each heaped with one kind of fruit or vegetable
+    var FR = [['apple', 0.13], ['lime', 0.1], ['pomegranate', 0.14], ['lemon', 0.1], ['onion', 0.12], ['batata', 0.15], ['lychee', 0.08]], at0 = Math.floor(r() * 7);
+    for (i = 0; i < 6; i++) {
+      var fr = FR[(at0 + i) % 7], fx = -0.92 + (i % 3) * 0.92, fz = i < 3 ? -0.22 : 0.62, q = tw(x, z, rot, fx, fz), nn = Math.min(6, Math.floor(0.7 / fr[1]));
+      put(LG.box(0.86, 0.1, 0.78), { c: 0x8a6238, s: S.WOOD, r: 0.8 }, fx, 0.94, fz);
+      LG.heap(b, fr[0], { r: 0.55 }, q[0], y + 0.99, q[1], nn, nn, fr[1], r, rot, 2);
+    }
+    q = tw(x, z, rot, 0.2, 0.2); LG.put(b, 'bananas', { r: 0.6 }, q[0], y + 1.1, q[1], rot + 0.4, 0.3);
+    [[1.75, 1.15, 'basket', 0.5], [-1.8, 1.0, 'pot1', 0.42], [1.85, 0.45, 'pot', 0.4]].forEach(function (g) { var w = tw(x, z, rot, g[0], g[1]); LG.put(b, g[2], { s: g[2] === 'pot1' ? S.GOLD : 0, m: g[2] === 'pot1' ? 0.9 : 0, r: g[2] === 'pot1' ? 0.4 : 0.85 }, w[0], y, w[1], rot + r() * 3, g[3]); });
     LG.colliders.push({ x: x, z: z, hw: 1.6, hd: 1.2, c: Math.cos(rot), s: Math.sin(rot) });
   };
 
@@ -341,8 +463,8 @@
     var len = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
     var n = Math.ceil(len / 20);
     for (var i = 0; i < n; i++) {
-      var t0 = i / n, t1 = (i + 1) / n, sx = ax + (bx - ax) * (t0 + t1) / 2, sz = az + (bz - az) * (t0 + t1) / 2, gy = LG.groundY(sx, sz) - 1;
-      b.add(LG.box(3, h + 1, len / n + 0.3), look, sx, gy + (h + 1) / 2, sz, 0, rot, 0);
+      var t0 = i / n, t1 = (i + 1) / n, sx = ax + (bx - ax) * (t0 + t1) / 2, sz = az + (bz - az) * (t0 + t1) / 2, gy = LG.groundY(sx, sz) - 1, lo = Math.min(gy, LG.groundSpan(sx, sz, rot, 3, len / n)[0] - 0.8);
+      b.add(LG.box(3, gy + h + 1 - lo, len / n + 0.3), look, sx, (gy + h + 1 + lo) / 2, sz, 0, rot, 0);
       var nm = Math.floor(len / n / 2.2);
       for (var j = 0; j < nm; j++) { var t = t0 + (t1 - t0) * (j + 0.5) / nm; b.add(LG.box(3.1, 1.1, 1.1), look, ax + (bx - ax) * t, gy + h + 1 + 0.55, az + (bz - az) * t, 0, rot, 0); }
     }
@@ -356,6 +478,9 @@
   };
 
   /* ---------------------------------------------------------------- the capital Vajrapuri */
+  /* the streets inside the walls, as [x0, z0, x1, z1] pieces, and where the street furniture (city.js) is put */
+  LG.cityStreets = function () { return [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]].map(function (q) { var a = LG.ROADS[q[0]][q[1]], b = LG.ROADS[q[0]][q[1] + 1]; return [a[0], a[1], b[0], b[1]]; }); };
+  LG.placeCity = function (scene, b) { return place(scene, b, 0, 0, 0, 0); };
   LG.buildCapital = function (scene) {
     var cap = LG.region('vajrapuri');
     // the palace on its plateau
@@ -393,12 +518,17 @@
     LG.spots.market = { x: -10, y: LG.groundY(-10, 290), z: 290 };
     // the stepwell (baoli) in the square: a sunken tank with descending steps
     var sw = LG.Builder();
-    for (i = 0; i < 6; i++) sw.add(LG.box(10 - i * 1.4, 0.5, 10 - i * 1.4), STONE, -10, -0.25 - i * 0.5 + 0.5, 290);
-    place(scene, sw, 0, LG.groundY(-10, 290) - 0.4, 0, 0);
-    LG.colliders.push({ x: -10, z: 290, r: 5.2 });
+    var by0 = LG.groundY(-10, 290), ring = function (r0, r1, y0, y1, lk) { var w = r1 - r0; [[0, 1], [0, -1]].forEach(function (q) { sw.add(LG.box(r1 * 2, y1 - y0, w), lk, -10, (y0 + y1) / 2, 290 + q[1] * (r0 + w / 2)); sw.add(LG.box(w, y1 - y0, r0 * 2), lk, -10 + q[1] * (r0 + w / 2), (y0 + y1) / 2, 290); }); };
+    if (LG.terrainHole) LG.terrainHole(-15, 285, -5, 295);
+    ring(4.9, 5.7, -1.6, 0.42, CARVE); ring(4.8, 5.85, 0.42, 0.58, STONE);           // the carved rim
+    for (i = 0; i < 8; i++) ring(4.4 - i * 0.42, 5.0, -8, -0.35 - i * 0.4, STONE);    // steps going down on all four sides
+    for (i = 0; i < 4; i++) { var ca = i * PI / 2 + PI / 4; LG.chhatri(sw, -10 + Math.cos(ca) * 7.4, 0.5, 290 + Math.sin(ca) * 7.4, 0.62, CARVE, CARVE); }
+    place(scene, sw, 0, by0, 0, 0);
+    var tank = new THREE.Mesh(new THREE.PlaneGeometry(7.7, 7.7).rotateX(-PI / 2), LG.waterMat({ depth: 2 })); tank.position.set(-10, by0 - 1.25, 290); scene.add(tank); if (LG.Env && LG.Env.addWater) LG.Env.addWater(tank, true);
+    LG.colliders.push({ x: -10, z: 290, hw: 5.9, hd: 5.9, c: 1, s: 0 });
     // barracks and training ground (south-west)
     var bx = -120, bz = 330, by = LG.groundY(bx, bz);
-    hb.add(LG.box(36, 5, 10), { c: 0xc89870, s: S.SANDSTONE }, bx, by + 2.5, bz - 14); LG.colliders.push({ x: bx, z: bz - 14, hw: 18.3, hd: 5.3, c: 1, s: 0 });
+    LG.foundation(hb, STONE, bx, bz - 14, 36.4, 10.4, by + 0.05, 0, 0, 0, 0); hb.add(LG.box(36, 5, 10), { c: 0xc89870, s: S.SANDSTONE }, bx, by + 2.5, bz - 14); LG.colliders.push({ x: bx, z: bz - 14, hw: 18.3, hd: 5.3, c: 1, s: 0 });
     for (i = 0; i < 6; i++) hb.add(LG.archGeo(3, 3.6, 0.6, 3), CARVE, bx - 15 + i * 6, by, bz - 8.8);
     for (i = 0; i < 4; i++) hb.add(LG.cyl(0.15, 0.18, 2, 6), WOOD, bx - 6 + i * 4, by + 1, bz + 6);
     LG.spots.barracks = { x: bx, y: by, z: bz };
@@ -454,20 +584,18 @@
     var r = K.rng(31);
     // ---- Kanakavana: the rakshasa war-camp in the golden forest
     var R = LG.region('kanakavana'), kb = LG.Builder();
-    for (var i = 0; i < 48; i++) { var a = i / 48 * PI * 2; if (Math.abs(LG.wrap(a - 0.1)) < 0.18) continue; var px = R.x + Math.cos(a) * 58, pz = R.z + Math.sin(a) * 58, gy = LG.groundY(px, pz); kb.add(LG.cyl(0.04, 0.32, 6 + r() * 2, 6), { c: 0x3a2a1e, s: S.BARK }, px, gy + 3, pz, (r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2); LG.colliders.push({ x: px, z: pz, r: 0.9 }); }
+    for (var i = 0; i < 48; i++) { var a = i / 48 * PI * 2; if (Math.abs(LG.wrap(a - 0.1)) < 0.18) continue; var px = R.x + Math.cos(a) * 58, pz = R.z + Math.sin(a) * 58, gy = LG.groundY(px, pz); var ph = 5.4 + r() * 1.6; kb.add(LG.flute([[0.3, -0.8], [0.27, ph * 0.5], [0.23, ph * 0.86], [0.13, ph * 0.94], [0.001, ph]], 5, 0.12, 15), { c: 0x5a4432, s: S.BARK, r: 0.95 }, px, gy, pz, (r() - 0.5) * 0.12, r() * 6, (r() - 0.5) * 0.12); if (Math.abs(LG.wrap(a + PI * 2 / 48 - 0.1)) >= 0.18) [1.5, 3.4].forEach(function (q) { var a9 = a + PI * 2 / 48, qx = R.x + Math.cos(a9) * 58, qz = R.z + Math.sin(a9) * 58, gq = LG.groundY(qx, qz); kb.add(LG.tube([[px, gy + q, pz], [(px + qx) / 2, (gy + gq) / 2 + q + 0.05, (pz + qz) / 2], [qx, gq + q, qz]], function () { return 0.12; }, 3, 6), { c: 0x4a3626, s: S.BARK, r: 0.95 }); kb.add(new THREE.TorusGeometry(0.3, 0.05, 5, 12).rotateX(PI / 2), { c: 0x9a8458, s: S.SILK, r: 0.95 }, px, gy + q, pz, 0.2, 0, 0.1); }); LG.colliders.push({ x: px, z: pz, r: 0.9 }); }
     for (i = 0; i < 9; i++) {
       a = i / 9 * PI * 2 + 0.3; var tx = R.x + Math.cos(a) * 30, tz = R.z + Math.sin(a) * 30, ty = LG.groundY(tx, tz);
-      kb.add(new THREE.ConeGeometry(5, 7, 9, 1, true), { c: LG.pick(r, [0x4a2a24, 0x3a3020, 0x5a3a2a]), s: S.LEATHER || S.SILK, r: 0.9 }, tx, ty + 3.5, tz);
-      kb.add(LG.cyl(0.1, 0.1, 9, 5), { c: 0x2a1e14, s: S.BARK }, tx, ty + 4.5, tz);
+      LG.warTent(kb, tx, tz, 4.3 - (i % 3) * 0.35, 6.4 - (i % 3) * 0.7, Math.atan2(R.x - tx, R.z - tz), { c: [0x6a2f24, 0x57432c, 0x4b2c33][i % 3], c2: [0xb0803a, 0x7a2a1c, 0xa8743a][i % 3], flag: i % 2 ? 0x8a1a14 : 0 });
       LG.colliders.push({ x: tx, z: tz, r: 4.6 });
     }
     // tusk totems and a war drum around the great fire
     for (i = 0; i < 6; i++) {
       a = i / 6 * PI * 2; var ox = R.x + Math.cos(a) * 14, oz = R.z + Math.sin(a) * 14, oy = LG.groundY(ox, oz);
-      kb.add(LG.cyl(0.35, 0.45, 5, 8), { c: 0x3a2a1e, s: S.BARK }, ox, oy + 2.5, oz);
-      [-1, 1].forEach(function (k) { kb.add(LG.tube([[0, 0, 0], [k * 0.6, 0.5, 0], [k * 0.9, 1.4, 0.2]], function (t) { return 0.18 * (1 - t); }, 8, 6), { c: 0xe8dcc0, s: S.MARBLE }, ox, oy + 4.4, oz, 0, -a, 0); });
-      kb.add(new THREE.SphereGeometry(0.6, 10, 8), { c: 0x8a2018, e: 0.3 }, ox, oy + 5.2, oz);
+      LG.totem(kb, ox, oz, Math.atan2(R.x - ox, R.z - oz)); LG.colliders.push({ x: ox, z: oz, r: 0.55 });
     }
+    LG.campfire(kb, R.x, R.z, 1.7, 5); LG.colliders.push({ x: R.x, z: R.z, r: 1.9, see: 1 });
     LG.spots['kanakavana.fire'] = { x: R.x, y: LG.groundY(R.x, R.z), z: R.z };
     place(scene, kb, 0, 0, 0, 0);
     LG.fires = LG.fires || []; LG.fires.push([R.x, LG.groundY(R.x, R.z), R.z, 2.2]);
@@ -493,13 +621,14 @@
     // ---- Nagahrada: Varuna's water temple half-sunk in the serpent lake
     R = LG.region('nagahrada'); var nb = LG.Builder(), nx = -600, nz = -560;
     var WS = { c: 0x7a9a96, s: S.CARVED, r: 0.7 };
-    nb.add(LG.cyl(22, 24, 3, 32), WS, nx, -2.5, nz);
+    nb.add(LG.cyl(22, 24, 3, 48), WS, nx, -2.5, nz);
+    nb.add(LG.lathe([[21.4, -9.5], [21.4, -5.6], [20.2, -5.2], [20.2, -4.2], [23.6, -3.6]], 48), WS, nx, 0, nz); for (i = 0; i < 6; i++) nb.add(LG.lathe([[24.4 + i * 0.9, -9.5], [24.4 + i * 0.9, -1.5 - i * 0.5], [22.5, -1.5 - i * 0.5]], 48), WS, nx, 0, nz);   // steps down into the lake, built up from its bed
     for (i = 0; i < 12; i++) { a = i / 12 * PI * 2; nb.add(LG.cyl(0.5, 0.6, 8, 10), WS, nx + Math.cos(a) * 18, 3, nz + Math.sin(a) * 18); }
     nb.add(LG.cyl(19.5, 19.5, 1, 32), WS, nx, 7.5, nz);
     nb.add(LG.tower(16, 7, { rathas: 2, ridges: 8, top: 0.35 }), WS, nx, 8, nz);
     nb.add(LG.amalaka(2.4, 1, 24), WS, nx, 24.6, nz); kalasha(nb, nx, 25.5, nz, 1);
     // a causeway from the shore
-    for (i = 0; i < 34; i++) nb.add(LG.box(5, 1, 4), WS, nx + 24 + i * 4, -1.0, nz + 6 + i * 2.2);
+    for (i = 0; i < 34; i++) { nb.add(LG.box(5, 1, 4), WS, nx + 24 + i * 4, -1.0, nz + 6 + i * 2.2); if (i % 3 === 1) nb.add(LG.box(2.2, 8.4, 2.6), WS, nx + 24 + i * 4, -5.4, nz + 6 + i * 2.2); }
     for (i = 0; i < 34; i++) LG.floors.push({ x: nx + 24 + i * 4, z: nz + 6 + i * 2.2, hw: 2.8, hd: 2.4, c: Math.cos(-0.5), s: Math.sin(-0.5), y: -0.5 });
     LG.floors.push({ x: nx, z: nz, hw: 22, hd: 22, c: 1, s: 0, y: -1.0 });
     // makara statues (Varuna's sea-beast) at the causeway
@@ -511,7 +640,7 @@
     // ---- Agnigiri: the fire altar on the volcano's rim
     R = LG.region('agnigiri'); var ab = LG.Builder(), axr = 940 - 70, azr = -350 + 50, ay = LG.groundY(axr, azr);
     var BAS = { c: 0x2a2624, s: S.ROCK, r: 0.9 }, EMB = { c: 0xff6a2a, e: 1.2, r: 0.6 };
-    ab.add(LG.cyl(10, 11, 1.2, 8), BAS, axr, ay + 0.6, azr);
+    ab.add(LG.cyl(10, 11, 1.2, 8), BAS, axr, ay + 0.6, azr); var ad = ay - LG.groundSpan(axr, azr, 0, 24, 24)[0] + 1.5; for (i = 0; i * 2 < ad; i++) ab.add(LG.cyl(11 + i * 0.5, 11.6 + i * 0.5, 2.1, 8), BAS, axr, ay - 1 - i * 2, azr);      // built up from the slope below
     ab.add(LG.cyl(3.2, 3.6, 1.2, 4), BAS, axr, ay + 1.8, azr, 0, PI / 4, 0);   // the square yajna kunda
     ab.add(LG.cyl(2.6, 2.6, 0.2, 4), EMB, axr, ay + 2.45, azr, 0, PI / 4, 0);
     for (i = 0; i < 8; i++) { a = i / 8 * PI * 2; ab.add(LG.box(1.2, 6 + (i % 2) * 2, 1.2), BAS, axr + Math.cos(a) * 9, ay + 3, azr + Math.sin(a) * 9); ab.add(LG.lathe([[0.4, 0], [0.6, 0.3], [0.2, 0.6]], 8), GOLD, axr + Math.cos(a) * 9, ay + 6 + (i % 2) * 2, azr + Math.sin(a) * 9); }
@@ -521,15 +650,17 @@
     LG.spots['agnigiri.altar'] = { x: axr + 5, y: ay + 1.2, z: azr + 5 };
 
     // ---- Yamadvara: the basalt gate of Yama in the ravine
-    var yb = LG.Builder(), yx = -470, yz = 1080, yy = LG.groundY(yx, yz);
+    // it stands on the floor of the ravine and spans it, wall to wall
+    var yb = LG.Builder(), yx = -470, yz = 1042, ya = -0.876, yc = Math.cos(ya), ys = Math.sin(ya), yy = LG.groundSpan(yx, yz, ya, 24, 6)[0];
+    function yat(lx, lz) { return [yx + lx * yc + lz * ys, yz - lx * ys + lz * yc]; }
     var YS = { c: 0x2a2c36, s: S.CARVED, r: 0.6 }, YB = { c: 0x5a8aff, e: 1.4 };
-    [-1, 1].forEach(function (k) { yb.add(LG.box(4, 26, 4), YS, yx + k * 9, yy + 13, yz, 0, 0.75, 0); yb.add(LG.tower(8, 2.4, { rathas: 1, top: 0.3 }), YS, yx + k * 9, yy + 26, yz); LG.colliders.push({ x: yx + k * 9 * Math.cos(0.75), z: yz - k * 9 * Math.sin(0.75), r: 3 }); });
-    yb.add(LG.box(22, 3, 4), YS, yx, yy + 22, yz, 0, 0.75, 0);
+    [-1, 1].forEach(function (k) { var q = yat(k * 9, 0); yb.add(LG.box(6, 3.2, 6), YS, q[0], yy + 0.8, q[1], 0, ya, 0); yb.add(LG.box(4, 26, 4), YS, q[0], yy + 13, q[1], 0, ya, 0); yb.add(LG.tower(8, 2.4, { rathas: 1, top: 0.3 }), YS, q[0], yy + 26, q[1], 0, ya, 0); LG.colliders.push({ x: q[0], z: q[1], r: 3 }); });
+    yb.add(LG.box(22, 3, 4), YS, yx, yy + 22, yz, 0, ya, 0);
     // the buffalo-horn crest of Yama's mount
-    [-1, 1].forEach(function (k) { yb.add(LG.tube([[0, 0, 0], [k * 3, 1.5, 0], [k * 5, 0.5, 0], [k * 6, 3, 0]], function (t) { return 0.8 * (1 - t * 0.8); }, 16, 8), { c: 0x1a1a20, s: S.MARBLE, r: 0.3 }, yx, yy + 24, yz, 0, 0.75, 0); });
-    for (i = 0; i < 6; i++) yb.add(new THREE.SphereGeometry(0.3, 8, 6), YB, yx - 7 + i * 2.8, yy + 1, yz + 4);
+    [-1, 1].forEach(function (k) { yb.add(LG.tube([[0, 0, 0], [k * 3, 1.5, 0], [k * 5, 0.5, 0], [k * 6, 3, 0]], function (t) { return 0.8 * (1 - t * 0.8); }, 16, 8), { c: 0x1a1a20, s: S.MARBLE, r: 0.3 }, yx, yy + 24, yz, 0, ya, 0); });
+    for (i = 0; i < 6; i++) { var yq = yat(-5.6 + i * 2.24, 4); yb.add(new THREE.SphereGeometry(0.3, 8, 6), YB, yq[0], LG.groundY(yq[0], yq[1]) + 1, yq[1]); }
     place(scene, yb, 0, 0, 0, 0);
-    LG.spots['yamadvara.gate'] = { x: yx, y: yy, z: yz + 10 };
+    { var yg = yat(0, 9); LG.spots['yamadvara.gate'] = { x: yg[0], y: LG.groundY(yg[0], yg[1]), z: yg[1] }; }
 
     // ---- Pushkara: Brahma's lotus pavilion on the lake
     var pb = LG.Builder(), px2 = 430, pz2 = 1010;
@@ -581,9 +712,10 @@
     var hx = -40, hz = -840, hy = LG.groundY(hx, hz);
     LG.templeHim = LG.temple(scene, hx, hz, PI * 0.9, { id: 'himavat', h: 12, w: 5, nandi: true, deity: 'shiva', mandapa: false, flag: 0xff7a1a });
     var cb = LG.Builder();
-    for (i = 0; i < 7; i++) { a = i / 7 * PI * 2; var cx3 = hx + 30 + Math.cos(a) * 14, cz3 = hz + 10 + Math.sin(a) * 10, cy3 = LG.groundY(cx3, cz3); cb.add(new THREE.ConeGeometry(2.6, 3, 8, 1, true), { c: 0xd88a3a, s: S.SILK, r: 0.9 }, cx3, cy3 + 1.5, cz3); LG.colliders.push({ x: cx3, z: cz3, r: 2.4 }); }
+    for (i = 0; i < 7; i++) { a = i / 7 * PI * 2; var cx3 = hx + 30 + Math.cos(a) * 14, cz3 = hz + 10 + Math.sin(a) * 10, cy3 = LG.groundY(cx3, cz3); LG.warTent(cb, cx3, cz3, 2.2, 3.4, Math.atan2(hx + 30 - cx3, hz + 10 - cz3), { c: [0xd08a3c, 0xc9b48a, 0xb8562c][i % 3], c2: 0x8a2a1a, flag: i % 3 === 0 ? 0xff8a1a : 0 }); LG.colliders.push({ x: cx3, z: cz3, r: 2.4 }); }
+    LG.campfire(cb, hx + 30, hz + 10, 1.05, 9); LG.colliders.push({ x: hx + 30, z: hz + 10, r: 1.3, see: 1 });
     place(scene, cb, 0, 0, 0, 0);
-    LG.fires.push([hx + 30, LG.groundY(hx + 30, hz + 10) + 0.3, hz + 10, 1.2]);
+    LG.fires.push([hx + 30, LG.groundY(hx + 30, hz + 10), hz + 10, 1.2]);
     LG.spots['himavat.camp'] = { x: hx + 30, y: LG.groundY(hx + 30, hz + 10), z: hz + 10 };
 
     // ---- Kailasa summit: no hand built anything here. Only the Trishul, the snows and the light.
@@ -594,12 +726,8 @@
 
   /* lion and makara statues */
   LG.lionStatue = function (b, x, y, z, s) {
-    var L = { c: 0xe0b060, s: S.GOLD, m: 0.8, r: 0.35 };
-    b.add(LG.box(1.8, 1.0, 3.0), CARVE, x, y + 0.5, z, 0, 0, 0, s, s, s);
-    b.add(new THREE.SphereGeometry(1, 16, 12).scale(0.6, 0.7, 1.1), L, x, y + 1.8 * s, z - 0.3 * s, -0.4, 0, 0, s, s, s);
-    b.add(new THREE.SphereGeometry(0.75, 16, 12), { c: 0xc89040, s: S.HAIR, m: 0.8, r: 0.4 }, x, y + 2.6 * s, z + 0.5 * s, 0, 0, 0, s, s, s);   // mane
-    b.add(new THREE.SphereGeometry(0.45, 14, 10).scale(1, 0.9, 1.1), L, x, y + 2.6 * s, z + 0.9 * s, 0, 0, 0, s, s, s);
-    for (var i = 0; i < 2; i++) b.add(LG.cyl(0.18, 0.22, 1.2, 8), L, x + (i ? 0.35 : -0.35) * s, y + 1.4 * s, z + 0.6 * s, 0, 0, 0, s, s, s);
+    b.add(LG.box(2.6, 0.5, 3.4), STONE, x, y + 0.1 * s, z, 0, 0, 0, s, s, s); b.add(LG.box(2.2, 0.5, 3.0), CARVE, x, y + 0.6 * s, z, 0, 0, 0, s, s, s);
+    LG.put(b, 'lion', { c: 0xcaa274, s: S.SMOOTH, r: 0.6, plain: true }, x, y + 0.85 * s, z + 0.1 * s, 0, 3.3 * s);
   };
   LG.makaraStatue = function (b, x, y, z, s) {
     var L = { c: 0x5a8a86, s: S.SCALES, r: 0.4, m: 0.3 };
@@ -700,5 +828,46 @@
     var t = LG.treeBlock(x, z, rad); if (t) { x = t.x; z = t.z; }
     var B = LG.BOUND; x = LG.clamp(x, -B, B); z = LG.clamp(z, -B, B);
     return [x, z];
+  };
+  /* the top of a platform within a leap of someone at (x,y,z) who heads along (dx,dz): {x,y,z} to land on, or null */
+  LG.ledge = function (x, z, y, dx, dz, max) {
+    max = max || 3.4; var l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    for (var s = 0.9; s < 2.3; s += 0.45) {
+      var px = x + dx * s, pz = z + dz * s, g = LG.ground(px, pz, y + max - 1.6);
+      if (g - y < 0.7 || g - y > max || g < LG.height(px, pz) + 0.3) continue;
+      var c = LG.collide(px, pz, 0.35, g); if (Math.abs(c[0] - px) + Math.abs(c[1] - pz) < 0.02) return { x: px, y: g, z: pz };
+    }
+    return null;
+  };
+  /* one step of a leap L {t, d, a:[x,y,z], b:{x,y,z}} into pos; true while it lasts */
+  LG.leap = function (L, pos, dt) {
+    L.t += dt; var k = Math.min(1, L.t / L.d), u = Math.min(1, k * 1.5), h = Math.max(0, (k - 0.25) / 0.75);
+    pos.y = L.a[1] + (L.b.y - L.a[1]) * u * u * (3 - 2 * u) + Math.sin(PI * k) * 0.45; pos.x = L.a[0] + (L.b.x - L.a[0]) * h; pos.z = L.a[2] + (L.b.z - L.a[2]) * h;
+    return k < 1;
+  };
+  /* how far (0..1) the camera may stand back along the line from the head to its place before a wall or a big rock
+     comes between them. Posts, bushes and people never count; doors that stand open do not either. */
+  LG.camReach = function (x0, y0, z0, x1, y1, z1, thin) {
+    var C = LG.colliders, G = gridOf(CG, C), dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = G.query((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(dx) / 2 + 0.3, Math.abs(dz) / 2 + 0.3, -1), best = 1, m = thin ? 0.3 : 0.24;
+    for (var k = 0; k < L.length; k++) {
+      var c = C[L[k]], t0 = 0, t1 = 1; if (c.off || c.see) continue;
+      if (c.r) {
+        if (c.r < (thin ? 0.3 : 1.1)) continue;
+        var ex = x0 - c.x, ez = z0 - c.z, a = dx * dx + dz * dz, b = ex * dx + ez * dz, rr = c.r + (thin ? 0.15 : 0), q = ex * ex + ez * ez - rr * rr, disc = b * b - a * q; if (q <= 0 || a < 1e-6 || disc <= 0) continue;
+        t0 = (-b - Math.sqrt(disc)) / a; if (t0 <= 0 || t0 >= 1) continue; t1 = t0;
+      } else {
+        if (Math.max(c.hw, c.hd) < 0.7) continue;
+        var px = x0 - c.x, pz = z0 - c.z, ax = px * c.c - pz * c.s, az = px * c.s + pz * c.c, vx = dx * c.c - dz * c.s, vz = dx * c.s + dz * c.c, hw = c.hw + m, hd = c.hd + m;
+        if (Math.abs(ax) < hw && Math.abs(az) < hd) continue;      // the head is already inside this footprint (a counter, a kerb)
+        if (Math.abs(vx) < 1e-6) { if (Math.abs(ax) > hw) continue; } else { var u0 = (-hw - ax) / vx, u1 = (hw - ax) / vx; t0 = Math.max(t0, Math.min(u0, u1)); t1 = Math.min(t1, Math.max(u0, u1)); }
+        if (Math.abs(vz) < 1e-6) { if (Math.abs(az) > hd) continue; } else { var w0 = (-hd - az) / vz, w1 = (hd - az) / vz; t0 = Math.max(t0, Math.min(w0, w1)); t1 = Math.min(t1, Math.max(w0, w1)); }
+        if (t0 >= t1 || t0 <= 0) continue;
+      }
+      // a line that passes over a low wall, a stall or a counter is clear
+      var y = y0 + dy * t0, top = c.y1 != null ? c.y1 : LG.groundY(c.x, c.z) + (c.h || (Math.min(c.hw || 9, c.hd || 9) > 2.4 ? 4.2 : 2.6)), low = c.y0 != null ? c.y0 : -1e9;
+      if (y > top || y < low) continue;
+      if (t0 < best) best = t0;
+    }
+    return best;
   };
 })();

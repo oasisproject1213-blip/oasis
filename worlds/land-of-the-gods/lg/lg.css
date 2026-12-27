@@ -95,6 +95,7 @@
 .lg-nums { inset: 0; overflow: hidden; }
 .lg-nums .n { position: absolute; transform: translate(-50%, -50%); font: 600 15px var(--sans); color: #fff3dc; text-shadow: 0 1px 4px #000, 0 0 10px rgba(255, 170, 80, .5); animation: lg-num .9s var(--ease) forwards; will-change: transform, opacity; }
 .lg-nums .n.crit { font-size: 22px; color: var(--lg-gold2); }
+.lg-nums .n.block { color: #cfd6de; font-weight: 500; }
 .lg-nums .n.astra { font: 400 24px var(--lg-serif); color: #bfe9ff; text-shadow: 0 0 14px rgba(120, 200, 255, .9), 0 1px 4px #000; }
 .lg-nums .n.hurt { color: #ff8a70; }
 .lg-nums .n.heal { color: #9dffb4; }

@@ -623,12 +623,12 @@
       LG.People.curl(V.alt.R, 0.25, 0.3, 0.4); LG.People.curl(V.alt.L, 1.05, 0.7, 0.6); LG.People.curl(V.armL, 1.2, 0.8, 0.6); LG.People.curl(V.armR, 0.35, 0.3, 0.2);
       P.sheshaG.updateMatrixWorld(true); var hp = V.head.getWorldPosition(new V3()); P.sheshaG.worldToLocal(hp);
       P.shesha = shesha(P.sheshaG, P.on, new V3(hp.x - 10, hp.y + 66, hp.z + 46));
-      var chak = LG.weaponMesh('sudarshana'); chak.scale.setScalar(1.7); chak.position.set(0, -0.55, 0.1); V.arms2.R.add(chak); P.chakra = chak;
+      var chak = LG.weaponMesh0('sudarshana'); chak.scale.setScalar(1.7); chak.position.set(0, -0.55, 0.1); V.arms2.R.add(chak); P.chakra = chak;
       if (V.alt.R.hand !== V.arms2.R) { chak.position.set(0, -0.27, 0.02); V.alt.R.hand.add(chak); }
       var cg = LG.glowSprite(0xffd070, 2.2, 0.55); chak.add(cg);
       var conch = new THREE.Mesh(LG.lathe([[0.01, 0], [0.1, 0.05], [0.16, 0.18], [0.12, 0.32], [0.05, 0.42], [0.01, 0.48]], 18), new THREE.MeshStandardMaterial({ color: 0xfff6ea, roughness: 0.3, emissive: 0x3a3020 })); conch.position.set(0, -0.6, 0.1); conch.rotation.z = 0.6; V.arms2.L.add(conch);
       if (V.alt.L.hand !== V.arms2.L) { conch.position.set(-0.03, -0.1, 0.02); conch.rotation.set(0, 0, 0.6); V.alt.L.hand.add(conch); }
-      var mace = LG.weaponMesh('kaumodaki'); mace.position.set(0, -0.62, 0.02); mace.rotation.x = PI / 2; V.armL.fore.add(mace);
+      var mace = LG.weaponMesh0('kaumodaki'); mace.position.set(0, -0.62, 0.02); mace.rotation.x = PI / 2; V.armL.fore.add(mace);
       if (V.sculpted) { mace.position.set(-0.025, -0.085, 0.0); V.armL.hand.add(mace); }
       garland(V.chest, [[-0.16, 0.2, 0.1], [-0.13, -0.15, 0.17], [-0.07, -0.55, 0.19], [0, -0.72, 0.18], [0.07, -0.55, 0.19], [0.13, -0.15, 0.17], [0.16, 0.2, 0.1]], 46, 0.024);
       // light on the water around the Preserver
@@ -744,7 +744,7 @@
         astral(tiger.material, { rim: 0xffc070, n1: 0x2a1404, n2: 0x4a2008, k: 0.35, scale: 0.01, on: Sh.on });
       }
       Sh.root.traverse(function (m) { if (m.isMesh && m.material && !m.material.transparent) { m.material.transparent = true; m.material.userData.fadeable = true; } });
-      var tri = LG.weaponMesh('trishul'); tri.rotation.x = PI / 2; tri.scale.setScalar(1.4); Sh.hand.add(tri); P.trishulS = tri;
+      var tri = LG.weaponMesh0('trishul'); tri.rotation.x = PI / 2; tri.scale.setScalar(1.4); Sh.hand.add(tri); P.trishulS = tri;
       var dam = new THREE.Mesh(LG.lathe([[0.06, -0.07], [0.015, 0], [0.06, 0.07]], 16), new THREE.MeshStandardMaterial({ color: 0x6a4020, roughness: 0.6, emissive: 0x1a0a04 })); dam.rotation.z = PI / 2; Sh.arms2.R.add(dam); dam.position.set(0, -0.6, 0.05);
       var agni = LG.glowSprite(0xff8a3a, 0.26); agni.position.set(0, -0.6, 0.05); Sh.arms2.L.add(agni);
       if (Sh.sculpted) {   // the damaru held by its waist in the back right hand, the fire cupped in the back left palm
@@ -776,7 +776,7 @@
       for (var rp = 0; rp < 8; rp++) { var rg = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); rg.visible = false; rg.frustumCulled = false; root.add(rg); P.ringPool.push(rg); }
       // the finale: the Trishul with the damaru and a red sash, descending into the ocean at dawn
       var T = P.trishul = new THREE.Group(); root.add(T); T.visible = false;
-      var tm = LG.weaponMesh('trishul'); tm.scale.setScalar(340); T.add(tm);
+      var tm = LG.weaponMesh0('trishul'); tm.scale.setScalar(340); T.add(tm);
       tm.traverse(function (m) { if (m.isSprite) m.visible = false; if (m.isMesh && m.material && m.material.isMeshStandardMaterial) { m.material = m.material.clone(); m.material.color.setHex(0x4a4a52); m.material.emissive && m.material.emissive.setHex(0x000000); m.material.metalness = 1; m.material.roughness = 0.32; astral(m.material, { rim: 0xffa050, n1: 0x1a0a04, n2: 0x3a1a08, k: 0.4, rimK: 2.0, scale: 0.02, on: { value: 1 } }); } });
       var td = new THREE.Mesh(LG.lathe([[0.075, -0.09], [0.02, 0], [0.075, 0.09]], 24), new THREE.MeshStandardMaterial({ color: 0x5a3018, roughness: 0.6, emissive: 0x180804 })); td.scale.setScalar(300); td.rotation.z = PI / 2; td.position.set(0, 300 * 1.05, 18); T.add(td);
       P.sashes = [];
@@ -927,7 +927,7 @@
         // hides the world group, the sky and the heirs, passed in as skip; instanced sets the kit culls are empty there)
         scene.children.forEach(function (c) {
           if (c === root || c === LG.world || c.isLight || (look && c === look.sky) || (skip && skip.indexOf(c) >= 0)) return;
-          c.traverseVisible(function (o) { if (o.material && o.frustumCulled === false && !o.__cull && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) extra.push(o); });
+          c.traverseVisible(function (o) { if (o.material && (o.frustumCulled === false || (o.isInstancedMesh && o.userData.lgCull)) && !o.__cull && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) extra.push(o); });
         });
         tmp.children = scene.children.filter(function (c) { return c.isLight; }).concat([root], extra);
         // compiled through stand-in materials (each inherits everything from its real material, so three builds the

@@ -258,8 +258,15 @@
       P.burst(b, 18, 9, color || 0xcfe8ff, 0.5, 0.3, 4);
       flashAt(b, color || 0xbfdfff, 6, 40);
     };
+    // a ring that is bright along one line and fades away on both sides of it (additive, so black is clear)
+    function softRing(r0, r1, seg, t0, len) {
+      var K0 = [0, 0.1, 0.28, 0.62, 1, 0.3, 0], n = K0.length - 1, g = new THREE.RingGeometry(r0, r1, seg, n, t0, len), p = g.attributes.position, C = new Float32Array(p.count * 3);
+      for (var i = 0; i < p.count; i++) { var row = Math.floor(i / (seg + 1)), u = (i % (seg + 1)) / seg, e = len < 6 ? Math.sin(u * PI) : 1, v = K0[row] * e; C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = v * v; }
+      g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+    }
+    LG.fxWarm = function () { var o = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }, g = new THREE.Group(); g.add(new THREE.Mesh(softRing(0.8, 1, 8, 0, PI * 2), new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true }, o)))); g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial(o))); return g; };
     fx.ring = function (p, color, r0, r1, life, height) {
-      var m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 64), new THREE.MeshBasicMaterial({ color: color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      var m = new THREE.Mesh(softRing(0.8, 1.03, 72, 0, PI * 2), new THREE.MeshBasicMaterial({ color: color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       m.rotation.x = -PI / 2; m.position.copy(p); m.position.y += height || 0.2; scene.add(m);
       live.push({ t: 0, life: life || 0.6, update: function (e) { var k = e.t / e.life; m.scale.setScalar(r0 + (r1 - r0) * LG.easeOut(k)); m.material.opacity = 1 - k; }, done: function () { scene.remove(m); m.geometry.dispose(); } });
     };
@@ -270,18 +277,35 @@
     };
     fx.slash = function (p, yaw, color, big) {
       // a crescent arc of light where the blade passed
-      var m = new THREE.Mesh(new THREE.RingGeometry(1.2, big ? 2.6 : 2.0, 32, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: color || 0xffe8c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.7 }));
+      var m = new THREE.Mesh(softRing(1.2, big ? 2.6 : 2.0, 32, -0.9, 1.8), new THREE.MeshBasicMaterial({ vertexColors: true, color: color || 0xffe8c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.7 }));
       m.position.copy(p); m.rotation.set(-PI / 2 + 0.3, 0, yaw + PI / 2); scene.add(m);
       live.push({ t: 0, life: 0.22, update: function (e) { var k = e.t / e.life; m.material.opacity = 0.7 * (1 - k); m.scale.setScalar(1 + k * 0.3); }, done: function () { scene.remove(m); m.geometry.dispose(); } });
+    };
+    /* one arrow for everyone: a shaft with a leaf head and three vanes; the arrows of the gods burn at the tip */
+    var AR = null, tipM = {};
+    function arrowMesh(c, lit) {
+      if (!AR) {
+        var vane = new THREE.BoxGeometry(0.002, 0.055, 0.17).translate(0, 0.034, -0.44), v2 = vane.clone().rotateZ(2.094), v3 = vane.clone().rotateZ(-2.094);
+        AR = { shaft: new THREE.CylinderGeometry(0.009, 0.009, 1.0, 7).rotateX(PI / 2), vanes: LG.joinGeo([vane, v2, v3]), head: new THREE.ConeGeometry(0.026, 0.13, 4).rotateY(PI / 4).scale(1, 1, 0.4).rotateX(PI / 2).translate(0, 0, 0.56),
+          wood: new THREE.MeshStandardMaterial({ color: 0x8a6a40, roughness: 0.6 }), feather: new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.9 }) };
+      }
+      var g = new THREE.Group(), k = lit ? c : 'steel', m = tipM[k] || (tipM[k] = lit ? new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.4 }) : new THREE.MeshStandardMaterial({ color: 0xc8ccd4, roughness: 0.3, metalness: 0.8 }));
+      g.add(new THREE.Mesh(AR.shaft, AR.wood), new THREE.Mesh(AR.vanes, AR.feather), new THREE.Mesh(AR.head, m)); return g;
+    }
+    function ballMesh(c) { var g = new THREE.Group(), k = 'b' + c, m = tipM[k] || (tipM[k] = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.2, roughness: 0.4 })); g.add(new THREE.Mesh(AR && AR.ball || (AR = AR || {}, AR.ball = new THREE.SphereGeometry(0.13, 12, 9)), m), LG.glowSprite(c, 0.9, 0.8)); return g; }
+    /* a blow lands at p, travelling along dir: a flash, sparks thrown on past the target, dust. o: {metal, heavy, crit, small, color} */
+    var pops = [], popN = 0; for (var pi = 0; pi < 6; pi++) { var ps = LG.glowSprite(0xfff0d0, 1, 0); ps.visible = false; scene.add(ps); pops.push({ s: ps, t: 1, r: 1 }); }
+    fx.hit = function (p, dir, o) {
+      o = o || {}; var n = o.small ? 5 : o.heavy ? 26 : 13, c = o.color || (o.metal ? 0xffe2a0 : 0xffc890), sp = o.heavy ? 11 : 7.5, q = pops[popN = (popN + 1) % pops.length];
+      q.s.position.copy(p); q.t = 0; q.r = o.small ? 0.5 : o.heavy ? 1.7 : 1.0; q.s.material.color.set(o.color || 0xfff0d0); q.s.material.rotation = Math.random() * 6; q.s.visible = true;
+      for (var i = 0; i < n; i++) { var v = sp * (0.35 + Math.random() * 0.8), sx = (Math.random() - 0.5) * 1.5, sy = Math.random() * 0.9 - 0.15, sz = (Math.random() - 0.5) * 1.5; P.spawn(p.x, p.y, p.z, (dir.x + sx) * v, (0.25 + sy) * v, (dir.z + sz) * v, i % 4 ? c : 0xffffff, 0.22 + Math.random() * 0.3, o.metal ? 0.065 : 0.09, o.metal ? 13 : 7, 2.2); }
+      if (!o.small) Psmoke.burst(p, o.heavy ? 7 : 3, o.heavy ? 2.4 : 1.3, o.metal ? 0xb8b0a4 : 0x8a6a58, 0.45, o.heavy ? 0.7 : 0.42, -0.3);
+      if (o.heavy || o.crit) flashAt(p, c, 3, 14);
     };
     /* projectile: {pos, vel, color, mesh?, life, r, dmg, kind, pierce, home(target), onHit} */
     fx.shoot = function (o) {
       var mesh = o.mesh;
-      if (!mesh) {
-        mesh = new THREE.Group();
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), new THREE.MeshStandardMaterial({ color: 0x8a6a40, roughness: 0.6 })); shaft.rotation.x = PI / 2; mesh.add(shaft);
-        var tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 6), new THREE.MeshStandardMaterial({ color: o.color || 0xffffff, emissive: o.color || 0xffffff, emissiveIntensity: 2.4 })); tip.rotation.x = PI / 2; tip.position.z = 0.6; mesh.add(tip);
-      }
+      if (!mesh) mesh = o.ball ? ballMesh(o.color || 0xffffff) : arrowMesh(o.color || 0xffffff, !o.enemy || o.edmg == null);
       mesh.position.copy(o.pos); scene.add(mesh);
       var hit = {};
       live.push({ t: 0, life: o.life || 2.2, update: function (e, dt) {
@@ -386,6 +410,7 @@
 
     fx.update = function (dt, pxScale) {
       for (var i = live.length - 1; i >= 0; i--) { var e = live[i]; e.t += dt; e.update(e, dt); if (e.t >= e.life) { if (e.done) e.done(); live.splice(i, 1); } }
+      for (var pj = 0; pj < pops.length; pj++) { var q = pops[pj]; if (q.t >= 1) continue; q.t += dt / 0.13; if (q.t >= 1) { q.s.visible = false; continue; } q.s.scale.setScalar(q.r * (0.5 + q.t * 0.9)); q.s.material.opacity = (1 - q.t) * 0.95; }
       P.update(dt, pxScale); Psmoke.update(dt, pxScale);
       fx.light.intensity *= Math.exp(-dt * 6);
       fx.flash *= Math.exp(-dt * 3.5); fx.shake *= Math.exp(-dt * 4);

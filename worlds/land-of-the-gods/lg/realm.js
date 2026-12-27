@@ -60,21 +60,31 @@
     var t = l2 > 0 ? clamp((wx * vx + wz * vz) / l2, 0, 1) : 0;
     var dx = wx - vx * t, dz = wz - vz * t; return [Math.sqrt(dx * dx + dz * dz), t];
   }
-  function polyDist(px, pz, pts) {
-    var best = 1e9, along = 0, acc = 0;
-    for (var i = 0; i < pts.length - 1; i++) {
-      var a = pts[i], b = pts[i + 1];
-      if (Math.abs(px - a[0]) > 600 && Math.abs(px - b[0]) > 600) { acc += Math.hypot(b[0] - a[0], b[1] - a[1]); continue; }
-      var r = segDist(px, pz, a[0], a[1], b[0], b[1]);
-      if (r[0] < best) { best = r[0]; along = acc + r[1] * Math.hypot(b[0] - a[0], b[1] - a[1]); }
-      acc += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /* distance to a road or river and how far along it. Its pieces are measured once: x, z, direction, length squared,
+     length, length so far; and the box round it all, so a line that cannot be the nearest is passed over */
+  function lineOf(pts) {
+    var n = pts.length - 1, L = new Float64Array(n * 7), acc = 0, b = [1e9, 1e9, -1e9, -1e9];
+    pts.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
+    for (var i = 0; i < n; i++) { var a = pts[i], c = pts[i + 1], vx = c[0] - a[0], vz = c[1] - a[1], l = Math.hypot(vx, vz); L.set([a[0], a[1], vx, vz, vx * vx + vz * vz, l, acc], i * 7); acc += l; }
+    pts.line = L; pts.box = b; pts.total = acc; return L;
+  }
+  var _pd = [0, 0];
+  function polyDist(px, pz, pts, most) {
+    var L = pts.line || lineOf(pts), best = 1e18, along = 0;
+    if (most) { var b = pts.box, ex = px < b[0] ? b[0] - px : px > b[2] ? px - b[2] : 0, ez = pz < b[1] ? b[1] - pz : pz > b[3] ? pz - b[3] : 0; if (ex * ex + ez * ez > most * most) { _pd[0] = 1e9; return _pd; } }
+    for (var i = 0; i < L.length; i += 7) {
+      var wx = px - L[i], wz = pz - L[i + 1], vx = L[i + 2], vz = L[i + 3], l2 = L[i + 4];
+      if (Math.abs(wx) > 600 && Math.abs(wx - vx) > 600) continue;
+      var t = l2 > 0 ? (wx * vx + wz * vz) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var dx = wx - vx * t, dz = wz - vz * t, d = dx * dx + dz * dz;
+      if (d < best) { best = d; along = L[i + 6] + t * L[i + 5]; }
     }
-    return [best, along];
+    _pd[0] = best < 1e18 ? Math.sqrt(best) : 1e9; _pd[1] = along; return _pd;
   }
   LG.riverDist = function (x, z) { return polyDist(x, z, RIVER)[0]; };
   LG.roadDist = function (x, z) {
     var best = 1e9;
-    for (var i = 0; i < ROADS.length; i++) { var d = polyDist(x, z, ROADS[i])[0]; if (d < best) best = d; }
+    for (var i = 0; i < ROADS.length; i++) { var d = polyDist(x, z, ROADS[i], best)[0]; if (d < best) best = d; }
     return best;
   };
 
@@ -114,6 +124,7 @@
       h = lerp(h, 6 + dune, des);
       h += bump(x, z, 840, 470, 110, 34, 1.4);
     }
+    h = lerp(h, 36, sm(134, 76, Math.hypot(x - 840, z - 470)));      // the rock is level where the fort stands
     // Agnigiri volcano with a crater
     var vd = Math.hypot(x - 940, z + 350);
     if (vd < 340) { var vk = 1 - vd / 340; var vh = 210 * Math.pow(vk, 1.6); if (vd < 55) vh = 210 * Math.pow(1 - 55 / 340, 1.6) - (55 - vd) * 1.6; h = Math.max(h, vh + (fbm(x * 0.02, z * 0.02, 3) - 0.5) * 14 * vk); }
@@ -123,7 +134,7 @@
     h = lerp(h, -4, sm(130, 70, Math.hypot(x - 430, z - 1010)));
     // Yamadvara: the ravine of Yama (cliffs either side of a dark gorge)
     var yd = segDist(x, z, -720, 1250, -300, 900)[0];
-    if (yd < 140) { var rimH = 60 * sm(140, 60, yd) * sm(-900, -600, x) * sm(-150, -380, x); h = h + rimH - sm(34, 10, yd) * (rimH + 18); }
+    if (yd < 140) { var rimH = 60 * sm(140, 60, yd) * sm(-900, -600, x) * sm(-150, -380, x); h = lerp(h + rimH, Math.max(1.6, h * 0.35), sm(36, 13, yd)); }     // a dry floor: the gate of Yama stands on it
     // Durga's hill, Skanda's hill, Vayu's cliff
     h += bump(x, z, -1120, 640, 150, 95, 1.6);
     h += bump(x, z, 360, -520, 130, 78, 1.7);
@@ -137,22 +148,51 @@
     return h;
   }
 
+  /* a range of peaks: ridges on ridges, each finer one only where the slope above it is already sharp; octaves smaller
+     than the mesh can carry fade out instead of turning into needles */
+  function alpine(x, z, cell) {
+    var wx = x + (noise(x * 0.0009 + 3, z * 0.0009) - 0.5) * 620, wz = z + (noise(x * 0.0009, z * 0.0009 + 9) - 0.5) * 620, f = 0.00062, a = 1, s = 0, w = 1, n = 0;
+    for (var o = 0; o < 7; o++) { var keep = sm(2.4 * cell, 5 * cell, 1 / f); if (keep <= 0) break; var r = 1 - Math.abs(noise(wx * f + o * 17.3, wz * f - o * 9.1) * 2 - 1); r = r * r * w; w = clamp(r * 1.9, 0, 1); s += r * a * keep; n += a; a *= 0.52; f *= 2.07; }
+    return s / n;
+  }
+  var tarn = null;
+  function shore(h, x, z, cx, cz, r, level) {
+    var d = Math.hypot(x - cx, z - cz); if (d < r - 14 || d > r + 220) return h;
+    var k = d - r - 22 - noise(x * 0.02, z * 0.02) * 16, e = level + 1.6 * sm(r - 14, r - 2, d) - 0.4 - Math.max(0, k) * (0.5 + noise(x * 0.013 + 4, z * 0.013) * 0.3) + (fbm(x * 0.03, z * 0.03, 3) - 0.5) * 9 * clamp(k / 30, 0, 1);
+    return Math.max(h, e);
+  }
   var hCache = null, hN = 0, hStep = 0;
   LG.rawHeight = function (x, z) {
     var h = landH(x, z);
     // the river channel
     var rd = polyDist(x, z, RIVER)[0];
     if (rd < 40) { var bed = Math.min(h, LG.riverLevel(x, z) - 3.2); h = lerp(h, bed, sm(40, 9, rd)); }
+    // a lake lies in a bowl: where the land falls away below its water, a shoulder of ground holds it
+    if (tarn === null) tarn = landH(-260, -900) + 8;
+    h = shore(h, x, z, -600, -560, 240, -1.5); h = shore(h, x, z, -260, -900, 128, tarn);
     // roads: flatten a little
     return h;
   };
   /* the river's water level here (follows the land along its course, never above the banks) */
   LG.riverLevel = function (x, z) {
-    var r = polyDist(x, z, RIVER), s = r[1];
-    var total = 0; for (var i = 0; i < RIVER.length - 1; i++) total += Math.hypot(RIVER[i + 1][0] - RIVER[i][0], RIVER[i + 1][1] - RIVER[i][1]);
-    var t = s / total;
-    return lerp(34, LG.SEA, sm(0, 0.38, t)) + 0.4;
+    var s = polyDist(x, z, RIVER)[1], y = lerp(34, LG.SEA, sm(0, 0.38, s / RIVER.total)) + 0.4;
+    if (!bed) banks();
+    var k = Math.min(bed.length - 1.001, s / 8), i = k | 0; return Math.min(y, lerp(bed[i], bed[i + 1], k - i));
   };
+  /* water lies in the land: every few metres of the course, the level the lower of its two banks can hold, only ever
+     falling on the way to the sea */
+  var bed = null;
+  function banks() {
+    var B = [], low = 1e9, i = 0, s = 0, n = RIVER.length - 1, L = RIVER.line;
+    for (; s <= RIVER.total + 8; s += 8) {
+      while (i < n - 1 && s > L[(i + 1) * 7 + 6]) i++;
+      var t = Math.min(1, (s - L[i * 7 + 6]) / L[i * 7 + 5]), dx = L[i * 7 + 2] / L[i * 7 + 5], dz = L[i * 7 + 3] / L[i * 7 + 5], x = L[i * 7] + L[i * 7 + 2] * t, z = L[i * 7 + 1] + L[i * 7 + 3] * t;
+      for (var d = 24; d <= 40; d += 8) low = Math.min(low, landH(x - dz * d, z + dx * d) - 0.7, landH(x + dz * d, z - dx * d) - 0.7);
+      B.push(Math.max(low, LG.SEA + 0.4));
+    }
+    for (var it = 0; it < 3; it++) for (i = 1; i < B.length - 1; i++) B[i] = Math.min(B[i], (B[i - 1] + B[i] * 2 + B[i + 1]) / 4);
+    bed = B;
+  }
   /* fast height from the baked grid (bilinear), falling back to the full function */
   LG.height = function (x, z) {
     if (!hCache) return LG.rawHeight(x, z);
@@ -176,14 +216,31 @@
 
   /* ---------------------------------------------------------------- colour of the land */
   var C = {
-    grass: [0.30, 0.46, 0.17], grass2: [0.42, 0.52, 0.2], lush: [0.2, 0.4, 0.14], dry: [0.62, 0.56, 0.3], soil: [0.5, 0.33, 0.2], road: [0.62, 0.47, 0.32],
-    sand: [0.86, 0.68, 0.45], sand2: [0.78, 0.56, 0.36], gold: [0.62, 0.5, 0.18], rock: [0.46, 0.42, 0.38], snow: [0.95, 0.97, 1.0], ash: [0.16, 0.13, 0.12], basalt: [0.18, 0.19, 0.24], silt: [0.42, 0.38, 0.28], beach: [0.9, 0.82, 0.62]
+    // albedo in sRGB (the shaders light in linear space): olive, sun-baked Indian greens, never mint
+    grass: [0.33, 0.40, 0.18], grass2: [0.43, 0.45, 0.23], lush: [0.25, 0.33, 0.14], dry: [0.56, 0.5, 0.31], soil: [0.46, 0.35, 0.25], road: [0.6, 0.49, 0.36],
+    earth: [0.5, 0.4, 0.3], earth2: [0.42, 0.33, 0.25],
+    sand: [0.86, 0.68, 0.45], sand2: [0.78, 0.56, 0.36], gold: [0.5, 0.37, 0.14], rock: [0.46, 0.42, 0.38], snow: [0.95, 0.97, 1.0], ash: [0.16, 0.13, 0.12], basalt: [0.18, 0.19, 0.24], silt: [0.42, 0.38, 0.28], beach: [0.9, 0.82, 0.62]
+  };
+  /* how much of the ground inside the city walls is bare, trodden earth (0 outside, grass patches stay green);
+     the grass blades use the same function so they grow only on the green patches */
+  LG.cityGround = function (x, z) {
+    var e = Math.pow((x + 20) / 218, 2) + Math.pow((z - 255) / 176, 2);
+    if (e > 1.08) return 0;
+    // green lawns between the houses; earth shows only where feet and wheels wear it down: road edges, the market, a few worn spots
+    var k = sm(1.08, 0.86, e), rd = sm(9.5, 5, LG.roadDist(x, z) + (noise(x * 0.3, z * 0.3) - 0.5) * 3), mk = sm(25, 18, Math.hypot(x + 10, z - 290)), worn = sm(0.6, 0.72, fbm(x * 0.045 + 3.3, z * 0.045 + 8.1, 2)) * 0.55;
+    return k * Math.max(rd, mk, worn);
   };
   function mix3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function landColor(x, z, h, slope) {
     var n = fbm(x * 0.008, z * 0.008, 3), n2 = noise(x * 0.05, z * 0.05);
     var c = mix3(C.lush, C.grass2, n);
+    c = mix3(c, C.grass, sm(0.3, 0.7, noise(x * 0.021 + 4, z * 0.021)) * 0.5);
     c = mix3(c, C.dry, sm(0.55, 0.85, fbm(x * 0.003 + 9, z * 0.003, 3)) * 0.6);
+    // worn, sun-dried patches and bare soil break up the green
+    c = mix3(c, C.dry, sm(0.58, 0.8, fbm(x * 0.017 + 2, z * 0.017 + 5, 2)) * 0.45);
+    c = mix3(c, C.soil, sm(0.66, 0.84, fbm(x * 0.031 + 7, z * 0.031 + 1, 2)) * 0.5);
+    // inside the city walls the ground is trodden earth with patches of grass
+    var city = LG.cityGround(x, z); if (city > 0) c = mix3(c, mix3(C.earth, C.earth2, n2), city);
     // golden forest floor
     var gold = sm(320, 120, Math.hypot(x + 760, z - 160)); c = mix3(c, C.gold, gold * 0.6);
     // desert
@@ -204,40 +261,82 @@
     return c;
   }
 
+  function groundKind(x, z, h, out, o) {
+    var des = sm(430, 640, x) * sm(120, 300, z) * (1 - sm(1250, 1500, x + z * 0.5)), rd = LG.riverDist(x, z);
+    var beach = h < 1.5 && x + z > 1700 ? sm(1.5, -0.5, h) : 0;
+    var wood = Math.max(sm(320, 120, Math.hypot(x + 760, z - 160)), sm(0.47, 0.56, fbm(x * 0.004 + 11, z * 0.004 - 3, 3)) * 0.75);
+    if (Math.hypot(x + 20, z - 250) < 215) wood = 0;
+    var bare = Math.max(sm(0.6, 0.82, fbm(x * 0.031 + 7, z * 0.031 + 1, 2)) * 0.8, sm(330, 200, Math.hypot(x - 940, z + 350)), sm(160, 60, segDist(x, z, -720, 1250, -300, 900)[0]), sm(34, 14, rd));
+    var road = LG.roadDist(x, z);
+    out[o] = LG.cityGround(x, z); out[o + 1] = clamp(Math.max(des, beach), 0, 1); out[o + 2] = clamp(wood * (1 - sm(9, 4, road)), 0, 1); out[o + 3] = clamp(Math.max(bare, sm(8, 3, road)), 0, 1);
+  }
+
   /* ---------------------------------------------------------------- terrain material */
   /* holes in the drawn terrain (world x0,z0,x1,z1) where a building has rooms below ground (the palace cellars):
      the land is not drawn there, the building's own floors, walls and plinth close the space */
   var HOLES = { value: [0, 1, 2, 3].map(function () { return new THREE.Vector4(1e9, 1e9, -1e9, -1e9); }) }, nHoles = 0;
+  /* the streets inside the city walls (the first stretches of the roads out of the centre), paved with flagstones */
+  var STREETS = { value: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0], [4, 0], [5, 0]].map(function (q) { var a = ROADS[q[0]][q[1]], b = ROADS[q[0]][q[1] + 1]; return new THREE.Vector4(a[0], a[1], b[0], b[1]); }) };
+  LG.inCity = function (x, z) { return Math.pow((x + 20) / 218, 2) + Math.pow((z - 255) / 176, 2) < 1; };
   LG.terrainHole = function (x0, z0, x1, z1) { if (nHoles < 4) HOLES.value[nHoles++].set(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)); };
   function terrainMat() {
-    var m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+    var m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), L = LG.Scan.L;
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.uHoles = HOLES;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTW = (modelMatrix*vec4(transformed,1.0)).xyz; vTN = normalize(mat3(modelMatrix)*objectNormal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN; uniform vec4 uHoles[4];\n' +
-        'float th(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }' +
-        'float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(th(i),th(i+vec2(1,0)),f.x), mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x), f.y); }' +
-        'float tf(vec2 p){ return tn(p)*0.5 + tn(p*2.1+3.7)*0.25 + tn(p*4.3+1.1)*0.125 + tn(p*8.7+5.3)*0.0625; }' +
-        'vec3 tdet(vec2 p, float rock, float snow){ float g = tf(p*0.9); float r = tf(p*0.35 + vec2(tn(p*0.1)*2.0)); float s = tn(p*3.0);' +
-        '  float hgt = mix(g*0.5 + s*0.25, r*0.9 + s*0.2, rock); hgt = mix(hgt, tf(p*0.2)*0.4, snow); return vec3(hgt, g, r); }')
+      LG.Scan.apply(sh);
+      sh.uniforms.uHoles = HOLES; sh.uniforms.uLin = LG.linU; sh.uniforms.uRS = STREETS;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN; attribute vec4 aGM; varying vec4 vGM;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTW = (modelMatrix*vec4(transformed,1.0)).xyz; vTN = normalize(mat3(modelMatrix)*objectNormal); vGM = aGM;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN; varying vec4 vGM; uniform vec4 uHoles[4]; uniform float uLin; uniform vec4 uRS[8];\n' + LG.Scan.GLSL + '\n' +
+        // nearest street: (distance, along, across)
+        'vec3 street(vec2 p){ float best = 1e9; vec2 bu = vec2(0.0); for (int i = 0; i < 8; i++) { vec2 a = uRS[i].xy, ab = uRS[i].zw - a; float l = length(ab); vec2 dr = ab/l, ap = p - a;' +
+        '  float t = clamp(dot(ap, dr), 0.0, l); float d = length(ap - dr*t); if (d < best) { best = d; bu = vec2(dot(ap, dr), dot(ap, vec2(-dr.y, dr.x))); } } return vec3(best, bu); }' +
+        // one ground surface at two sizes: the close scan, and the same scan turned and enlarged so the tiling never shows
+        'void ground(int k, vec2 p, vec2 dx, vec2 dy, float far, inout vec3 col, inout vec2 nr, inout float ro, float w){ vec3 c, c2; vec2 n, n2; float r, r2; lgTex(k, p, dx, dy, c, n, r);' +
+        '  mat2 T = mat2(0.139, 0.083, -0.083, 0.139); lgTex(k, T*p, T*dx, T*dy, c2, n2, r2); float lum = dot(c2, vec3(0.3333));' +
+        '  c = mix(c*mix(1.0, lum, 0.55), c2, far); col += c*w; nr += mix(n, vec2(0.0), far)*w; ro += mix(r, r2, far)*w; }')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfor (int hi = 0; hi < 4; hi++) { vec4 hr = uHoles[hi]; if (vTW.x > hr.x && vTW.x < hr.z && vTW.z > hr.y && vTW.z < hr.w) discard; }')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' +
-          'vec3 tN = normalize(vTN); float slope = 1.0 - tN.y; float dist = length(vViewPosition);' +
-          'float rock = smoothstep(0.32, 0.52, slope + (tn(vTW.xz*0.05)-0.5)*0.18);' +
-          'float snow = smoothstep(175.0, 240.0, vTW.y + tn(vTW.xz*0.02)*50.0) * (1.0 - smoothstep(0.55, 0.75, slope));' +
-          'vec3 d0 = tdet(vTW.xz, rock, snow);' +
-          'float macro = tf(vTW.xz*0.004)*0.5 + tf(vTW.xz*0.03)*0.5;' +
-          'vec3 rockC = mix(vec3(0.36,0.33,0.3), vec3(0.52,0.47,0.41), d0.z) * (0.8 + 0.3*tn(vec2(vTW.y*0.7, vTW.x*0.02)));' +
-          'diffuseColor.rgb *= 0.78 + macro*0.38 + (d0.y - 0.5)*0.22*(1.0 - smoothstep(30.0, 140.0, dist));' +
-          'diffuseColor.rgb = mix(diffuseColor.rgb, rockC, rock*(1.0 - snow*0.7));' +
-          'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.95,1.0)*(0.9+d0.x*0.1), snow);' +
-          'float wet = smoothstep(1.2, -0.4, vTW.y - ' + LG.SEA.toFixed(1) + ') ; diffuseColor.rgb *= 1.0 - wet*0.35;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.55, snow) - wet*0.4;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float e = 0.12; vec3 a = tdet(vTW.xz, rock, snow); vec3 bx = tdet(vTW.xz + vec2(e,0.0), rock, snow); vec3 bz = tdet(vTW.xz + vec2(0.0,e), rock, snow);' +
-          ' float fd = 1.0 - smoothstep(25.0, 90.0, dist); vec3 bw = vec3(-(bx.x-a.x)/e, 0.0, -(bz.x-a.x)/e)*(0.35 + rock*0.6)*fd; normal = normalize(normal + mat3(viewMatrix)*bw); }');
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + [
+          'vec3 tN = normalize(vTN), tBW = vec3(0.0); float slope = 1.0 - tN.y, dist = length(vViewPosition), tRo = 0.0;',
+          'vec3 gdx = dFdx(vTW), gdy = dFdy(vTW); float px = length(gdx) + length(gdy);',
+          'float farK = smoothstep(18.0, 110.0, dist);',
+          // the lie of the land in broad patches (from the scans themselves, very large)
+          'float wide = lgTone(' + L.rock + ', vTW.xz*0.0031, clamp(log2(px*0.0031*1024.0), 0.0, 9.0)), mid = lgTone(' + L.grass + ', vTW.zx*0.027, clamp(log2(px*0.027*1024.0), 0.0, 9.0));',
+          'float edge = (wide - 1.0)*0.10 + (mid - 1.0)*0.16;',
+          'float rock = smoothstep(0.27, 0.42, slope + edge);',
+          'float snow = smoothstep(165.0, 225.0, vTW.y + edge*160.0)*(1.0 - smoothstep(0.42, 0.66, slope + edge*0.8));',
+          'float kd = smoothstep(430.0, 250.0, length(vTW.xz - vec2(0.0, -1260.0)))*smoothstep(110.0, 230.0, vTW.y + edge*120.0); if (kd > 0.0) snow = max(snow, kd*smoothstep(-1.5, -0.55, edge*9.0 - 0.6*cos(vTW.y*0.16 + wide*5.0)));',   // Kailasa: snow lies on every ledge
+          'vec4 gw = clamp(vGM + (vGM*(1.0 - vGM))*edge*9.0, 0.0, 1.0);',        // borders follow the ground, not the mesh
+          'float wE = gw.x, wS = gw.y*(1.0 - wE), wF = gw.z*(1.0 - wE)*(1.0 - gw.y), wD = gw.w*(1.0 - wE)*(1.0 - gw.y)*(1.0 - gw.z); float wG = max(0.0, 1.0 - wE - wS - wF - wD);',
+          'vec3 tC = vec3(0.0); vec2 tn = vec2(0.0); float gnd = (1.0 - rock)*(1.0 - snow);',
+          'if (gnd > 0.004) {',
+          '  if (wG > 0.02) ground(' + L.grass + ', vTW.xz, gdx.xz, gdy.xz, farK, tC, tn, tRo, wG);',
+          '  if (wE > 0.02) ground(' + L.earth + ', vTW.xz, gdx.xz, gdy.xz, farK, tC, tn, tRo, wE);',
+          '  if (wD > 0.02) ground(' + L.dirt + ', vTW.xz, gdx.xz, gdy.xz, farK, tC, tn, tRo, wD);',
+          '  if (wS > 0.02) ground(' + L.sand + ', vTW.xz, gdx.xz, gdy.xz, farK, tC, tn, tRo, wS);',
+          '  if (wF > 0.02) ground(' + L.forest + ', vTW.xz, gdx.xz, gdy.xz, farK, tC, tn, tRo, wF); tBW = vec3(tn.x, 0.0, tn.y); }',
+          'vec3 base = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(mix(1.0, 2.2, uLin)));',
+          'vec3 lin = base*tC*mix(1.0, 0.72 + 0.28*wide*mid, 0.8);',
+          // paved streets inside the walls
+          'float pv = 0.0; if (dist < 900.0) { vec2 ce2 = (vTW.xz - vec2(-20.0, 255.0))/vec2(218.0, 176.0); if (dot(ce2, ce2) < 1.0) { vec3 st = street(vTW.xz);',
+          '  pv = (1.0 - smoothstep(4.3, 4.45, st.x + (mid - 1.0)*0.25))*(1.0 - smoothstep(0.92, 1.0, dot(ce2, ce2))); float kerb = smoothstep(3.95, 4.02, st.x);',
+          '  if (pv > 0.01) { vec2 p = st.yz, f = fract(vec2(p.x/1.4, 0.0)); vec3 c = vec3(0.0); vec2 n = vec2(0.0); float r = 0.0; ground(' + L.street + ', vTW.xz, gdx.xz, gdy.xz, smoothstep(60.0, 260.0, dist), c, n, r, 1.0);',
+          '    float worn = 1.0 + 0.18*smoothstep(2.6, 0.4, abs(st.z)); vec3 slab = vec3(0.235, 0.185, 0.135)*c*worn*mix(1.0, wide, 0.35); slab = mix(slab, vec3(0.2, 0.165, 0.125)*c*(1.0 - 0.45*smoothstep(0.03, 0.0, min(f.x, 1.0 - f.x))), kerb);',
+          '    lin = mix(lin, slab, pv); tBW = mix(tBW, vec3(n.x, 0.0, n.y), pv); tRo = mix(tRo, r*0.92, pv); } } }',
+          // whole mountainsides: gullies and buttresses far larger than the scan's own size
+          'float mk = smoothstep(650.0, 1500.0, dist); vec3 mc = vec3(1.0); vec2 mn = vec2(0.0); if (mk > 0.0) { vec3 an = abs(tN); bool zy = an.x > an.z; vec2 q = zy ? vTW.zy : vTW.xy, qx = zy ? gdx.zy : gdx.xy, qy = zy ? gdy.zy : gdy.xy; float r; lgTex(' + L.cliff + ', q.yx*0.0041, qx.yx*0.0041, qy.yx*0.0041, mc, mn, r); mn = mn.yx;',
+          '  float cr = dot(mc, vec3(0.3333)) - 1.0; rock = mix(rock, smoothstep(0.2, 0.4, slope + cr*0.34 + edge*0.5), mk); snow = mix(snow, smoothstep(190.0, 330.0, vTW.y + cr*120.0 + edge*160.0)*(1.0 - smoothstep(0.27, 0.47, slope + cr*0.42)), mk); if (kd > 0.0) snow = max(snow, kd*smoothstep(-1.15, -0.35, edge*9.0 + cr*2.6 - 0.45*cos(vTW.y*0.16 + wide*5.0 + cr*2.0) - slope*0.5)); gnd = (1.0 - rock)*(1.0 - snow); tC *= mix(1.0, 0.75 + 0.25*dot(mc, vec3(0.3333)), mk); }',
+          // bare rock: scanned strata on the two steep projections, close and at mountain scale
+          'float rk = rock*(1.0 - snow*0.85); if (rk > 0.004) { vec3 an = abs(tN); vec3 c, c2; vec2 n, n2; float r, r2; bool zy = an.x > an.z; vec2 q = zy ? vTW.zy : vTW.xy, qx = zy ? gdx.zy : gdx.xy, qy = zy ? gdy.zy : gdy.xy;',
+          '  float s1 = 0.36, s2 = 0.043; lgTex(' + L.cliff + ', q*s1, qx*s1, qy*s1, c, n, r); lgTex(' + L.cliff + ', q.yx*s2, qx.yx*s2, qy.yx*s2, c2, n2, r2); float fk = smoothstep(60.0, 420.0, dist);',
+          '  vec3 rc = mix(c*mix(1.0, dot(c2, vec3(0.3333)), 0.7), c2, fk); vec2 rn = mix(n, n2.yx, max(fk, 0.35)); vec3 tint = mix(vec3(0.17, 0.145, 0.12), base*1.25, smoothstep(0.08, 0.02, dot(base, vec3(0.3333))));',
+          '  rc = mix(rc, mc*(0.6 + 0.4*dot(c2, vec3(0.3333))), mk); rn = mix(rn, mn*1.5, mk); lin = mix(lin, tint*rc*(0.75 + 0.35*wide), rk); tBW = mix(tBW, zy ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0), rk); tRo = mix(tRo, 0.95*r, rk); }',
+          'if (snow > 0.004) { vec3 c = vec3(0.0); vec2 n = vec2(0.0); float r = 0.0; ground(' + L.snow + ', vTW.xz*0.5, gdx.xz*0.5, gdy.xz*0.5, farK*0.8, c, n, r, 1.0); vec3 sc = vec3(0.70, 0.745, 0.80)*mix(vec3(1.0), c, 0.35)*(0.86 + 0.14*wide);',
+          '  lin = mix(lin, sc, snow); tBW = mix(tBW, mix(vec3(n.x, 0.0, n.y)*0.7, vec3(mn.x, mn.y, mn.x)*0.55, mk), snow); tRo = mix(tRo, 0.62, snow); }',
+          'float wet = smoothstep(1.2, -0.4, vTW.y - ' + LG.SEA.toFixed(1) + '); lin *= 1.0 - wet*0.45; diffuseColor.rgb = min(lin, vec3(0.82));'].join('\n'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(0.94*tRo - wet*0.45, 0.3, 1.0);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix)*tBW*(1.0 - smoothstep(400.0, 900.0, dist)*0.5 + mk*0.55));');
     };
-    m.customProgramCacheKey = function () { return 'lgterrain'; };
+    m.customProgramCacheKey = function () { return 'lgterrain2'; };
     return m;
   }
 
@@ -248,7 +347,7 @@
     var heights = new Float32Array(N * N);
     for (var iz = 0; iz < N; iz++) for (var ix = 0; ix < N; ix++) heights[iz * N + ix] = LG.rawHeight(-HALF + ix * step, -HALF + iz * step);
     hCache = heights;
-    LG.manasaLevel = LG.rawHeight(-260, -900) + 8;
+    LG.manasaLevel = landH(-260, -900) + 8;
     var g = new THREE.PlaneGeometry(size, size, N - 1, N - 1); g.rotateX(-Math.PI / 2);
     var p = g.attributes.position, col = new Float32Array(p.count * 3);
     for (var i = 0; i < p.count; i++) { p.setY(i, heights[i]); }
@@ -259,27 +358,33 @@
       col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // which scanned ground lies here: trodden city earth, sand, forest litter, bare dirt (the rest is grass)
+    var gm = new Float32Array(p.count * 4);
+    for (i = 0; i < p.count; i++) groundKind(p.getX(i), p.getZ(i), heights[i], gm, i * 4);
+    g.setAttribute('aGM', new THREE.BufferAttribute(gm, 4));
     var mesh = new THREE.Mesh(g, terrainMat()); mesh.receiveShadow = true; mesh.castShadow = true; mesh.name = 'terrain';
     mesh.matrixAutoUpdate = false; scene.add(mesh);
     LG.terrainMesh = mesh;
-    // the far ring: the rest of the Himalaya and the plains beyond, so the horizon is never empty
-    var ring = new THREE.PlaneGeometry(14000, 14000, 120, 120); ring.rotateX(-Math.PI / 2);
+    // the far ring: the rest of the Himalaya and the plains beyond, so the horizon is never empty. A fan of cells that
+    // grow with distance; the ridges carry no detail finer than the cells they are drawn with
+    var RA = 420, RR = 46, rP = [], rI = [], cells = []; for (var k = 0; k <= RR; k++) cells.push(Math.pow(k / RR, 1.7));
+    for (k = 0; k <= RR; k++) for (var aa = 0; aa < RA; aa++) {
+      var th = aa / RA * Math.PI * 2, cx = Math.cos(th), cz = Math.sin(th), sq = (HALF - 42) / Math.max(Math.abs(cx), Math.abs(cz)), rr = lerp(sq, 7600, cells[k]); rP.push(cx * rr, 0, cz * rr);
+      if (k < RR) { var q0 = k * RA + aa, q1 = k * RA + (aa + 1) % RA; rI.push(q0, q1, q0 + RA, q1, q1 + RA, q0 + RA); }
+    }
+    var ring = new THREE.BufferGeometry(); ring.setAttribute('position', new THREE.Float32BufferAttribute(rP, 3)); ring.setIndex(rI);
     var rp = ring.attributes.position, rc = new Float32Array(rp.count * 3);
     for (i = 0; i < rp.count; i++) {
-      var x2 = rp.getX(i), z2 = rp.getZ(i), inside = Math.max(Math.abs(x2), Math.abs(z2)) < HALF - 40;
-      var hh;
-      if (inside) hh = -60;
-      else {
-        var nn = fbm(x2 * 0.0011, z2 * 0.0011, 5);
-        hh = 40 + nn * 160;
-        if (z2 < -1200) hh += sm(-1200, -3500, z2) * (300 + Math.pow(1 - Math.abs(noise(x2 * 0.0016, z2 * 0.0016) * 2 - 1), 2) * 900);
-        if (x2 + z2 > 1900) hh = lerp(hh, -30, sm(1900, 2600, x2 + z2));
-      }
+      var x2 = rp.getX(i), z2 = rp.getZ(i), out = Math.max(Math.abs(x2), Math.abs(z2)) - (HALF - 42), R2 = Math.hypot(x2, z2), cell = Math.max(24, R2 * 6.2832 / RA), hh;
+      var am = alpine(x2, z2, cell), hill = fbm(x2 * 0.0011, z2 * 0.0011, 3), north = sm(-900, -2600, z2 + Math.abs(x2) * 0.18);
+      hh = 30 + hill * 150 + sm(2200, 5200, R2) * am * 420 * (1 - north) + north * (150 + am * (760 + 700 * sm(-2200, -4600, z2)));
+      if (x2 + z2 > 1900) hh = lerp(hh, -30, sm(1900, 2600, x2 + z2));
+      if (out < 1) hh = LG.height(clamp(x2, -HALF + 6, HALF - 6), clamp(z2, -HALF + 6, HALF - 6)) - 2; else hh = lerp(landH(x2, z2) - 2, hh, sm(0, 620, out));
       rp.setY(i, hh);
       var sn = sm(380, 620, hh), cc = hh < 0 && x2 + z2 > 1900 ? [0.2, 0.3, 0.32] : mix3(mix3([0.3, 0.42, 0.2], [0.42, 0.4, 0.36], sm(80, 260, hh)), C.snow, sn);
       rc[i * 3] = cc[0]; rc[i * 3 + 1] = cc[1]; rc[i * 3 + 2] = cc[2];
     }
-    ring.computeVertexNormals(); ring.setAttribute('color', new THREE.BufferAttribute(rc, 3));
+    ring.computeVertexNormals(); ring.setAttribute('color', new THREE.BufferAttribute(rc, 3)); ring.setAttribute('aGM', new THREE.BufferAttribute(new Float32Array(rp.count * 4), 4));
     var far = new THREE.Mesh(ring, terrainMat()); far.position.y = -0.5; far.receiveShadow = false; far.matrixAutoUpdate = false; far.updateMatrix(); scene.add(far);
     return mesh;
   };
@@ -319,34 +424,45 @@
     return group;
   };
 
-  /* ---------------------------------------------------------------- leaf textures (canvas) */
+  /* ---------------------------------------------------------------- leaf textures */
   var leafTex = {};
+  /* one leaf card is a whole bough seen from a few metres: dozens of small sprays, laid from the shaded inside out to the
+     sunlit tips. Its smaller sizes are made here too, each keeping the same share of leaf and sky, so a crown neither
+     closes into a slab nor thins out with distance. */
+  var BOUGH = { mango: [40, 0.19], peepal: [44, 0.17], small: [48, 0.16], pine: [30, 0.25] };   // sprays, size of one
+  function bough(im, kind, t) {
+    var N = 1024, B = BOUGH[kind], cv = document.createElement('canvas'), g, r = K.rng(kind.length * 31 + 7), i, k; cv.width = cv.height = N; g = cv.getContext('2d');
+    g.strokeStyle = '#4a3a26'; g.lineCap = 'round';
+    // eight twigs fork out of the middle, and the sprays sit along them: open sky between the twigs
+    var TW = []; for (i = 0; i < 8; i++) { var ta = i / 8 * 6.283 + (r() - 0.5) * 0.5, tl = N * (0.3 + r() * 0.12), bend = (r() - 0.5) * 0.9; TW.push([ta, tl, bend]); g.lineWidth = N * 0.005; g.beginPath(); g.moveTo(N / 2, N / 2); for (k = 1; k <= 8; k++) { var tq = k / 8; g.lineTo(N / 2 + Math.cos(ta + bend * tq) * tl * tq, N / 2 + Math.sin(ta + bend * tq) * tl * tq); } g.stroke(); }
+    for (i = 0; i < B[0]; i++) {
+      var f = i / B[0], tw = TW[i % 8], q = Math.min(1, 0.22 + 0.86 * f + (r() - 0.5) * 0.12), a = tw[0] + tw[2] * q, w = N * B[1] * (0.8 + r() * 0.45), jx = (r() - 0.5) * N * 0.07, jy = (r() - 0.5) * N * 0.07;
+      g.save(); g.translate(N / 2 + Math.cos(a) * tw[1] * q + jx, N / 2 + Math.sin(a) * tw[1] * q + jy); g.rotate(a + Math.PI / 2 + (r() - 0.5) * 1.6); if (r() < 0.5) g.scale(-1, 1);
+      g.filter = 'brightness(' + (0.75 + f * 0.35 + r() * 0.12).toFixed(2) + ')'; g.drawImage(im, -w / 2, -w * 0.75, w, w); g.restore();
+    }
+    var d = g.getImageData(0, 0, N, N).data, L = new Uint8Array(d.buffer.slice(0)), sum = [0, 0, 0], n = 0, cover = 0, mips = [];
+    for (i = 0; i < L.length; i += 4) if (L[i + 3] > 107) { cover++; if (!(i & 60)) { sum[0] += L[i]; sum[1] += L[i + 1]; sum[2] += L[i + 2]; n++; } }
+    cover /= N * N; n = n || 1; for (i = 0; i < L.length; i += 4) if (L[i + 3] < 24) { L[i] = sum[0] / n; L[i + 1] = sum[1] / n; L[i + 2] = sum[2] / n; }      // green, not black, behind the edges
+    mips.push({ data: L, width: N, height: N });
+    for (var s = N, P = L; s > 1; s >>= 1) {
+      var h = s >> 1, M = new Uint8Array(h * h * 4), hist = new Uint32Array(256);
+      for (var y = 0; y < h; y++) for (var x = 0; x < h; x++) {
+        var o = (y * h + x) * 4, p0 = (y * 2 * s + x * 2) * 4, p1 = p0 + 4, p2 = p0 + s * 4, p3 = p2 + 4, a0 = P[p0 + 3] + 1, a1 = P[p1 + 3] + 1, a2 = P[p2 + 3] + 1, a3 = P[p3 + 3] + 1, as = a0 + a1 + a2 + a3;
+        for (k = 0; k < 3; k++) M[o + k] = (P[p0 + k] * a0 + P[p1 + k] * a1 + P[p2 + k] * a2 + P[p3 + k] * a3) / as; M[o + 3] = (as - 4) / 4; hist[M[o + 3]]++;
+      }
+      mips.push({ data: M, width: h, height: h, cut: hist }); P = M; s = h * 2;
+    }
+    // alpha of each size is stretched so that the same share of it passes the cut
+    mips.forEach(function (m) { if (!m.cut) return; var want = cover * m.width * m.height, c = 0, v = 255; while (v > 1 && c + m.cut[v] < want) c += m.cut[v--]; var sc = 107 / Math.max(8, v); for (var e = 3; e < m.data.length; e += 4) m.data[e] = Math.min(255, m.data[e] * sc); delete m.cut; });
+    t.image = { data: L, width: N, height: N }; t.mipmaps = mips; t.isDataTexture = true; t.needsUpdate = true;
+  }
   LG.leafTexture = function (kind) {
     if (leafTex[kind]) return leafTex[kind];
-    var t = K.canvasTex(256, 256, function (g, w, h) {
-      g.clearRect(0, 0, w, h);
-      var r = K.rng(kind.length * 31 + 7);
-      var n = kind === 'palm' ? 0 : kind === 'pine' ? 260 : 160;
-      if (kind === 'palm') {
-        // one long frond with leaflets
-        g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 5; g.beginPath(); g.moveTo(w / 2, h); g.quadraticCurveTo(w / 2 + 10, h / 2, w / 2, 4); g.stroke();
-        for (var i = 0; i < 46; i++) { var t2 = i / 46, y = h - t2 * (h - 8), len = (1 - Math.abs(t2 - 0.45) * 1.4) * w * 0.48; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 - len * 0.5, y - 10, w / 2 - len, y + 14); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + len * 0.5, y - 10, w / 2 + len, y + 14); g.stroke(); }
-        return;
-      }
-      for (var k = 0; k < n; k++) {
-        var x = w / 2 + (r() - 0.5) * w * 0.9, y2 = h / 2 + (r() - 0.5) * h * 0.9;
-        var dd = Math.hypot(x - w / 2, y2 - h / 2) / (w / 2); if (dd > 0.95) continue;
-        var s = kind === 'pine' ? 5 + r() * 4 : 9 + r() * 10, a = r() * Math.PI * 2;
-        var lum = 150 + Math.floor(r() * 105);
-        g.fillStyle = 'rgba(' + lum + ',' + lum + ',' + lum + ',1)';
-        g.save(); g.translate(x, y2); g.rotate(a);
-        g.beginPath();
-        if (kind === 'pine') { g.rect(-1, -s * 1.6, 2, s * 3.2); }
-        else if (kind === 'peepal') { g.moveTo(0, -s * 1.5); g.quadraticCurveTo(s, -s * 0.2, 0, s); g.quadraticCurveTo(-s, -s * 0.2, 0, -s * 1.5); }
-        else { g.ellipse(0, 0, s * 0.45, s, 0, 0, Math.PI * 2); }
-        g.fill(); g.restore();
-      }
-    });
+    // photo leaf sprays (scan-data-3.js); the picture decodes in the background
+    var B = BOUGH[kind], t = B ? new THREE.DataTexture(new Uint8Array([90, 120, 60, 0]), 1, 1, THREE.RGBAFormat) : new THREE.Texture(), im = new Image(); if (!B) t.image = im;
+    im.onload = function () { if (B) bough(im, kind, t); else t.needsUpdate = true; }; im.src = window.LG_LEAVES[kind];
+    if (B) { t.generateMipmaps = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; }
+    t.anisotropy = B ? 8 : 4;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     leafTex[kind] = t; return t;
   };
@@ -355,37 +471,87 @@
   function canopyCards(b, cx, cy, cz, rx, ry, rz, n, color, r, kind) {
     // crossed leaf cards spread over an ellipsoid: soft, layered canopies with real silhouettes
     var card = new THREE.PlaneGeometry(1, 1);
+    n = Math.round(n * 2.6);
     for (var i = 0; i < n; i++) {
       var u = r() * 2 - 1, a = r() * Math.PI * 2, s = Math.sqrt(1 - u * u), k = Math.pow(r(), 0.35);
       var x = cx + Math.cos(a) * s * rx * k, y = cy + u * ry * k * 0.8, z = cz + Math.sin(a) * s * rz * k;
-      var sz = (kind === 'pine' ? 2.2 : 3.2) * (0.7 + r() * 0.6);
-      var cc = new THREE.Color(color); cc.offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.1, (r() - 0.5) * 0.08 + (u > 0 ? 0.03 : -0.05));
+      var sz = (kind === 'pine' ? 2.2 : kind === 'banyan' ? 1.95 : 2.6) * (0.7 + r() * 0.6);
+      var cc = new THREE.Color(color); cc.offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.1, (r() - 0.5) * 0.05 + (u > 0 ? 0.07 : 0.03));
       b.add(card, { c: cc.getHex(), r: 0.8, s: 0, w: 0.25 + (y - cy + ry) * 0.04 }, x, y, z, r() * 3, r() * 3, r() * 3, sz, sz, sz);
+      var ox = (x - cx) / rx, oy = (y - cy) / ry + 0.45, oz = (z - cz) / rz, ol = Math.hypot(ox, oy, oz) || 1; (b.out = b.out || []).push([ox / ol, oy / ol, oz / ol]);
     }
   }
   var TREES = {};
+  /* leaves: photo cards lit from both sides, glowing a little when the sun stands behind them, and kept full in the distance */
+  LG.leafMat = function (tex, o) {
+    o = o || {}; var m = LG.mat({ wind: true, side: THREE.DoubleSide, alphaTest: 0.42, scale: 1, bump: 0 }); m.map = tex; m.transparent = false;
+    var prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), W = (o.w || 512).toFixed(1);
+    m.onBeforeCompile = function (sh, r) {
+      prev.call(this, sh, r);
+      sh.vertexShader = 'invariant gl_Position;\n' + sh.vertexShader;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <alphatest_fragment>', '{ vec2 ld = fwidth(vUv)*' + W + '; diffuseColor.a *= 1.0 + clamp(log2(max(ld.x, ld.y)), 0.0, 5.0)*0.28; }\n#include <alphatest_fragment>')
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ vec3 L0 = directionalLights[0].direction; float bk = pow(clamp(dot(normalize(-vViewPosition), L0)*0.5 + 0.5, 0.0, 1.0), 4.0)*0.3 + 0.1; reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1.1, 1.15, 0.6)*directionalLights[0].color*bk*0.3183*(0.35 + 0.65*clamp(dot(normal, L0)*0.5 + 0.5, 0.0, 1.0)); }\n#endif');
+    };
+    m.customProgramCacheKey = function () { return key() + 'leaf' + W; }; m.userData.lgFirst = W;
+    return m;
+  };
+  /* a living trunk: buttress roots that spread at the foot, folds that twist up the bark and swellings, closed at the top.
+     Few triangles far away (the plain profile is kept for the far version), the rich shape near by */
+  function bole(prof, seed, seg) {
+    var P = [], top = prof[prof.length - 1], i, j;
+    for (i = 0; i < prof.length - 1; i++) { var a = prof[i], b = prof[i + 1], n = Math.max(1, Math.round((b[1] - a[1]) / (a[1] < 1.4 ? 0.45 : 1.1))); for (j = 0; j < n; j++) P.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); }
+    P.push(top, [top[0] * 0.55, top[1] + top[0] * 0.7], [0.01, top[1] + top[0] * 1.0]);
+    var g = new THREE.LatheGeometry(P.map(function (p) { return new THREE.Vector2(Math.max(1e-4, p[0]), p[1]); }), seg), p = g.attributes.position, r0 = prof[0][0], m = P.length;
+    for (i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i), th = Math.atan2(x, z), foot = Math.exp(-Math.max(y, 0) / (r0 * 0.9)), tw = th + y * 0.16;
+      var lobe = Math.pow(0.5 + 0.5 * Math.cos(th * 5 + seed + Math.sin(th + seed) * 1.1), 2.0);
+      var k = 1 + foot * (lobe * 0.75 - 0.16) + (Math.sin(tw * 3 + seed * 2.3) * 0.075 + Math.sin(tw * 7 + seed + y * 0.4) * 0.045) + Math.sin(y * 1.7 + seed + Math.sin(th) * 1.2) * 0.045;
+      p.setX(i, x * k); p.setZ(i, z * k);
+    }
+    g.computeVertexNormals();
+    var nn = g.attributes.normal, last = p.count - m;      // close the seam
+    for (i = 0; i < m; i++) { var ax = nn.getX(i) + nn.getX(last + i), ay = nn.getY(i) + nn.getY(last + i), az = nn.getZ(i) + nn.getZ(last + i), l = Math.hypot(ax, ay, az) || 1; nn.setXYZ(i, ax / l, ay / l, az / l); nn.setXYZ(last + i, ax / l, ay / l, az / l); }
+    return g;
+  }
   function makeTree(kind) {
-    var b = LG.Builder(), r = K.rng(kind.length * 977 + 3), leaves = LG.Builder();
-    var barkC = { c: 0x6a5240, s: LG.S.BARK, r: 0.9 };
+    var b = LG.Builder(), r = K.rng(kind.length * 977 + 3), leaves = LG.Builder(), firstN = 0, add0 = b.add, plain = null;
+    function trunk(prof, seg, c) { var bg = bole(prof, kind.length * 1.7, seg + 8); bg.low = function () { return LG.lathe(prof, 8); }; b.add(bg, c); plain = LG.Builder(); plain.add(LG.lathe(prof, seg), c); }   // near shape, and the plain one for far away
+    // from middle distance the limbs, boughs and hanging roots are all there, with fewer sides to each
+    var mid = LG.Builder();
+    function tube(p, w, s, q) { var g = LG.tube(p, w, s, q); g.low = function () { return LG.tube(p, w, Math.min(3, s), 4); }; return g; }
+    function cyl(a, b2, h, q) { var g = LG.cyl(a, b2, h, q); g.low = function () { return LG.cyl(a, b2, h, 4); }; return g; }
+    b.add = function (g) { var q = [].slice.call(arguments); q[0] = g.low ? g.low() : g.clone(); mid.add.apply(mid, q); var o = add0.apply(b, arguments); if (!firstN) firstN = b.count; return o; };   // the main trunk is the first part (kept by the far version)
+    var barkC = { c: 0x5e5145, s: LG.S.BARK, r: 0.95 };
     if (kind === 'banyan') {
       // massive trunk, spreading boughs, aerial prop-roots, a wide dark canopy
-      b.add(LG.lathe([[2.2, 0], [1.6, 1.2], [1.3, 4], [1.5, 6.5], [0.9, 8]], 12), barkC);
+      trunk([[2.2, -0.4], [1.6, 1.2], [1.3, 4], [1.5, 6.5], [0.9, 8]], 12, barkC);
       for (var i = 0; i < 7; i++) {
         var a = i / 7 * Math.PI * 2 + r() * 0.4, len = 7 + r() * 4;
         var end = [Math.cos(a) * len, 8 + r() * 2.5, Math.sin(a) * len];
-        b.add(LG.tube([[0, 6, 0], [end[0] * 0.5, 8.5, end[2] * 0.5], end], function (t) { return 0.7 * (1 - t * 0.6); }, 10, 7), barkC);
-        for (var j = 0; j < 3; j++) { var t = 0.45 + j * 0.22, rx = end[0] * t, rz = end[2] * t; b.add(LG.cyl(0.08 + r() * 0.08, 0.16, 8.8, 6), barkC, rx + (r() - 0.5), 4.4, rz + (r() - 0.5)); }
-        canopyCards(leaves, end[0] * 0.8, 11 + r() * 2, end[2] * 0.8, 5, 2.6, 5, 22, 0x2f5a22, r, 'banyan');
+        b.add(tube([[0, 6, 0], [end[0] * 0.5, 8.5, end[2] * 0.5], end], function (t) { return 0.7 * (1 - t * 0.6); }, 10, 7), barkC);
+        for (var j = 0; j < 3; j++) { var t = 0.45 + j * 0.22, rx = end[0] * t, rz = end[2] * t; b.add(cyl(0.08 + r() * 0.08, 0.16, 8.8, 6), barkC, rx + (r() - 0.5), 4.4, rz + (r() - 0.5)); }
+        canopyCards(leaves, end[0] * 0.8, 11 + r() * 2, end[2] * 0.8, 5, 2.6, 5, 56, 0x3a6426, r, 'banyan');
       }
-      canopyCards(leaves, 0, 13, 0, 7, 3, 7, 40, 0x335f24, r, 'banyan');
+      canopyCards(leaves, 0, 13, 0, 7, 3, 7, 104, 0x3f6a2a, r, 'banyan');
     } else if (kind === 'peepal') {
-      b.add(LG.lathe([[1.0, 0], [0.75, 1], [0.6, 5], [0.45, 7]], 10), barkC);
-      for (i = 0; i < 5; i++) { a = i / 5 * Math.PI * 2 + r(); b.add(LG.tube([[0, 5, 0], [Math.cos(a) * 2.5, 7.5, Math.sin(a) * 2.5], [Math.cos(a) * 4, 10, Math.sin(a) * 4]], function (t) { return 0.35 * (1 - t * 0.7); }, 8, 6), barkC); }
-      canopyCards(leaves, 0, 10.5, 0, 6, 4, 6, 60, 0x4c7a2a, r, 'peepal');
+      // a fluted trunk, boughs that fork twice, leaf clumps on the twigs and a looser crown between them
+      trunk([[1.1, -0.4], [0.8, 0.8], [0.62, 3], [0.6, 5], [0.34, 6.6]], 12, barkC);
+      for (i = 0; i < 5; i++) {
+        a = i / 5 * Math.PI * 2 + r(); var e1 = [Math.cos(a) * (3.4 + r()), 9 + r() * 1.5, Math.sin(a) * (3.4 + r())];
+        b.add(tube([[0, 5, 0], [Math.cos(a) * 2.0, 7.2, Math.sin(a) * 2.0], e1], function (t) { return 0.36 * (1 - t * 0.6); }, 8, 6), barkC);
+        for (j = 0; j < 2; j++) {
+          var a2 = a + (j ? 0.55 : -0.55) + (r() - 0.5) * 0.4, e2 = [e1[0] + Math.cos(a2) * 2.2, e1[1] + 1.0 + r() * 1.2, e1[2] + Math.sin(a2) * 2.2];
+          b.add(tube([e1, [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2 + 0.3, (e1[2] + e2[2]) / 2], e2], function (t) { return 0.14 * (1 - t * 0.7); }, 5, 5), barkC);
+          canopyCards(leaves, e2[0], e2[1] + 0.5, e2[2], 2.4, 1.6, 2.4, 11, 0x4c7a2a, r, 'peepal');
+        }
+      }
+      canopyCards(leaves, 0, 10.8, 0, 5.2, 3.2, 5.2, 34, 0x467426, r, 'peepal');
     } else if (kind === 'palm') {
       var lean = 0.12 + r() * 0.1, pts = [];
       for (i = 0; i <= 8; i++) { var tt = i / 8; pts.push([Math.sin(tt * 1.3) * lean * 14, tt * 13, 0]); }
-      b.add(LG.tube(pts, function (t) { return 0.32 - t * 0.1; }, 20, 8), { c: 0x7a6650, s: LG.S.BARK, r: 0.9 });
+      b.add(tube(pts, function (t) { return 0.32 - t * 0.1; }, 20, 8), { c: 0x7a6650, s: LG.S.BARK, r: 0.9 });
       var top = pts[8];
       b.add(new THREE.SphereGeometry(0.5, 8, 6), { c: 0x4a3a20, r: 0.9 }, top[0], top[1], top[2]);
       // coconuts
@@ -401,41 +567,71 @@
       for (i = 0; i < 9; i++) canopyCards(leaves, 0, 3 + i * 1.1, 0, 1.6 - i * 0.12, 0.8, 1.6 - i * 0.12, 9, 0x2c5a26, r, 'pine');
     } else if (kind === 'kanaka') {
       // the golden trees of Kanakavana: pale trunks, gilded leaves that glint
-      b.add(LG.lathe([[0.9, 0], [0.6, 1.5], [0.5, 6], [0.3, 8]], 10), { c: 0xb8a890, s: LG.S.BARK, r: 0.7 });
-      for (i = 0; i < 6; i++) { a = i / 6 * Math.PI * 2 + r(); b.add(LG.tube([[0, 5, 0], [Math.cos(a) * 2, 7, Math.sin(a) * 2], [Math.cos(a) * 3.6, 9.5, Math.sin(a) * 3.6]], function (t) { return 0.3 * (1 - t * 0.7); }, 8, 6), { c: 0xb8a890, s: LG.S.BARK, r: 0.7 }); }
-      canopyCards(leaves, 0, 10, 0, 5.5, 3.5, 5.5, 60, 0xd8a838, r, 'peepal');
+      trunk([[0.9, -0.4], [0.6, 1.5], [0.5, 6], [0.3, 8]], 10, { c: 0x8c7a62, s: LG.S.BARK, r: 0.85 });
+      for (i = 0; i < 6; i++) { a = i / 6 * Math.PI * 2 + r(); b.add(tube([[0, 5, 0], [Math.cos(a) * 2, 7, Math.sin(a) * 2], [Math.cos(a) * 3.6, 9.5, Math.sin(a) * 3.6]], function (t) { return 0.3 * (1 - t * 0.7); }, 8, 6), { c: 0x8c7a62, s: LG.S.BARK, r: 0.85 }); }
+      canopyCards(leaves, 0, 10, 0, 5.5, 3.5, 5.5, 92, 0xd8a838, r, 'peepal');
       leaves.gold = true;
     } else if (kind === 'deodar') {
       b.add(LG.lathe([[0.55, 0], [0.4, 3], [0.06, 18]], 8), { c: 0x4a3a2e, s: LG.S.BARK, r: 0.9 });
       for (i = 0; i < 10; i++) { var yy2 = 3 + i * 1.5, rr = (1 - i / 10) * 4.5 + 0.6; canopyCards(leaves, 0, yy2, 0, rr, 0.7, rr, 10, 0x2a4a34, r, 'pine'); }
     } else if (kind === 'mango') {
-      b.add(LG.lathe([[0.8, 0], [0.6, 1], [0.5, 3.5]], 10), barkC);
-      for (i = 0; i < 4; i++) { a = i / 4 * Math.PI * 2 + r(); b.add(LG.tube([[0, 3, 0], [Math.cos(a) * 2, 5, Math.sin(a) * 2], [Math.cos(a) * 3, 6.5, Math.sin(a) * 3]], function (t) { return 0.3 * (1 - t * 0.7); }, 8, 6), barkC); }
-      canopyCards(leaves, 0, 7.5, 0, 5, 3.4, 5, 55, 0x2a5420, r, 'mango');
+      // a short thick trunk, boughs that fork, a dense dark crown built from clumps (an uneven, real silhouette)
+      trunk([[0.85, -0.4], [0.62, 0.9], [0.52, 3.5]], 10, barkC);
+      for (i = 0; i < 5; i++) {
+        a = i / 5 * Math.PI * 2 + r(); var m1 = [Math.cos(a) * (2.4 + r()), 5.6 + r() * 1.2, Math.sin(a) * (2.4 + r())];
+        b.add(tube([[0, 3, 0], [Math.cos(a) * 1.5, 4.6, Math.sin(a) * 1.5], m1], function (t) { return 0.3 * (1 - t * 0.6); }, 8, 6), barkC);
+        for (j = 0; j < 2; j++) {
+          var a3 = a + (j ? 0.6 : -0.6) + (r() - 0.5) * 0.3, m2 = [m1[0] + Math.cos(a3) * 1.6, m1[1] + 0.8 + r() * 0.8, m1[2] + Math.sin(a3) * 1.6];
+          b.add(tube([m1, [(m1[0] + m2[0]) / 2, (m1[1] + m2[1]) / 2 + 0.2, (m1[2] + m2[2]) / 2], m2], function (t) { return 0.12 * (1 - t * 0.7); }, 5, 5), barkC);
+          canopyCards(leaves, m2[0], m2[1] + 0.6, m2[2], 2.1, 1.5, 2.1, 8, 0x2a5420, r, 'mango');
+        }
+      }
+      canopyCards(leaves, 0, 7.8, 0, 4.2, 2.6, 4.2, 18, 0x2d5822, r, 'mango');
     } else if (kind === 'shrub') {
       canopyCards(leaves, 0, 0.9, 0, 1.5, 0.9, 1.5, 14, 0x3a6226, r, 'mango');
-      b.add(LG.cyl(0.05, 0.08, 1, 5), barkC, 0, 0.5, 0);
+      b.add(cyl(0.05, 0.08, 1, 5), barkC, 0, 0.5, 0);
     } else if (kind === 'thorn') {
       // desert khejri / acacia: flat crown, twisted trunk
-      b.add(LG.tube([[0, 0, 0], [0.4, 2, 0.2], [-0.2, 4, 0], [0.3, 5.5, 0]], function (t) { return 0.3 - t * 0.12; }, 10, 6), { c: 0x6a5a48, s: LG.S.BARK, r: 0.9 });
+      b.add(tube([[0, 0, 0], [0.4, 2, 0.2], [-0.2, 4, 0], [0.3, 5.5, 0]], function (t) { return 0.3 - t * 0.12; }, 10, 6), { c: 0x6a5a48, s: LG.S.BARK, r: 0.9 });
       canopyCards(leaves, 0, 6, 0, 4.5, 0.9, 4.5, 28, 0x6a7a3a, r, 'pine');
     } else if (kind === 'deadwood') {
       // charred trees on the fire mountain and the ravine
-      b.add(LG.tube([[0, 0, 0], [0.3, 3, 0], [0, 6, 0.3]], function (t) { return 0.35 - t * 0.2; }, 8, 6), { c: 0x221c18, s: LG.S.BARK, r: 0.95 });
-      for (i = 0; i < 4; i++) { a = i / 4 * 6.28 + r(); b.add(LG.tube([[0, 3.5 + i * 0.6, 0], [Math.cos(a) * 1.5, 5 + i * 0.5, Math.sin(a) * 1.5], [Math.cos(a) * 2.2, 6.2 + i * 0.4, Math.sin(a) * 2.2]], function (t) { return 0.12 * (1 - t); }, 6, 5), { c: 0x221c18, s: LG.S.BARK, r: 0.95 }); }
+      b.add(tube([[0, 0, 0], [0.3, 3, 0], [0, 6, 0.3]], function (t) { return 0.35 - t * 0.2; }, 8, 6), { c: 0x221c18, s: LG.S.BARK, r: 0.95 });
+      for (i = 0; i < 4; i++) { a = i / 4 * 6.28 + r(); b.add(tube([[0, 3.5 + i * 0.6, 0], [Math.cos(a) * 1.5, 5 + i * 0.5, Math.sin(a) * 1.5], [Math.cos(a) * 2.2, 6.2 + i * 0.4, Math.sin(a) * 2.2]], function (t) { return 0.12 * (1 - t); }, 6, 5), { c: 0x221c18, s: LG.S.BARK, r: 0.95 }); }
     }
     var lm = null;
     if (leaves.count) {
-      var tex = LG.leafTexture(kind === 'palm' ? 'palm' : kind === 'deodar' || kind === 'ashoka' || kind === 'thorn' ? 'pine' : kind === 'peepal' || kind === 'kanaka' ? 'peepal' : 'mango');
-      lm = LG.mat({ wind: true, side: THREE.DoubleSide, alphaTest: 0.5, scale: 1, bump: 0 });
-      lm.map = tex; lm.alphaTest = 0.45; lm.transparent = false;
+      var tex = LG.leafTexture(kind === 'palm' ? 'palm' : kind === 'deodar' ? 'pine' : kind === 'thorn' || kind === 'shrub' ? 'small' : kind === 'peepal' || kind === 'kanaka' ? 'peepal' : 'mango');
+      lm = LG.leafMat(tex, kind === 'palm' ? null : { w: 0.1 });   // these textures keep their own cover at every size
       // the vertex shader for leaf cards needs uvs: builder dropped them, so planes get a planar uv from local position
       if (leaves.gold) { lm.metalness = 0.6; }
       var lg = leaves.build();
       lg.setAttribute('uv', cardUV(lg));
+      // a crown is lit as one soft volume: every leaf card takes the direction it faces from the middle of its bough
+      if (leaves.out) { var ln = lg.attributes.normal; for (i = 0; i < ln.count; i++) { var o3 = leaves.out[(i / 6) | 0]; ln.setXYZ(i, o3[0], o3[1], o3[2]); } }
       lm.userData.lg = lg;
     }
-    return { trunk: b.count ? b.build() : null, leaves: lm ? lm.userData.lg : null, leafMat: lm, gold: !!leaves.gold };
+    return { trunk: b.count ? b.build() : null, trunkN: firstN, plain: plain && plain.build(), limbs: mid.count ? mid.build() : null, leaves: lm ? lm.userData.lg : null, leafMat: lm, gold: !!leaves.gold };
+  }
+  /* the far version of a tree: the main trunk only, and one leaf card in three, grown so the crown keeps its mass */
+  function sliceGeo(g, n) {
+    var o = new THREE.BufferGeometry();
+    Object.keys(g.attributes).forEach(function (k) { var a = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(a.array.slice(0, n * a.itemSize), a.itemSize)); });
+    return o;
+  }
+  function thinCards(g, every, grow) {
+    var n = g.attributes.position.count / 6, keep = Math.ceil(n / every), o = new THREE.BufferGeometry();
+    Object.keys(g.attributes).forEach(function (k) {
+      var a = g.attributes[k], sz = a.itemSize, src = a.array, dst = new Float32Array(keep * 6 * sz), j = 0;
+      for (var c = 0; c < n; c += every) {
+        if (k === 'position') {
+          var cx = 0, cy = 0, cz = 0, v; for (v = 0; v < 6; v++) { cx += src[(c * 6 + v) * 3] / 6; cy += src[(c * 6 + v) * 3 + 1] / 6; cz += src[(c * 6 + v) * 3 + 2] / 6; }
+          for (v = 0; v < 6; v++) { var q = (c * 6 + v) * 3; dst[j++] = cx + (src[q] - cx) * grow; dst[j++] = cy + (src[q + 1] - cy) * grow; dst[j++] = cz + (src[q + 2] - cz) * grow; }
+        } else for (var e = 0; e < 6 * sz; e++) dst[j++] = src[c * 6 * sz + e];
+      }
+      o.setAttribute(k, new THREE.BufferAttribute(dst.subarray(0, j), sz));
+    });
+    return o;
   }
   /* uvs for merged leaf cards: every 6 vertices is one card (two triangles of a PlaneGeometry(1,1) non-indexed) */
   function cardUV(g) {
@@ -444,6 +640,7 @@
     for (var i = 0; i < n; i++) { var k = i % 6; uv[i * 2] = pat[k * 2]; uv[i * 2 + 1] = pat[k * 2 + 1]; }
     return new THREE.BufferAttribute(uv, 2);
   }
+  LG.cardUV = cardUV;
   /* palm fronds are 1x6 segment planes, not cards: give them a proper strip uv */
   function stripUV(g, segs) {
     var n = g.attributes.position.count, uv = new Float32Array(n * 2), per = segs * 6;
@@ -457,9 +654,11 @@
     ['banyan', 'peepal', 'palm', 'ashoka', 'kanaka', 'deodar', 'mango', 'shrub', 'thorn', 'deadwood'].forEach(function (k) {
       var t = makeTree(k);
       if (k === 'palm' && t.leaves) t.leaves.setAttribute('uv', stripUV(t.leaves, 6));
+      t.far = { trunk: t.plain ? t.plain : t.trunk ? sliceGeo(t.trunk, t.trunkN || t.trunk.attributes.position.count) : null, leaves: !t.leaves ? null : k === 'palm' ? t.leaves : thinCards(t.leaves, 3, 1.45) };
+      t.mid = { trunk: t.limbs || t.trunk, leaves: !t.leaves ? null : k === 'palm' ? t.leaves : thinCards(t.leaves, 2, 1.22) };
       TREES[k] = t;
     });
-    TREES.trunkMat = LG.mat({ scale: 1.5, bump: 0.05, fade: 60 });
+    TREES.trunkMat = LG.mat({ scale: 1.5, bump: 0.05, fade: 60, relief: 1.7 });
     TREES.done = true;
     return TREES;
   };
@@ -486,6 +685,8 @@
     return LG.pick(r, ['mango', 'peepal', 'banyan', 'ashoka', 'shrub', 'shrub', 'mango', 'ashoka']);
   }
 
+  var BANDS = [[0, 130], [130, 430], [430, 1e9]];      // full trees, all their limbs with fewer sides, and the light version
+  var BIG = [];
   LG.buildForests = function (scene, extra) {
     var T = LG.treeTypes(), TILE = 320, tiles = [];
     var placed = {};
@@ -504,29 +705,61 @@
     Object.keys(placed).forEach(function (k) {
       placed[k].forEach(function (p) { var key = Math.floor(p[0] / TILE) + ',' + Math.floor(p[2] / TILE); (buckets[key] = buckets[key] || {})[k] = (buckets[key][k] || []); buckets[key][k].push(p); });
     });
-    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), _e = new THREE.Euler(), _tc = new THREE.Color();
+    // the light far versions are kept in tiles three times as wide: the same trees in far fewer draws
+    var wide = {}; BIG = [];
     Object.keys(buckets).forEach(function (key) {
-      var grp = new THREE.Group(), parts = key.split(',');
-      grp.userData.cx = (+parts[0] + 0.5) * TILE; grp.userData.cz = (+parts[1] + 0.5) * TILE;
-      Object.keys(buckets[key]).forEach(function (k) {
-        var list = buckets[key][k], t = T[k];
-        [['trunk', T.trunkMat], ['leaves', t.leafMat]].forEach(function (pp) {
-          var geo = t[pp[0]]; if (!geo) return;
-          var im = new THREE.InstancedMesh(geo, pp[1], list.length);
-          list.forEach(function (p, i) { q.setFromAxisAngle(up, p[3]); s.set(p[4], p[4], p[4]); v.set(p[0], p[1], p[2]); m4.compose(v, q, s); im.setMatrixAt(i, m4); });
-          im.castShadow = true; im.receiveShadow = pp[0] === 'leaves'; im.frustumCulled = false;
+      var c = key.split(','), w = Math.floor(c[0] / 3) + ',' + Math.floor(c[1] / 3), W = wide[w] || (wide[w] = { k: {}, tiles: [] });
+      Object.keys(buckets[key]).forEach(function (k) { W.k[k] = (W.k[k] || []).concat(buckets[key][k]); });
+    });
+    function plant(grp, k, list, bands) {
+      var t = T[k];
+      [['trunk', T.trunkMat], ['leaves', t.leafMat]].forEach(function (pp) { bands.forEach(function (bd) {
+        var geo = bd === 2 ? t.far[pp[0]] : bd ? t.mid[pp[0]] : t[pp[0]]; if (!geo) return;
+          var im = new THREE.InstancedMesh(geo, pp[1], list.length), leafy = pp[0] === 'leaves';
+          if (leafy) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3).fill(1), 3);
+          list.forEach(function (p, i) {
+            // no two trees alike: a hashed lean, height/width ratio and leaf tint per tree
+            var hv = Math.abs(Math.sin(p[0] * 12.9898 + p[2] * 78.233) * 43758.5453) % 1, h2 = (hv * 7.13) % 1, h3 = (hv * 13.7) % 1, h4 = (hv * 31.1) % 1;
+            _e.set((h2 - 0.5) * 0.09, p[3], (h3 - 0.5) * 0.09, 'YXZ'); q.setFromEuler(_e);
+            s.set(p[4] * (0.9 + h3 * 0.22), p[4] * (0.88 + h2 * 0.28), p[4] * (0.9 + h4 * 0.22)); v.set(p[0], p[1], p[2]); m4.compose(v, q, s); im.setMatrixAt(i, m4);
+            if (leafy) { var k2 = 0.84 + hv * 0.3, yel = h4 - 0.5; _tc.setRGB(k2 * (1 + yel * 0.22), k2 * (1 + yel * 0.06), k2 * (1 - yel * 0.3)); im.setColorAt(i, _tc); }
+          });
+          im.castShadow = bd < 2; im.receiveShadow = pp[0] === 'leaves'; im.userData.lgBand = BANDS[bd]; LG.Cull.inst(im);   // each tree is drawn by the full or by the far version, by its own distance
+          if (bd < 2) grp.userData.near.push(im);
           grp.add(im);
-        });
+      }); });
+    }
+    Object.keys(buckets).forEach(function (key) {
+      var grp = new THREE.Group(), parts = key.split(','), hs = 0, hn = 0;
+      grp.userData.cx = (+parts[0] + 0.5) * TILE; grp.userData.cz = (+parts[1] + 0.5) * TILE; grp.userData.near = []; grp.userData.sh = null;
+      Object.keys(buckets[key]).forEach(function (k) { buckets[key][k].forEach(function (p) { hs += p[1]; hn++; }); });
+      grp.userData.sphere = new THREE.Sphere(new THREE.Vector3(grp.userData.cx, hn ? hs / hn + 8 : 0, grp.userData.cz), TILE * 0.72 + 60);
+      Object.keys(buckets[key]).forEach(function (k) {
+        plant(grp, k, buckets[key][k], [0, 1]);
       });
+      var W = wide[Math.floor(parts[0] / 3) + ',' + Math.floor(parts[1] / 3)]; W.tiles.push(grp);
       scene.add(grp); tiles.push(grp);
     });
+    Object.keys(wide).forEach(function (w) { var g = new THREE.Group(), W = wide[w]; Object.keys(W.k).forEach(function (k) { plant(g, k, W.k[k], [2]); }); g.userData.tiles = W.tiles; scene.add(g); BIG.push(g); });
     LG.forestTiles = tiles;
     return tiles;
   };
-  LG.updateForests = function (cam, far) {
+  /* per frame: tiles out of range or outside the view are skipped (the instanced meshes cannot cull themselves),
+     a tree near by is drawn in full, a far one in its light version (see lgBand); the nearer tiles cast shadows */
+  var _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+  LG.updateForests = function (cam, far, camera) {
     if (!LG.forestTiles) return;
-    var f2 = far * far;
-    for (var i = 0; i < LG.forestTiles.length; i++) { var t = LG.forestTiles[i], dx = t.userData.cx - cam.x, dz = t.userData.cz - cam.z; t.visible = dx * dx + dz * dz < f2; }
+    var f2 = far * far, NEAR2 = 430 * 430, SH2 = 280 * 280;
+    if (camera) { camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); }
+    for (var i = 0; i < LG.forestTiles.length; i++) {
+      var t = LG.forestTiles[i], u = t.userData, dx = u.cx - cam.x, dz = u.cz - cam.z, d2 = dx * dx + dz * dz;
+      t.visible = d2 < f2 && (!camera || d2 < NEAR2 * 0.4 || _fr.intersectsSphere(u.sphere));   // the tile round the player stays on (shadows from behind)
+      if (!t.visible) continue;
+      var sh = d2 < SH2, j;
+      if (sh !== u.sh) { for (j = 0; j < u.near.length; j++) u.near[j].castShadow = sh; u.sh = sh; }
+    }
+    for (i = 0; i < BIG.length; i++) { var on = false, L = BIG[i].userData.tiles; for (j = 0; j < L.length && !on; j++) on = L[j].visible; BIG[i].visible = on; }
   };
   /* tree trunks block the player. Performance only: each kind's trunks sit in a lookup grid, so only the trunks within
      reach are tested (in list order, re-asked after every push): the same pushes as testing every tree in the land */
@@ -550,43 +783,61 @@
   };
 
   /* ---------------------------------------------------------------- grass and flowers that follow the player */
+  var _clump;
+  LG.grassClump = function () {
+    if (_clump) return _clump;
+    // one clump: four crossed photo cards (dozens of real blades each), lit like the ground they stand on
+    var card = new THREE.PlaneGeometry(1.15, 0.62), b = LG.Builder(), r = K.rng(5); card.translate(0, 0.29, 0);
+    for (var i = 0; i < 4; i++) b.add(card, { c: 0xffffff, r: 0.9, w: 0.55 }, (r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5, (r() - 0.5) * 0.3, i * 0.785 + r() * 0.3, 0, 0.85 + r() * 0.3, 0.8 + r() * 0.4, 1);
+    var g = b.build(), uv = cardUV(g), gn = g.attributes.normal; for (i = 0; i < uv.count; i++) { uv.setX(i, (((i / 6) | 0) + uv.getX(i)) / 4); gn.setXYZ(i, 0, 1, 0); }
+    g.setAttribute('uv', uv);
+    return (_clump = { g: g, mat: LG.leafMat(LG.leafTexture('grass'), { w: 256 }) });
+  };
+  /* no blade ever pops: each clump has its own distance, by its number in the chunk, at which it has shrunk into the ground
+     (thick near the feet, thinner towards 84 m). The chunks behind that edge are laid before anyone can see them. */
+  var EYE = LG.grassEye = { value: new THREE.Vector3() };
+  function rooted(m, tag, per, FAR) {
+    var prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = function (sh, r) {
+      prev.call(this, sh, r); sh.uniforms.uGrassEye = EYE;
+      sh.vertexShader = 'uniform vec3 uGrassEye;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#if defined(USE_INSTANCING) && __VERSION__ >= 300\n{ float gd = distance(instanceMatrix[3].xz, uGrassEye.xz), gi = float(gl_InstanceID)/' + per.toFixed(1) + ', gf = ' + (FAR / per).toFixed(4) + ';\n' +
+        '  float ge = gi < gf ? 70.0 + 12.0*fract(gi*917.0) : 62.0 - 36.0*smoothstep(0.0, 1.0, (gi - gf)/(1.0 - gf));\n  transformed *= 1.0 - smoothstep(ge - 9.0, ge, gd); }\n#endif');
+    };
+    m.customProgramCacheKey = function () { return key() + 'root' + tag; };
+    return m;
+  }
   LG.Grass = function (scene) {
-    var CH = 24, RAD = 3, per = 260;
-    // one clump: 7 curved blades
-    var blade = new THREE.PlaneGeometry(0.09, 0.7, 1, 4); blade.translate(0, 0.35, 0);
-    var bp = blade.attributes.position; for (var i = 0; i < bp.count; i++) { var y = bp.getY(i); bp.setX(i, bp.getX(i) * (1 - y / 0.75)); bp.setZ(i, y * y * 0.35); }
-    var b = LG.Builder(), r = K.rng(5);
-    for (i = 0; i < 7; i++) { var a = r() * 6.28, d = r() * 0.25; b.add(blade, { c: 0xffffff, r: 0.85, w: 1 }, Math.cos(a) * d, 0, Math.sin(a) * d, (r() - 0.5) * 0.4, a, (r() - 0.5) * 0.4, 1, 0.7 + r() * 0.7, 1); }
-    var flower = new THREE.SphereGeometry(0.06, 6, 4);
-    var g = b.build();
-    var mat = LG.mat({ wind: true, side: THREE.DoubleSide, bump: 0, fade: 40 });
-    mat.onBeforeCompile = (function (prev) { return function (sh, rr) { prev.call(this, sh, rr); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n#endif\n vColor.rgb *= mix(0.45, 1.15, clamp(position.y/0.9, 0.0, 1.0));'); }; })(mat.onBeforeCompile);
+    var CH = 24, RAD = 4, per = 1500, FAR = 620, r, g = LG.grassClump().g, mat = LG.grassClump().mat;
+    var flower = new THREE.SphereGeometry(0.045, 6, 4); flower.scale(1, 0.55, 1);
     var chunks = {}, pool = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    var fl = LG.Builder(); fl.add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 3), { c: 0x3a6a26 }, 0, 0.25, 0); fl.add(flower, { c: 0xffffff, e: 0.15 }, 0, 0.52, 0);
-    var flg = fl.build(), flm = LG.mat({ wind: true, bump: 0 });
+    var fl = LG.Builder(); fl.add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 3), { c: 0x7fa850, e: 0.05 }, 0, 0.25, 0); fl.add(flower, { c: 0xffffff, e: 0.15 }, 0, 0.52, 0);
+    var flg = fl.build(), flm = rooted(LG.mat({ wind: true, bump: 0 }), 'f', 90, 90);
+    if (!mat.lgRoot) { mat.lgRoot = true; rooted(mat, 'g', per, FAR); }
     function make() {
       var im = new THREE.InstancedMesh(g, mat, per); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false;
-      var fm = new THREE.InstancedMesh(flg, flm, 40); fm.frustumCulled = false;
+      var fm = new THREE.InstancedMesh(flg, flm, 90); fm.frustumCulled = false;
       // every chunk gets a colour buffer up front: r128 keeps one program per material, so a chunk without
       // per-instance colour sharing it with chunks that have one breaks the draw
-      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(per * 3).fill(1), 3); fm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(40 * 3).fill(1), 3);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(per * 3).fill(1), 3); fm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(90 * 3).fill(1), 3);
+      LG.Cull.inst(im); LG.Cull.inst(fm);
       scene.add(im); scene.add(fm); if (LG.Env) { LG.Env.noReflect(im); LG.Env.noReflect(fm); } return { im: im, fm: fm };
     }
     function fill(c, cx, cz) {
       var rr = K.rng((cx * 73856093) ^ (cz * 19349663)), n = 0, nf = 0;
       for (var i = 0; i < per; i++) {
         var x = cx * CH + rr() * CH, z = cz * CH + rr() * CH, h = LG.height(x, z);
-        var ok = h > LG.SEA + 0.4 && h < 160 && LG.water(x, z) === -999 && LG.roadDist(x, z) > 3.5;
-        if (ok) { var des = sm(430, 600, x) * sm(120, 300, z); if (des > 0.6 && rr() > 0.08) ok = false; if (Math.hypot(x - 940, z + 350) < 300) ok = false; if (LG.blockedGround && LG.blockedGround(x, z)) ok = false; }
+        var ok = h > LG.SEA + 0.4 && h < (z < -900 ? 110 : 160) && LG.water(x, z) === -999 && LG.roadDist(x, z) > (LG.inCity(x, z) ? 4.6 : 3.5);
+        if (ok) { var des = sm(430, 600, x) * sm(120, 300, z); if (des > 0.6 && rr() > 0.08) ok = false; if (Math.hypot(x - 940, z + 350) < 300) ok = false; if (rr() < LG.cityGround(x, z) * 1.15) ok = false; if (ok && LG.blockedGround && LG.blockedGround(x, z)) ok = false; }
         if (!ok) continue;
-        var sc = 0.7 + rr() * 0.8;
+        var sc = 0.6 + rr() * 0.75;
         q.setFromAxisAngle(up, rr() * 6.28); s.set(sc, sc * (0.8 + rr() * 0.7), sc); v.set(x, h - 0.05, z); m4.compose(v, q, s); c.im.setMatrixAt(n, m4);
         var gold = sm(300, 120, Math.hypot(x + 760, z - 160)), dry = sm(0.55, 0.85, fbm(x * 0.003 + 9, z * 0.003, 3));
-        col.setRGB(0.32 + gold * 0.3 + dry * 0.2, 0.5 + gold * 0.05 - dry * 0.05, 0.16 + rr() * 0.05); col.multiplyScalar(0.85 + rr() * 0.3); c.im.setColorAt(n, col);
+        var town = LG.inCity(x, z) ? 0.25 : 1, ht = rr(); dry *= town; var sere = Math.max(dry, sm(0.58, 0.8, fbm(x * 0.017 + 2, z * 0.017 + 5, 2)) * 0.7) * town;   // some clumps green, some straw
+        col.setRGB(0.34 + gold * 0.2 + sere * 0.22 + ht * 0.05, 0.42 + gold * 0.04 - sere * 0.02 + ht * 0.03, 0.17 + rr() * 0.05 + sere * 0.04); col.multiplyScalar(0.82 + rr() * 0.3); c.im.setColorAt(n, col);
         n++;
-        if (nf < 40 && rr() < 0.12) { v.y = h; s.set(1, 0.6 + rr() * 0.8, 1); m4.compose(v, q, s); c.fm.setMatrixAt(nf, m4); col.set(LG.pick(rr, [0xffd040, 0xff7a2a, 0xffffff, 0xff4aa0, 0xc070ff])); c.fm.setColorAt(nf, col); nf++; }
+        if (nf < 90 && rr() < 0.1) { v.y = h; s.set(1, 0.6 + rr() * 0.8, 1); m4.compose(v, q, s); c.fm.setMatrixAt(nf, m4); col.set(LG.pick(rr, [0xffd040, 0xff7a2a, 0xffffff, 0xff4aa0, 0xc070ff])); c.fm.setColorAt(nf, col); nf++; }
       }
-      c.im.count = n; c.fm.count = nf;
+      c.n = n; c.im.count = n; c.fm.count = nf;
       c.im.instanceMatrix.needsUpdate = true; if (c.im.instanceColor) c.im.instanceColor.needsUpdate = true;
       c.fm.instanceMatrix.needsUpdate = true; if (c.fm.instanceColor) c.fm.instanceColor.needsUpdate = true;
     }
@@ -594,11 +845,13 @@
       enabled: true,
       update: function (pos) {
         var ccx = Math.floor(pos.x / CH), ccz = Math.floor(pos.z / CH), want = {};
-        for (var dz = -RAD; dz <= RAD; dz++) for (var dx = -RAD; dx <= RAD; dx++) { if (dx * dx + dz * dz > RAD * RAD + 1) continue; want[(ccx + dx) + ',' + (ccz + dz)] = [ccx + dx, ccz + dz]; }
+        for (var dz = -RAD; dz <= RAD; dz++) for (var dx = -RAD; dx <= RAD; dx++) { if (dx * dx + dz * dz > RAD * RAD + 4) continue; want[(ccx + dx) + ',' + (ccz + dz)] = [ccx + dx, ccz + dz]; }
         Object.keys(chunks).forEach(function (k) { if (!want[k]) { chunks[k].im.visible = chunks[k].fm.visible = false; pool.push(chunks[k]); delete chunks[k]; } });
-        var built = 0;
+        var built = 0, first = Object.keys(chunks).length < 24, lack; EYE.value.copy(pos); lack = Object.keys(want).length - Object.keys(chunks).length;
+        // thick near the feet, thinner towards the edge of sight (the clumps are in random order, so any first part is even)
+        Object.keys(chunks).forEach(function (k) { var w = want[k], c = chunks[k], nx = Math.max(0, Math.abs((w[0] + 0.5) * CH - pos.x) - CH / 2), nz = Math.max(0, Math.abs((w[1] + 0.5) * CH - pos.z) - CH / 2), far = Math.hypot(nx, nz); c.im.count = far > 82 ? 0 : Math.min(c.n || 0, Math.ceil(per * (1 - (1 - FAR / per) * sm(26, 62, far)))); });
         Object.keys(want).forEach(function (k) {
-          if (chunks[k] || built > 3) return;
+          if (chunks[k] || (!first && built > (lack > 8 ? 1 : 0))) return;   // the whole field at once on arrival, then only the unseen rim
           var c = pool.pop() || make(); c.im.visible = c.fm.visible = api.enabled; fill(c, want[k][0], want[k][1]); chunks[k] = c; built++;
         });
       },
@@ -612,17 +865,19 @@
 
   /* ---------------------------------------------------------------- rocks scattered on the land */
   LG.buildRocks = function (scene) {
-    var r = K.rng(99), b = LG.Builder();
-    var rock = new THREE.IcosahedronGeometry(1, 2), rp = rock.attributes.position;
-    for (var i = 0; i < rp.count; i++) { var x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), n = 1 + (noise(x * 2 + 5, z * 2 + y) - 0.5) * 0.5; rp.setXYZ(i, x * n, y * n * 0.7, z * n); }
-    rock.computeVertexNormals();
-    for (i = 0; i < 900; i++) {
+    var r = K.rng(99), b = LG.Builder(), spots = [];
+    // two boulders scanned from real ones, centred and scaled to about 2 m across
+    var rocks = [['boulder_lo', 0.8], ['slab_lo', 1.5]].map(function (q) { var g = LG.model(q[0], true).clone(); g.computeBoundingBox(); g.translate(0, -g.boundingBox.max.y / 2, 0); g.scale(q[1], q[1], q[1]); return g; });
+    for (var i = 0; i < 900; i++) {
       var px = (r() - 0.5) * HALF * 1.9, pz = (r() - 0.5) * HALF * 1.9, h = LG.height(px, pz);
       if (LG.water(px, pz) > -999 || LG.roadDist(px, pz) < 6 || Math.hypot(px + 20, pz - 250) < 230) continue;
       var nrm = LG.normalAt(px, pz), s = 0.6 + Math.pow(r(), 3) * (nrm.y < 0.85 ? 7 : 3.5);
       var col = h > 150 ? 0x8a8a90 : Math.hypot(px - 940, pz + 350) < 330 ? 0x2a2420 : px > 450 && pz > 120 ? 0xb08a62 : 0x7a7064;
-      b.add(rock, { c: col, s: LG.S.ROCK, r: 0.9 }, px, h - s * 0.25, pz, r() * 3, r() * 3, r() * 3, s * (0.8 + r() * 0.6), s, s * (0.8 + r() * 0.6));
+      spots.push([Math.floor(px / 400) * 100 + Math.floor(pz / 400), spots.length, col, px, h - s * 0.25, pz, (r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7, s * (0.8 + r() * 0.6), s, s * (0.8 + r() * 0.6), i % 3 ? 0 : 1]);
     }
+    // the same rocks, neighbours kept together in the mesh so LG.Cull can skip the ones out of view
+    spots.sort(function (a, c) { return a[0] - c[0] || a[1] - c[1]; });
+    spots.forEach(function (q) { b.add(rocks[q[12]], { c: q[2], s: LG.S.ROCK, r: 0.9 }, q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11]); });
     var m = b.mesh(LG.mat({ scale: 0.6, bump: 0.08, fade: 120 })); scene.add(m);
     return m;
   };

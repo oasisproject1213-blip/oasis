@@ -7,9 +7,9 @@
    person.hand        right-hand socket (weapons), person.handL (bows, shields)
    person.pose(name, dt, o)   idle | walk | run | sprint | jump | fall | swim | attack | block | dodge |
                               cast | pray | kneel | sit | hit | dead | victory | aim | shoot | talk | carry
-   The King: the son of Indra and a mortal queen. Broad, heavy-shouldered, bare-chested under
-   gold armour plates, a tall kirita crown, moustache, shoulder-length hair, maroon silk dhoti.
-   The Queen: the daughter of Indra and a mortal king. Long-limbed, a gold breastplate over an
+   The King: the son of Indra and a mortal queen. Broad, heavy-shouldered, in a coat of
+   gold plates, a tall kirita crown, moustache, shoulder-length hair, maroon silk dhoti.
+   The Queen: the daughter of Indra and a mortal king. Long-limbed, a coat of gold plates over an
    emerald warrior saree (kachhe drape), a floor-length braid bound in gold, a jewelled tiara.
    Both wear the Shaiva marks: three lines of ash (tripundra) and a rudraksha mala.
    ===================================================================================== */
@@ -56,6 +56,41 @@
     f: { skin: 0xcc9468, silk: 0x0c5a46, silk2: 0xc8102e, gold: 0xffc65a, hair: 0x0c0806, armour: 0xe0b050 }
   };
 
+  /* one length of cloth hung on a chain of joints: a single sheet with soft folds and a gold border, bent with the joints,
+     so no steps or gaps show where one piece ends and the next begins. w0, w1: width at the top and at the hem;
+     out: how far it stands off the back below the shoulders, clear of the armour's bosses */
+  function weave(chain, step, w0, w1, silk, zari, fold, out) {
+    var n = chain.length, R = n * 3, C = 12, W = C + 1, N = (R + 1) * W, pos = new THREE.BufferAttribute(new Float32Array(N * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(N * 3), 3), ia = [], ib = [], i, j;
+    pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
+    for (i = 0; i < R; i++) for (j = 0; j < C; j++) { var k = i * W + j, edge = i === R - 1 || j === 0 || j === C - 1; (edge ? ib : ia).push(k, k + W, k + 1, k + 1, k + W, k + W + 1); }
+    var meshes = [[ia, silk], [ib, zari]].map(function (d) {
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2)); g.setIndex(d[0]);
+      g.boundingSphere = new THREE.Sphere(new V3(0, -step * n * 0.5, 0), step * n * 1.2);
+      return mesh(g, d[1], 0, 0, 0, chain[0]);
+    });
+    var P = [], Y = [], Z = [], X = []; for (i = 0; i <= n; i++) { P.push(0); Y.push(0); Z.push(0); X.push(0); }
+    function cr(A, i, f) { var a = A[Math.max(0, i - 1)], b = A[i], c = A[Math.min(n, i + 1)], d = A[Math.min(n, i + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+    function lay() {
+      var ax = 0, az = 0, i, j, p = pos.array, q = nor.array;
+      for (i = 0; i < n; i++) {
+        if (i) { ax += chain[i].rotation.x; az += chain[i].rotation.z; }
+        X[i + 1] = X[i] + Math.sin(az) * step; Y[i + 1] = Y[i] - Math.cos(ax) * Math.cos(az) * step; Z[i + 1] = Z[i] - Math.sin(ax) * step;
+      }
+      for (i = 0; i <= R; i++) {
+        var t = i / R, s = Math.min(n - 1, (i / 3) | 0), f = i / 3 - s, x = cr(X, s, f), y = cr(Y, s, f), z = cr(Z, s, f), w = w0 + (w1 - w0) * t, d = fold * (0.25 + 0.75 * t), off = (out || 0) * (1 - Math.exp(-t * 11));
+        for (j = 0; j <= C; j++) { var u = j / C * 2 - 1, k = (i * W + j) * 3; p[k] = x + u * w * 0.5; p[k + 1] = y; p[k + 2] = z - u * u * w * 0.07 + Math.cos(u * 9.4) * d - off; }
+      }
+      for (i = 0; i <= R; i++) for (j = 0; j <= C; j++) {
+        var a = (i * W + Math.max(0, j - 1)) * 3, b = (i * W + Math.min(C, j + 1)) * 3, c = (Math.max(0, i - 1) * W + j) * 3, e = (Math.min(R, i + 1) * W + j) * 3, h = (i * W + j) * 3;
+        var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[e], vy = p[c + 1] - p[e + 1], vz = p[c + 2] - p[e + 2];
+        var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        q[h] = nx * l; q[h + 1] = ny * l; q[h + 2] = nz * l;
+      }
+      pos.needsUpdate = nor.needsUpdate = true;
+    }
+    lay(); return { lay: lay, meshes: meshes };
+  }
+
   LG.buildPerson = function (o) {
     o = o || {};
     var f = o.gender === 'f', P = Object.assign({}, PALETTE[f ? 'f' : 'm'], o.palette || {});
@@ -67,6 +102,7 @@
       hair: LG.m(P.hair, { r: 0.45, s: S.HAIR, sc: 6, b: 0.01, fade: 10 }),
       silk: LG.m(P.silk, { r: 0.42, s: S.SILK, sc: 3, b: 0.008, fade: 14, m: 0.15 }),
       silk2: LG.m(P.silk2, { r: 0.5, s: S.SILK, sc: 4, b: 0.006, fade: 14, m: 0.1, side: THREE.DoubleSide }),
+      mantle: LG.m(P.silk, { r: 0.5, s: S.SILK, sc: 4, b: 0.006, fade: 14, m: 0.1, side: THREE.DoubleSide }), zari: LG.m(0xe0a038, { r: 0.5, s: S.SILK, sc: 4, b: 0.006, fade: 14, m: 0.1, side: THREE.DoubleSide }),   // the King's cape and the gold border, seen from both sides
       gold: LG.m(P.gold, { r: 0.22, m: 1, s: S.GOLD, sc: 7, b: 0.01, fade: 12 }),
       armour: LG.m(P.armour, { r: 0.28, m: 0.95, s: S.PLATE, sc: 5, b: 0.012, fade: 14 }),
       gem: LG.m(0xd0102a, { r: 0.1, m: 0.2, e: 0x600010, ei: 0.5 }), gemB: LG.m(0x1050e0, { r: 0.1, m: 0.2, e: 0x001060, ei: 0.5 }), pearl: LG.m(0xf6f0e8, { r: 0.2, m: 0.1 }),
@@ -162,28 +198,38 @@
       mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.05, 4), M.gold, 0, -0.06, 0.108, head.children[0] ? crown : crown);
       mesh(sph(0.012, 1, 1.3, 0.6), M.gem, 0, -0.04, 0.112, crown);
       // jhumka earrings
-      [-1, 1].forEach(function (k) { mesh(new THREE.ConeGeometry(0.014, 0.024, 10, 1, true), M.gold, k * 0.104, 0.05, 0.0, head, PI, 0, 0); mesh(sph(0.005, 1, 1, 1), M.pearl, k * 0.104, 0.034, 0.0, head); });
+      if (!(LG.HEADS && LG.People && LG.People.ready && o.sculpt !== false)) [-1, 1].forEach(function (k) { mesh(new THREE.ConeGeometry(0.014, 0.024, 10, 1, true), M.gold, k * 0.09, 0.05, 0.0, head, PI, 0, 0); mesh(sph(0.005, 1, 1, 1), M.pearl, k * 0.09, 0.034, 0.0, head); });
       // nath (nose ring)
       mesh(new THREE.TorusGeometry(0.012, 0.0015, 4, 16), M.gold, 0.012, 0.068, 0.118, head, 0, PI / 2, 0);
     } else if (ck === 'turban') {
-      mesh(sph(0.135, 1, 0.75, 1.05), M.silk2, 0, -0.02, 0, crown);
-      mesh(new THREE.TorusGeometry(0.12, 0.03, 8, 20), M.silk2, 0, -0.06, 0, crown, PI / 2 + 0.1, 0, 0);
-      mesh(sph(0.015, 1, 1.2, 0.6), M.gem, 0, 0.0, 0.13, crown);
+      // a pagri: a long cloth wound crosswise round the head, clear of the brow, pinned with a jewel, one end hanging behind
+      var tj = LG.PEOPLE_DATA && LG.PEOPLE_DATA[f ? 'f' : 'm'] && LG.PEOPLE_DATA[f ? 'f' : 'm'].joints, ty = (tj ? tj.headC[1] - tj.head[1] : 0.1) - 0.2, tz = tj ? tj.headC[2] - tj.head[2] - 0.012 : 0;
+      var tb = new THREE.SphereGeometry(0.1, 28, 14, 0, PI * 2, 0, PI * 0.52); tb.scale(0.94, 1.02, 1.14); mesh(tb, M.silk2, 0, ty + 0.062, tz, crown, -0.16, 0, 0);
+      for (i = 0; i < 9; i++) {
+        var tk = i / 8, tl = (i % 2 ? 1 : -1) * (0.30 - tk * 0.12), tr = 0.098 + 0.014 * Math.sin(tk * PI * 0.9) - tk * tk * 0.028, wr = [];
+        for (var tq = 0; tq <= 36; tq++) { a = tq / 36 * PI * 2; wr.push([Math.sin(a) * tr * 0.97, Math.sin(a) * tl * 0.1 + Math.cos(a) * 0.016 + Math.sin(a * 3 + i) * 0.0015, Math.cos(a) * tr * 1.14]); }
+        mesh(LG.tube(wr, 0.0165 - tk * 0.002, 48, 8), M.silk2, 0, ty + 0.068 + tk * 0.074, tz, crown).scale.y = 1.0;
+      }
+      mesh(sph(0.036, 1.1, 0.5, 1.1), M.silk2, 0, ty + 0.168, tz - 0.004, crown);
+      mesh(sph(0.011, 1, 1.35, 0.6), M.gem, 0, ty + 0.108, tz + 0.142, crown, -0.2, 0, 0); mesh(new THREE.TorusGeometry(0.0135, 0.0028, 8, 20), M.gold, 0, ty + 0.108, tz + 0.139, crown, -0.2, 0, 0).scale.y = 1.3;
+      var tt = new THREE.PlaneGeometry(0.07, 0.2, 5, 8), tp = tt.attributes.position; for (i = 0; i < tp.count; i++) tp.setZ(i, Math.sin(tp.getX(i) * 130) * 0.006 + (tp.getY(i) + 0.1) * 0.12); tt.computeVertexNormals(); mesh(tt, M.silk2, 0.03, ty - 0.04, tz - 0.135, crown, 0.05, 0, 0.08);
     } else if (ck === 'circlet') {
       mesh(new THREE.TorusGeometry(0.114, 0.006, 6, 28), M.gold, 0, -0.04, -0.01, crown, PI / 2 - 0.12, 0, 0);
     }
-    if (!f && hero) [-1, 1].forEach(function (k) { mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 14), M.gold, k * 0.108, 0.06, 0.0, head, 0, PI / 2, 0); mesh(sph(0.008, 1, 1, 1), M.gem, k * 0.108, 0.04, 0.0, head); });   // kundala earrings
+    var scan = !!(LG.HEADS && LG.People && LG.People.ready && o.sculpt !== false && o.kind !== 'b' && o.face !== null);      // a scanned head has its own ears and earrings (lg/people.js)
+    if (!f && hero && !scan) [-1, 1].forEach(function (k) { mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 14), M.gold, k * 0.094, 0.06, 0.0, head, 0, PI / 2, 0); mesh(sph(0.008, 1, 1, 1), M.gem, k * 0.094, 0.04, 0.0, head); });   // kundala earrings
 
-    // jewellery on the chest: layered necklaces, the rudraksha mala, the sacred thread
+    // jewellery on the chest: layered necklaces, the rudraksha mala, the sacred thread. The armoured wear a coat cut to their body instead (lg/armour.js)
+    var plated = !!(LG.Armour && LG.PEOPLE_DATA && o.kind !== 'b' && o.sculpt !== false && (hero || o.armour)), plain = !!(LG.Armour && LG.PEOPLE_DATA && o.sculpt !== false && o.kind !== 'b');
     var neckY = 0.34;
-    for (i = 0; i < (hero ? 3 : 1); i++) { var r = (f ? 0.11 : 0.13) + i * 0.022; var nk = new THREE.TorusGeometry(r, 0.0055 + (i === 2 ? 0.003 : 0), 6, 30, PI * 1.25); var nm = mesh(nk, i === 2 ? M.pearl : M.gold, 0, neckY - i * 0.035, 0.02, chest, PI / 2 + 0.55, 0, -PI * 0.125 - PI / 2 + PI); nm.rotation.set(-0.9 - i * 0.08, 0, PI * 1.375); }
-    mesh(sph(0.022, 1, 1.4, 0.5), M.gem, 0, neckY - 0.13, f ? 0.11 : 0.142, chest);
+    if (!plated && !plain) for (i = 0; i < (hero ? 3 : 1); i++) { var r = (f ? 0.11 : 0.13) + i * 0.022; var nk = new THREE.TorusGeometry(r, 0.0055 + (i === 2 ? 0.003 : 0), 6, 30, PI * 1.25); var nm = mesh(nk, i === 2 ? M.pearl : M.gold, 0, neckY - i * 0.035, 0.02, chest, PI / 2 + 0.55, 0, -PI * 0.125 - PI / 2 + PI); nm.rotation.set(-0.9 - i * 0.08, 0, PI * 1.375); nm.userData.neckwear = 1; }
+    if (!plain) mesh(sph(0.022, 1, 1.4, 0.5), M.gem, 0, neckY - 0.13, f ? 0.11 : 0.142, chest);
     // rudraksha mala: beads in a long loop
-    for (i = 0; i < 26; i++) { a = i / 26 * PI * 2; var rx = Math.sin(a) * (f ? 0.105 : 0.125), ry = neckY - 0.06 - (1 - Math.cos(a)) * 0.09, rz = Math.cos(a) * 0.07 + (Math.cos(a) > 0 ? (f ? 0.07 : 0.1) : 0) * Math.cos(a); mesh(sph(0.0085, 1, 1, 1), M.rudra, rx, ry, rz, chest); }
-    if (!f) { var th = LG.tube([[0.19, 0.33, 0.05], [0.05, 0.18, 0.15], [-0.12, 0.0, 0.12], [-0.17, -0.18, 0.02]], 0.0035, 20, 4); mesh(th, M.thread, 0, 0, 0, chest); }
+    if (!plain) for (i = 0; i < 26; i++) { a = i / 26 * PI * 2; var rx = Math.sin(a) * (f ? 0.105 : 0.125), ry = neckY - 0.06 - (1 - Math.cos(a)) * 0.09, rz = Math.cos(a) * 0.07 + (Math.cos(a) > 0 ? (f ? 0.07 : 0.1) : 0) * Math.cos(a); mesh(sph(0.0085, 1, 1, 1), M.rudra, rx, ry, rz, chest); }
+    if (!f && !plated && !plain && !o.vest) { var th = LG.tube([[0.19, 0.33, 0.05], [0.05, 0.18, 0.15], [-0.12, 0.0, 0.12], [-0.17, -0.18, 0.02]], 0.0035, 20, 4); mesh(th, M.thread, 0, 0, 0, chest).userData.neckwear = 1; }
     // armour: gold shoulder plates for both; the King's plated belt, the Queen's breastplate
     var shoulderL = grp(chest, 0.2 * (f ? 0.8 : 1), 0.31, 0), shoulderR = grp(chest, -0.2 * (f ? 0.8 : 1), 0.31, 0);
-    if (hero || o.armour) {
+    if ((hero || o.armour) && !plated) {
       [shoulderL, shoulderR].forEach(function (s2, k) {
         var sgn = k ? -1 : 1, pl = new THREE.SphereGeometry(f ? 0.085 : 0.105, 16, 10, 0, PI * 2, 0, PI * 0.5); pl.scale(1.05, 0.75, 1);
         mesh(pl, M.armour, sgn * 0.012, 0.01, 0, s2, 0, 0, -sgn * 0.45);
@@ -191,7 +237,7 @@
         mesh(sph(0.012, 1, 1, 0.6), M.gem, sgn * 0.03, 0.055, 0.03, s2);
       });
     }
-    if (f) {
+    if (plain) { /* no ready-made breastplate or belt */ } else if (f) {
       // breastplate (kavacha) over a silk choli
       var bp = LG.lathe([[0.135, -0.04], [0.15, 0.06], [0.16, 0.16], [0.152, 0.24], [0.13, 0.31], [0.07, 0.36]], 22); bp.scale(1.16, 1, 0.84);
       mesh(bp, M.armour, 0, 0.02, 0, chest);
@@ -243,7 +289,7 @@
     }
     var LL = leg(1), LR = leg(-1);
     // garments
-    var cloth = [];
+    var cloth = [], woven = hero && o.sculpt !== false;      // the gods of the creation keep their own dress
     if (f) {
       // kachhe-drape warrior saree: pleated front fall, wrapped trousers over each leg, a flowing pallu
       [LL, LR].forEach(function (L) {
@@ -257,9 +303,9 @@
       var pp = pg.attributes.position; for (i = 0; i < pp.count; i++) pp.setZ(i, Math.sin(pp.getX(i) * 120) * 0.008);
       pg.computeVertexNormals(); mesh(pg, M.silk2, 0, 0, 0, pleat); cloth.push({ g: pleat, k: 0.6 });
       // the pallu: over the left shoulder, streaming behind
-      var pal = []; var pbase = grp(chest, 0.1, 0.3, -0.06);
-      for (i = 0; i < 6; i++) { var ps = grp(i ? pal[i - 1] : pbase, 0, i ? -0.13 : 0, i ? -0.01 : 0); var pgg = new THREE.PlaneGeometry(0.22 - i * 0.012, 0.14); pgg.translate(0, -0.065, 0); mesh(pgg, M.silk2, 0, 0, 0, ps); if (i === 5) mesh(new THREE.BoxGeometry(0.2, 0.02, 0.006), M.gold, 0, -0.13, 0, ps); pal.push(ps); }
-      cloth.push({ chain: pal, k: 1 });
+      var pal = []; var pbase = hero ? grp(chest, 0.1, 0.3, -0.06) : grp(chest, 0.075, 0.29, -0.118);
+      for (i = 0; i < 6; i++) { var fall = [0, 0, -0.018, -0.044, -0.026, 0.01], ps = grp(i ? pal[i - 1] : pbase, 0, i ? -0.13 : 0, hero ? (i ? -0.01 : 0) : i ? fall[i - 1] : 0); var pgg = hero ? new THREE.PlaneGeometry(0.22 - i * 0.012, 0.14) : new THREE.PlaneGeometry(0.17, 0.13, 8, 1); pgg.translate(0, -0.065, 0); if (!hero) { var pq = pgg.attributes.position; for (var pj = 0; pj < pq.count; pj++) pq.setZ(pj, Math.sin(pq.getX(pj) * 95) * 0.007 + pq.getX(pj) * pq.getX(pj) * 1.2 - pq.getY(pj) / 0.13 * fall[i]); pgg.computeVertexNormals(); } if (!woven) mesh(pgg, M.silk2, 0, 0, 0, ps); if (i === 5 && !woven) mesh(new THREE.BoxGeometry(0.2, 0.02, 0.006), M.gold, 0, -0.13, 0, ps); pal.push(ps); }
+      cloth.push({ chain: pal, k: 1, sheet: woven ? weave(pal, 0.13, 0.2, 0.17, M.silk2, M.zari, 0.008, 0.1) : null });
     } else {
       // dhoti: silk wrap over each thigh with a pleated front fall and a gold zari border; a saffron uttariya
       [LL, LR].forEach(function (L) {
@@ -275,16 +321,16 @@
       // uttariya: a scarf over both shoulders, ends streaming behind
       if (hero || o.scarf) [-1, 1].forEach(function (k) {
         var ch = [], base = grp(chest, k * 0.16, 0.36, -0.05);
-        for (i = 0; i < 7; i++) { var cs = grp(i ? ch[i - 1] : base, 0, i ? -0.12 : 0, i ? -0.012 : 0); var cg = new THREE.PlaneGeometry(0.11, 0.13); cg.translate(0, -0.06, 0); mesh(cg, M.silk2, 0, 0, 0, cs); ch.push(cs); }
-        cloth.push({ chain: ch, k: 1, side: k });
+        for (i = 0; i < 7; i++) { var cs = grp(i ? ch[i - 1] : base, 0, i ? -0.12 : 0, i ? -0.012 : 0); var cg = new THREE.PlaneGeometry(0.11, 0.13); cg.translate(0, -0.06, 0); if (!woven) mesh(cg, M.silk2, 0, 0, 0, cs); ch.push(cs); }
+        cloth.push({ chain: ch, k: 1, side: k, sheet: woven ? weave(ch, 0.12, 0.09, 0.13, M.silk2, M.zari, 0.006) : null });
       });
     }
     // a royal back sash / cape for the hero: the Queen gets a short gold-edged mantle, the King a deep cape
     if (hero) {
       var cape = [], cb = grp(chest, 0, 0.36, -0.1);
-      for (i = 0; i < 7; i++) { var cs2 = grp(i ? cape[i - 1] : cb, 0, i ? -0.15 : 0, 0); var w = (f ? 0.3 : 0.42) + i * 0.025; var cgg = new THREE.PlaneGeometry(w, 0.16, 4, 1); cgg.translate(0, -0.075, 0); var cp = cgg.attributes.position; for (var q = 0; q < cp.count; q++) cp.setZ(q, -Math.pow(cp.getX(q) / w * 2, 2) * 0.03); cgg.computeVertexNormals(); mesh(cgg, f ? M.silk2 : M.silk, 0, 0, 0, cs2); if (i === 6) mesh(new THREE.BoxGeometry(w, 0.025, 0.008), M.gold, 0, -0.15, 0, cs2); cape.push(cs2); }
+      for (i = 0; i < 7; i++) { var cs2 = grp(i ? cape[i - 1] : cb, 0, i ? -0.15 : 0, 0); var w = (f ? 0.3 : 0.42) + i * 0.025; var cgg = new THREE.PlaneGeometry(w, 0.16, 4, 1); cgg.translate(0, -0.075, 0); var cp = cgg.attributes.position; for (var q = 0; q < cp.count; q++) cp.setZ(q, -Math.pow(cp.getX(q) / w * 2, 2) * 0.03); cgg.computeVertexNormals(); if (!woven) mesh(cgg, f ? M.silk2 : M.silk, 0, 0, 0, cs2); if (i === 6 && !woven) mesh(new THREE.BoxGeometry(w, 0.025, 0.008), M.gold, 0, -0.15, 0, cs2); cape.push(cs2); }
       if (f) cape.slice(5).forEach(function (c) { c.visible = false; });
-      cloth.push({ chain: cape, k: 1.2, cape: true });
+      cloth.push({ chain: cape, k: 1.2, cape: true, sheet: woven ? weave(f ? cape.slice(0, 5) : cape, 0.15, f ? 0.3 : 0.4, f ? 0.42 : 0.62, f ? M.silk2 : M.mantle, M.zari, f ? 0.009 : 0.014, 0.115) : null });
     }
     // children wear simple silk; everyone else may hold a staff or nothing
     var J = { root: root, body: body, hips: hips, spine: spine, chest: chest, neck: neck, head: head, crown: crown,
@@ -292,8 +338,15 @@
       hand: AR.sock, handL: AL.sock, M: M, female: f, scale: sc, hipH: hipH * sc };
     var person = new Person(J);
     // the sculpted body (lg/people.js): a skinned, anatomically modelled figure replaces the primitive one
-    if (LG.People && LG.People.ready && o.sculpt !== false) LG.People.dress(person, { kind: o.kind, warpaint: o.warpaint, glowEyes: o.glowEyes, cloth: o.cloth, stubble: o.beard ? 0.8 : null });
-    root.traverse(function (m) { if (m.isMesh) { m.castShadow = true; } });
+    if (LG.People && LG.People.ready && o.sculpt !== false) LG.People.dress(person, { kind: o.kind, warpaint: o.warpaint, glowEyes: o.glowEyes, cloth: o.cloth, stubble: o.beard ? 0.8 : null, face: o.face !== undefined ? o.face : hero ? (f ? 'queen' : 'king') : f ? 'f1' : o.beard ? 'm2' : 'm3', cap: o.cap || ck === 'kirita' || ck === 'turban', faceMark: o.mark === undefined ? (f ? 2 : hero ? 1 : 0) : o.mark, vest: plated ? 2 : f ? 1 : o.vest || 0, vestColor: P.silk2 });
+    if (plated && person.sculpted) {
+      var suit = hero ? { base: M.armour, plate: M.gold, trim: M.gold, gem: f ? M.gemB : M.gem, royal: true, cloth: P.silk } : { plate: M.armour, trim: M.gold, cloth: P.silk2 };
+      LG.Armour.coat(person, suit); LG.Armour.pauldrons(person, suit); if (hero) LG.Armour.mala(person, M.rudra);
+    }
+    else if (plain && person.sculpted && !o.bare) { LG.Armour.necklace(person, M.gold, M.gem); if (!f && !o.vest) LG.Armour.thread(person, M.thread); }
+    if (plain && ck === 'tiara') crown.scale.set(0.8, 1, 0.94); else if (plain && ck === 'kirita') { crown.scale.set(0.88, 0.96, 1.0); crown.position.y -= 0.022; }
+    // buttons and beads thinner than one dot of the sun's shadow picture cast nothing it could show
+    root.traverse(function (m) { if (m.isMesh) { var g = m.geometry; if (!m.isSkinnedMesh && !g.boundingSphere) g.computeBoundingSphere(); m.castShadow = m.isSkinnedMesh || g.boundingSphere.radius * m.scale.x > 0.028; } });
     // a soft divine glow for Indra's child: a warm rim light that follows the hero
     if (hero) { var aura = new THREE.PointLight(0xffd49a, 0.0, 6, 2); aura.position.set(0, 1.6, 0.8); root.add(aura); person.aura = aura; }
     return person;
@@ -349,10 +402,19 @@
       P.tg.y = -0.55;
     },
     block: function (P, t, o) {
+      // on guard: side on, knees bent, the blade across the body (or held back behind a raised shield)
+      var b = Math.sin(t * 2.1), c = Math.sin(t * 1.3 + 1);
       POSES.idle(P, t, o);
-      set(P.tg, 'thL', -0.35, 0, 0.12); set(P.tg, 'thR', 0.25, 0, -0.12); set(P.tg, 'snL', 0.45, 0, 0); set(P.tg, 'snR', 0.35, 0, 0);
-      set(P.tg, 'uaR', -1.25, 0.3, -0.4); set(P.tg, 'faR', -1.4, 0, 0); set(P.tg, 'uaL', -1.0, -0.2, 0.5); set(P.tg, 'faL', -1.5, 0, 0);
-      set(P.tg, 'spine', 0.12, 0.2, 0); P.tg.y = -0.08;
+      set(P.tg, 'hips', 0, 0.3, 0); set(P.tg, 'spine', 0.1 + b * 0.012, 0.12, 0); set(P.tg, 'chest', 0.04 - b * 0.015, 0.1, 0); set(P.tg, 'head', 0.02, -0.46, 0);
+      set(P.tg, 'thL', -0.5 - c * 0.02, -0.12, 0.12); set(P.tg, 'snL', 0.62 + c * 0.03, 0, 0); set(P.tg, 'ftL', -0.1, 0, 0); set(P.tg, 'thR', 0.12, -0.35, -0.2); set(P.tg, 'snR', 0.5 + c * 0.03, 0, 0); set(P.tg, 'ftR', -0.3, 0, 0);
+      if (P.shielded) {
+        set(P.tg, 'uaL', -0.33, -0.05, -0.5); set(P.tg, 'faL', -0.63 + b * 0.02, 0, 0); set(P.tg, 'hdL', -0.03, 0, -0.02);
+        set(P.tg, 'uaR', 0.67, -0.45, 0.03); set(P.tg, 'faR', -1.01 - b * 0.03, -0.08, 0); set(P.tg, 'hdR', -0.5, 0, 0);
+      } else {
+        set(P.tg, 'uaR', 0.21 + b * 0.02, -0.06, -0.23); set(P.tg, 'faR', -1.32 - b * 0.03, 0.03, 0); set(P.tg, 'hdR', -0.13, 0, 0.04);
+        set(P.tg, 'uaL', -0.3, 0.1, 0.1); set(P.tg, 'faL', -1.0 + b * 0.03, 0, 0); set(P.tg, 'hdL', 0.2, 0, 0);
+      }
+      P.tg.y = -0.075 + b * 0.004;
     },
     dodge: function (P, t, o) {
       var k = o.k || 0;  // 0..1 through the roll
@@ -383,6 +445,21 @@
       set(P.tg, 'thL', -1.5, 0, 0.15); set(P.tg, 'thR', -1.5, 0, -0.15); set(P.tg, 'snL', 1.5, 0, 0); set(P.tg, 'snR', 1.5, 0, 0);
       set(P.tg, 'uaL', -0.3, 0, 0.3); set(P.tg, 'uaR', -0.3, 0, -0.3); set(P.tg, 'faL', -1.0, 0, 0); set(P.tg, 'faR', -1.0, 0, 0); set(P.tg, 'head', Math.sin(t * 0.4) * 0.05, Math.sin(t * 0.3) * 0.2, 0);
       P.tg.y = -0.45;
+    },
+    /* daily work: hoeing the beds, sweeping, walking with a water pot on the head */
+    hoe: function (P, t, o) {
+      POSES.idle(P, t, o); var k = 0.5 - 0.5 * Math.cos(t * 2.4);
+      set(P.tg, 'spine', 0.3 + k * 0.22, 0, 0); set(P.tg, 'chest', 0.16 + k * 0.12, 0, 0); set(P.tg, 'head', 0.1, 0, 0);
+      set(P.tg, 'thL', -0.5, 0, 0.12); set(P.tg, 'snL', 0.42, 0, 0); set(P.tg, 'thR', 0.05, 0, -0.1); set(P.tg, 'snR', 0.2, 0, 0);
+      set(P.tg, 'uaR', -1.5 + k * 0.75, 0, -0.1); set(P.tg, 'faR', -0.95 + k * 0.5, 0, 0); set(P.tg, 'uaL', -1.25 + k * 0.7, 0, 0.05); set(P.tg, 'faL', -0.9 + k * 0.45, 0, 0); P.tg.y = -0.05;
+    },
+    sweep: function (P, t, o) {
+      POSES.idle(P, t, o); var k = Math.sin(t * 2.4);
+      set(P.tg, 'spine', 0.34, k * 0.2, 0); set(P.tg, 'chest', 0.16, k * 0.2, 0); set(P.tg, 'head', 0.15, -k * 0.2, 0);
+      set(P.tg, 'uaR', -0.75, 0, -0.25 - k * 0.22); set(P.tg, 'faR', -0.55, 0, 0); set(P.tg, 'uaL', -1.0, 0, 0.1 - k * 0.2); set(P.tg, 'faL', -0.95, 0, 0);
+    },
+    carry: function (P, t, o) {
+      POSES.walk(P, t, o); set(P.tg, 'uaR', -2.5, 0, -0.42); set(P.tg, 'faR', -0.95, 0, 0.35); set(P.tg, 'head', 0, 0, 0); set(P.tg, 'chest', -0.03, 0, 0);
     },
     talk: function (P, t, o) {
       POSES.idle(P, t, o);
@@ -458,6 +535,7 @@
     this.armL.upper.rotation.set(c.uaL[0], c.uaL[1], c.uaL[2]); this.armR.upper.rotation.set(c.uaR[0], c.uaR[1], c.uaR[2]);
     this.armL.fore.rotation.set(c.faL[0], c.faL[1], c.faL[2]); this.armR.fore.rotation.set(c.faR[0], c.faR[1], c.faR[2]);
     this.armL.hand.rotation.set(c.hdL[0], c.hdL[1], c.hdL[2]); this.armR.hand.rotation.set(c.hdR[0], c.hdR[1], c.hdR[2]);
+    if (this.tass) { var aL = LG.PEOPLE_DATA[this.sculpted.kind].joints.aL; this.tass[1].rotation.set(c.thL[0] * 0.92, 0, c.thL[2] - aL); this.tass[-1].rotation.set(c.thR[0] * 0.92, 0, c.thR[2] + aL); }
     this.legL.thigh.rotation.set(c.thL[0], c.thL[1], c.thL[2]); this.legR.thigh.rotation.set(c.thR[0], c.thR[1], c.thR[2]);
     this.legL.shin.rotation.set(c.snL[0], c.snL[1], c.snL[2]); this.legR.shin.rotation.set(c.snR[0], c.snR[1], c.snR[2]);
     this.legL.foot.rotation.set(c.ftL[0] - c.snL[0] * 0.3, 0, 0); this.legR.foot.rotation.set(c.ftR[0] - c.snR[0] * 0.3, 0, 0);
@@ -468,15 +546,18 @@
       if (cl.g) { var th = Math.min(c.thL[0], c.thR[0]); cl.g.rotation.x = Math.min(0, th) * 0.8 - sp * 0.02 + wind * 0.3; return; }
       var stream = Math.min(1.25, sp * 0.13) * cl.k;
       for (var i = 0; i < cl.chain.length; i++) {
-        var tgt = (cl.cape ? 0.06 : 0.12) + stream * (0.35 + i * 0.06) + wind * (1 + i * 0.4) + Math.sin(self.t * 3 + i * 0.7) * 0.03 * (1 + stream * 3);
+        var wave = Math.sin(self.t * (3 + stream * 5) - i * 0.9) * (0.025 + stream * 0.06);   // the whole length lifts from the shoulder; each piece only ripples
+        var tgt = (i === 0 ? 0.08 + stream * 0.72 : 0.012 + stream * 0.035) + wind * (i ? 0.35 : 0.8) + wave;
         if (i === 0) tgt += -c.spine[0] * 0.6 - c.chest[0] * 0.6 + (cl.cape ? 0.15 : 0);
+        if (i === 0) tgt = Math.min(tgt, cl.cape ? 0.95 : 1.1);        // streams out behind, never up over the shoulders
         var r = cl.chain[i].rotation; r.x += (tgt - r.x) * Math.min(1, dt * (8 - i * 0.6));
         r.z = (cl.side ? cl.side * 0.08 : 0) + Math.sin(self.t * 1.7 + i) * 0.04;
       }
+      if (cl.sheet) cl.sheet.lay();
     });
     // the braid swings
     for (var i = 0; i < this.braid.length; i++) {
-      var br = this.braid[i].rotation, tgb = (i === 0 ? 0.35 : 0.06) + Math.min(0.9, sp * 0.06) * (i < 3 ? 1 : 0.3) - (i === 0 ? c.spine[0] + c.chest[0] + c.head[0] : 0) * 0.8;
+      var br = this.braid[i].rotation, tgb = (i === 0 ? 0.3 : 0.03) + Math.min(0.5, sp * 0.05) * (i === 0 ? 1 : 0.07) - (i === 0 ? c.spine[0] + c.chest[0] + c.head[0] + c.lean : 0) * 0.8 + (i ? Math.sin(this.t * 6 - i * 0.7) * Math.min(0.05, sp * 0.005) : 0);   // a heavy plait: it swings back, it never flies
       br.x += (tgb - br.x) * Math.min(1, dt * (9 - i * 0.4)); br.z = Math.sin(this.t * 2.1 + i * 0.6) * 0.04 * (1 + sp * 0.1);
     }
   };

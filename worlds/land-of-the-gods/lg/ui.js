@@ -114,8 +114,8 @@
       (save && save.name ? '<div class="cont"><button class="btn hi" data-a="continue">Continue as ' + esc(save.name) + ' <small>' + esc(LG.p('King') === 'King' && save.gender === 'f' ? 'Queen' : save.gender === 'f' ? 'Queen' : 'King') + ' · ' + Math.round((save.progress || 0) * 100) + '%</small></button><button class="btn ghost" data-a="new">Begin a new life</button></div>' : '') +
       '<form class="who" ' + (save && save.name ? 'hidden' : '') + '><h2>Who will be born of Indra?</h2>' +
       '<label class="name"><span>Your name</span><input maxlength="18" placeholder="Type your name" autocomplete="off" spellcheck="false"></label>' +
-      '<div class="pick"><button type="button" data-g="m" class="card"><b>The Great Demigod King</b><small>Son of Lord Indra and a mortal queen</small><p>Broad and thunder-strong, bare-chested under gold armour, a tall kirita crown and a cape of maroon silk.</p></button>' +
-      '<button type="button" data-g="f" class="card"><b>The Great Demigod Queen</b><small>Daughter of Lord Indra and a mortal king</small><p>Swift and fierce, a gold breastplate over an emerald warrior saree, a jewelled tiara and a braid bound in gold.</p></button></div>' +
+      '<div class="pick"><button type="button" data-g="m" class="card"><b>The Great Demigod King</b><small>Son of Lord Indra and a mortal queen</small><p>Broad and thunder-strong, in a gold coat of plates, a tall kirita crown and a cape of maroon silk.</p></button>' +
+      '<button type="button" data-g="f" class="card"><b>The Great Demigod Queen</b><small>Daughter of Lord Indra and a mortal king</small><p>Swift and fierce, a gold coat of plates over an emerald warrior saree, a jewelled tiara and a braid bound in gold.</p></button></div>' +
       '<p class="vow">Whichever you choose, you are the greatest devotee of Lord Shiva. Your story, your kingdom and your quest for the Trishul are the same.</p>' +
       '<button class="btn hi" type="submit">Begin <kbd>Enter</kbd></button><div class="err"></div></form>';
     var form = el.querySelector('form'), inp = el.querySelector('input');
@@ -185,7 +185,7 @@
       var st = game.regionStatus(R.id);
       info = '<div class="info"><small style="color:' + R.color + '">' + esc(st.label) + '</small><h3>' + esc(R.name) + '</h3><p>' + esc(R.sub) + '</p>' + (st.detail ? '<p class="d">' + st.detail + '</p>' : '') +
         (st.travel ? '<button class="btn hi" data-travel="' + R.id + '">Travel here</button>' : '<p class="muted">Discover or conquer it to travel here.</p>') + '</div>';
-    } else info = '<div class="info"><small>the realm of bhumi</small><h3>Your world</h3><p>Click any place on the map to learn about it. Gold banners are yours, red are hostile, white are sacred places.</p><div class="legend"><span><i class="own"></i>your lands</span><span><i class="foe"></i>hostile</span><span><i class="holy"></i>sacred</span><span><i class="you"></i>you</span><span><i class="goal"></i>objective</span></div></div>';
+    } else info = '<div class="info"><small>the realm of bhumi</small><h3>Your world</h3><p>Click a place to learn about it.</p><div class="legend"><span><i class="own"></i>your lands</span><span><i class="foe"></i>hostile</span><span><i class="holy"></i>sacred</span><span><i class="you"></i>you</span><span><i class="goal"></i>objective</span></div></div>';
     return '<div class="mapwrap"><canvas width="760" height="760"></canvas>' + info + '</div>';
   }
   function drawMap() {
@@ -230,7 +230,7 @@
     }).join('');
     var w = LG.WEAPONS[sel], has = owned.indexOf(sel) >= 0, cl = LG.CLASSES[w.cls];
     var det = '<div class="det" style="--rc:' + LG.RARITY[w.rar].color + '"><small>' + LG.RARITY[w.rar].name + ' · ' + esc(cl.name) + ' · ' + esc(w.god) + '</small><h3>' + (has ? esc(w.name) : 'Undiscovered') + '</h3>' +
-      '<img class="big" src="' + LG.weaponIcon(sel) + '" alt=""><p>' + (has ? esc(w.desc) : 'You have not yet earned this weapon.') + '</p>' +
+      '<img class="big" src="' + LG.weaponIcon(sel) + '" alt=""><p>' + (has ? esc(w.desc) : 'Not earned yet.') + '</p>' +
       '<p class="pow"><b>Power</b> ' + esc(w.power) + '</p>' + (w.cost ? '<p class="pow"><b>Cost</b> ' + w.cost + ' tejas</p>' : '') + '<p class="pow"><b>Where</b> ' + esc(w.where) + '</p>' +
       (has ? (cl.invoked ? '<button class="btn hi" data-equip="astra" data-id="' + sel + '">' + (s.astra === sel ? 'Ready on F' : 'Ready this astra (F)') + '</button>' : cl.tool ? '<p class="muted">Always ready: press G.</p>' : '<button class="btn hi" data-equip="main" data-id="' + sel + '">' + (s.main === sel ? 'In your hand' : 'Take in hand') + '</button><div class="slotset">' + [0, 1, 2, 3].map(function (i) { return '<button class="btn sm" data-slot="' + i + '" data-id="' + sel + '">Slot ' + (i + 1) + '</button>'; }).join('') + '</div>') : '') + '</div>';
     return '<div class="invwrap"><div class="list"><div class="count">' + owned.length + ' of ' + LG.WEAPON_LIST.length + ' divine weapons</div>' + list + '</div>' + det + '</div>';
@@ -251,7 +251,7 @@
     } else if (courtTab === 'army') {
       var cap = game.armyCap();
       body = '<div class="stats"><span><b>' + s.army + '</b>soldiers</span><span><b>' + cap + '</b>barracks hold</span><span><b>' + s.gold + '</b>suvarna</span></div>' +
-        '<p>Soldiers march with you into every battle of conquest. They cost 1 suvarna each a year to keep.</p>' +
+        '<p>Soldiers fight with you in every conquest. Each costs 1 suvarna a year.</p>' +
         '<div class="acts">' + [5, 10, 25].map(function (n) { return '<button class="btn" data-recruit="' + n + '">Recruit ' + n + ' · ' + n * 12 + ' suvarna</button>'; }).join('') + '</div>';
     } else {
       var pr = s.prisoners.map(function (p, i) { return '<div class="pc"><b>' + esc(p.name) + '</b><small>Held since year ' + p.day + (p.told ? ' · has spoken' : '') + '</small><div class="acts">' + (!p.told ? '<button class="btn sm" data-ask="' + i + '">Question</button>' : '') + '<button class="btn sm" data-free="' + i + '">Release</button></div></div>'; }).join('') || '<p class="muted">The dungeon below the palace is empty.</p>';

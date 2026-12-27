@@ -24,7 +24,7 @@
   var BLACKSTONE = { c: 0x1c1c20, s: S.MARBLE, r: 0.22, m: 0.05 }, MARIGOLD = { c: 0xff8a10, r: 0.7, s: S.SILK }, LEAFG = { c: 0x2e6a22, s: S.LEAF, r: 0.8 };
   function gem(c) { return { c: c, e: 0.7, r: 0.12, m: 0.2 }; }
 
-  I.material = function () { return LG.MAT.interior || (LG.MAT.interior = LG.mat({ scale: 1, bump: 0.05, fade: 140, env: 0.22 })); };
+  I.material = function () { return LG.MAT.interior || (LG.MAT.interior = LG.mat({ scale: 1, bump: 0.05, fade: 140, env: 0.3, wear: 0, room: true })); };
   I.reserve = function (x, z, r) { I.reservedR.push([x, z, r]); };
   LG.reserved = function (x, z) { for (var i = 0; i < I.reservedR.length; i++) { var q = I.reservedR[i]; if (Math.hypot(x - q[0], z - q[1]) < q[2]) return true; } return false; };
 
@@ -59,10 +59,12 @@
   }
 
   /* ---------------------------------------------------------------- doors: hinged leaves that block until open */
-  var DOORG = null;
+  var leafG = {};
   var BOOKC = [0x8a1a14, 0x1c2e6a, 0x0e5a3a, 0x6a3a1a, 0xc8a050, 0x4a1a3a];
   function doorLeaf(w, h, heavy, book) {
-    var b = LG.Builder(), lk = heavy ? IRON : TEAK;
+    // leaves of one size share their geometry
+    var key = [w.toFixed(2), h.toFixed(2), heavy ? 1 : 0, book ? 1 : 0].join(), b = LG.Builder();
+    if (leafG[key]) { var same = new THREE.Mesh(leafG[key], LG.MAT.world); same.castShadow = same.receiveShadow = true; same.matrixAutoUpdate = false; return same; }
     if (book) {   // a hinged bookcase: shelves of palm-leaf bundles and bound volumes on both faces
       b.add(LG.box(w, h, 0.5), TEAK, w / 2, h / 2, 0);
       for (var sh = 0; sh < 5; sh++) {
@@ -73,21 +75,15 @@
         });
       }
       b.add(LG.box(0.07, 0.42, 0.22), { c: 0xc8102e, s: S.SILK, r: 0.6, e: 0.06 }, w * 0.62, 0.28 + 3 * (h - 0.4) / 5 + 0.24, 0.17);   // the red-bound manuscript
-      return b.mesh(LG.MAT.world);
+      var bm = b.mesh(LG.MAT.world); leafG[key] = bm.geometry; return bm;
     }
-    b.add(LG.box(w, h, heavy ? 0.16 : 0.1), lk, w / 2, h / 2, 0);
-    // frame rails and panels, brass studs
-    [0.06, h - 0.06, h * 0.5].forEach(function (y) { b.add(LG.box(w, 0.1, heavy ? 0.2 : 0.14), heavy ? IRON : TEAK, w / 2, y, 0); });
-    var rows = Math.round(h / 0.42), cols = Math.max(2, Math.round(w / 0.36));
-    for (var i = 0; i < rows; i++) for (var j = 0; j < cols; j++) { var sg = new THREE.SphereGeometry(heavy ? 0.05 : 0.035, 6, 4); b.add(sg, BRASS, (j + 0.5) * w / cols, (i + 0.5) * h / rows, 0.07); b.add(sg, BRASS, (j + 0.5) * w / cols, (i + 0.5) * h / rows, -0.07); }
-    b.add(new THREE.TorusGeometry(0.09, 0.02, 6, 12), BRASS, w - 0.2, h * 0.48, 0.12); b.add(new THREE.TorusGeometry(0.09, 0.02, 6, 12), BRASS, w - 0.2, h * 0.48, -0.12);
-    if (heavy) for (i = 0; i < 4; i++) b.add(LG.box(w, 0.08, 0.24), BRASS, w / 2, 0.4 + i * (h - 0.8) / 3, 0);
-    var m = b.mesh(LG.MAT.world); return m;
+    LG.doorLeaf(b, w, h, { heavy: heavy });
+    var m = b.mesh(LG.MAT.world); leafG[key] = m.geometry; return m;
   }
   /* a double door in the opening [a..b] of a wall; along 'x' (wall along x, at z=at) or 'z'; swing = +1 opens toward +normal */
   I.door = function (parent, F, along, a, bb, at, y, h, o) {
     o = o || {};
-    var w = (bb - a) / 2, g = { open: 0, want: 0, auto: o.auto !== false, locked: !!o.locked, label: o.label || 'Open the door', msg: o.msg || null, leaves: [], F: F };
+    var w = (bb - a) / 2, g = { open: 0, want: 0, auto: o.auto !== false, locked: !!o.locked, label: o.label || 'Open the door', msg: o.msg || null, leaves: [], F: F, w: bb - a, at: at, hand: !!(o.book || o.heavy), heavy: !!o.heavy };
     [0, 1].forEach(function (k) {
       var piv = new THREE.Group(), leaf = doorLeaf(w - 0.02, h, o.heavy, o.book);
       if (along === 'x') { piv.position.set(k ? bb : a, y, at); if (k) { leaf.rotation.y = PI; } }
@@ -148,6 +144,23 @@
     [-3.3, 3.3].forEach(function (x2) { b.add(LG.lathe([[0.2, 0], [0.22, 0.2], [0.14, 0.4], [0.13, 2.6], [0.2, 2.8], [0.24, 3.0], [0.16, 3.1]], 10), TEAK, x2, fy, 3.3); });
     box(b, TEAK, -3.8, 3.8, fy + 3.1, fy + 3.45, 3.1, 3.5);
     box(b, PLs, -4.0, 4.0, fy + 3.45, H, 3.15, 3.5);
+    // the outside of the back and side walls: painted dado, corner pilasters, a cornice under the roof, framed
+    // jali windows with sills and hoods (no shop shows a blank wall to the street behind it)
+    var DADO = { c: [0x9a4a30, 0x8a5a3a, 0x3a5a6a][kind.length % 3], s: S.PLASTER, r: 0.92 }, TRIMs = { c: 0xf2e8d4, s: S.PLASTER, r: 0.88 }, SILLs = { c: 0xd8c0a0, s: S.SANDSTONE, r: 0.85 };
+    var JAL = { c: 0x3a2a1c, s: S.CARVED, r: 0.8, e: -0.7, eg: 0.5, eh: 1.2 }, JALS = { c: 0x3a2a1c, s: S.CARVED, r: 0.8, e: -0.7, eg: 0.5, eh: 0.9 }, FRM = { c: 0x4a3020, s: S.WOOD, r: 0.7 };
+    box(b, DADO, -4.03, 4.03, fy, fy + 0.8, -3.53, -3.4); [-1, 1].forEach(function (k) { box(b, DADO, Math.min(k * 4.0, k * 4.03), Math.max(k * 4.0, k * 4.03), fy, fy + 0.8, -3.5, 3.5); });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { box(b, TRIMs, q[0] * 3.86 - 0.22, q[0] * 3.86 + 0.22, fy, H - 0.2, q[1] * 3.36 - 0.22, q[1] * 3.36 + 0.22); });
+    box(b, TRIMs, -4.16, 4.16, H - 0.2, H, -3.66, -3.5); box(b, TRIMs, -4.16, 4.16, H - 0.2, H, 3.5, 3.66);
+    [-1, 1].forEach(function (k) { box(b, TRIMs, Math.min(k * 4.0, k * 4.16), Math.max(k * 4.0, k * 4.16), H - 0.2, H, -3.66, 3.66); });
+    [-2.0, 2.0].forEach(function (wx) {   // back: two jali windows
+      box(b, JAL, wx - 0.45, wx + 0.45, fy + 1.6, fy + 2.8, -3.56, -3.5); box(b, FRM, wx - 0.56, wx - 0.45, fy + 1.5, fy + 2.9, -3.6, -3.5); box(b, FRM, wx + 0.45, wx + 0.56, fy + 1.5, fy + 2.9, -3.6, -3.5);
+      box(b, SILLs, wx - 0.7, wx + 0.7, fy + 1.4, fy + 1.5, -3.75, -3.5); box(b, TRIMs, wx - 0.75, wx + 0.75, fy + 2.9, fy + 3.05, -3.8, -3.5);
+      jali(b, FRM, 'x', wx - 0.45, wx + 0.45, fy + 1.6, fy + 2.8, -3.585, 0.05);   // a carved wooden lattice in front of the lamplit room
+    });
+    [-1, 1].forEach(function (k) {   // sides: one high window each
+      var x0 = k * 4.0, x1 = k * 4.06; box(b, JALS, Math.min(x0, x1), Math.max(x0, x1), fy + 2.0, fy + 2.9, -0.5, 0.5); jali(b, FRM, 'z', -0.5, 0.5, fy + 2.0, fy + 2.9, k * 4.085, 0.05);
+      box(b, SILLs, Math.min(x0, k * 4.22), Math.max(x0, k * 4.22), fy + 1.9, fy + 2.0, -0.7, 0.7); box(b, TRIMs, Math.min(x0, k * 4.25), Math.max(x0, k * 4.25), fy + 2.9, fy + 3.05, -0.75, 0.75);
+    });
     // roof slab, parapet, chhajja and a striped cloth awning on poles
     box(b, PLs, -4.3, 4.3, H, H + 0.25, -3.8, 3.8); box(ib, { c: 0x6a3a1a, s: S.WOOD, r: 0.7 }, -3.6, 3.6, H - 0.3, H - 0.05, -3.1, 3.4);
     for (i = 0; i < 6; i++) box(ib, { c: 0x4a2a14, s: S.WOOD, r: 0.7 }, -3.6 + i * 1.44, -3.45 + i * 1.44, H - 0.5, H - 0.3, -3.1, 3.4);
@@ -168,7 +181,7 @@
     room(F, -3.6, 3.6, -3.1, 3.4, gy + fy - 0.3, gy + H - 0.3, T.name);
     I.reserve(x, z, 7.5);
     var m = A.place(scene, b, x, gy, z, rot); var mi = A.place(scene, ib, x, gy, z, rot, I.material());
-    var who = I.npc(scene, F, -1.6, -0.2, fy, 0, { gender: kind === 'flowers' || kind === 'textile' ? 'f' : 'm', hero: false, crown: kind === 'jewels' ? 'turban' : 'none', palette: { skin: [0xa06a42, 0x8a5a3a, 0xb07a52][Math.floor(Math.abs(x)) % 3], silk: T.cloth[0], silk2: T.cloth[1] } }, 'talk', null, { open: true, name: T.name, lines: ['Come in, come in! The finest in all Vajrapuri.', 'For the house of Indra, a fair price.', 'Look, touch, no charge for looking!'] });
+    var who = I.npc(scene, F, -1.6, -0.2, fy, 0, { gender: kind === 'flowers' || kind === 'textile' ? 'f' : 'm', hero: false, crown: kind === 'jewels' ? 'turban' : 'none', palette: { skin: [0xa06a42, 0x8a5a3a, 0xb07a52][Math.floor(Math.abs(x)) % 3], silk: T.cloth[0], silk2: T.cloth[1] } }, 'talk', null, { open: true, name: T.name, lines: ['Come in! Best in the city.', 'A good price for you.', 'Looking is free!'] });
     var p = F.w(0, 1.9); I.trade.push({ x: p[0], z: p[1], y: gy + fy, kind: kind, T: T, npc: who });
     return m;
   };
@@ -187,7 +200,7 @@
       box(b, BRASS, 1.0, 3.3, fy + 3.2, fy + 3.24, 2.6, 2.64);
       for (i = 0; i < 6; i++) b.add(LG.box(0.34, 2.2, 0.02), { c: TX[(i + 3) % 8], s: S.SILK, r: 0.75, w: 0.5 }, 1.2 + i * 0.4, fy + 2.1, 2.62);
     } else if (kind === 'brass') {
-      onShelves(function (x, y, z, s, k) { if (k % 2) b.add(LG.lathe([[0.06, 0], [0.16, 0.08], [0.19, 0.22], [0.1, 0.36], [0.13, 0.42]], 12), (s + k) % 3 ? BRASS : COPPER, x, y, z); else b.add(LG.cyl(0.24, 0.24, 0.02, 20), BRASS, x, y + 0.24, z + 0.1, PI / 2 - 0.25, 0, 0); });
+      onShelves(function (x, y, z, s, k) { var M = [['vase1', 0.6], ['pot1', 0.36], ['vase2', 0.6], ['vase3', 0.42], ['goblets', 0.26], ['vase4', 0.4], ['pot2', 0.2]][(s * 3 + k) % 7]; LG.put(b, M[0], { s: S.GOLD, m: 0.95, r: 0.34, c: 0xffe0b0 }, x, y, z, k * 1.3, M[1]); });
       for (i = 0; i < 5; i++) b.add(LG.lathe([[0.2, 0], [0.22, 0.05], [0.07, 0.15], [0.06, 0.9], [0.18, 1.0], [0.04, 1.05]], 10), BRASS, 1.4 + i * 0.45, fy, -1.9);
       for (i = 0; i < 4; i++) { b.add(LG.lathe([[0.01, 0], [0.12, 0.02], [0.13, 0.2], [0.09, 0.24]], 10), BRASS, -3.1 + i * 0.8, fy + 3.3, 2.0, PI, 0, 0); box(b, IRON, -3.11 + i * 0.8, -3.09 + i * 0.8, fy + 3.3, fy + 3.85, 1.99, 2.01); }
     } else if (kind === 'potter') {
@@ -201,7 +214,7 @@
     } else {
       for (i = 0; i < 7; i++) for (j = 0; j < 22; j++) { var a2 = j / 22 * PI; b.add(new THREE.SphereGeometry(0.06, 6, 5), j % 3 ? MARIGOLD : { c: 0xffe040, r: 0.7 }, -3.2 + i * 0.5 + Math.cos(a2) * 0.18, fy + 3.3 - Math.sin(a2) * 0.9, 2.9); }
       for (i = 0; i < 4; i++) { b.add(LG.cyl(0.32, 0.26, 0.1, 18), BRASS, -3.0 + i * 0.8, fy + 1.05, 1.15); for (j = 0; j < 10; j++) b.add(new THREE.SphereGeometry(0.06, 8, 6), { c: [0xf0b020, 0xffe0a0, 0xe86a20, 0xf8f0e0][i], r: 0.8 }, -3.0 + i * 0.8 + (j % 4 - 1.5) * 0.12, fy + 1.15 + Math.floor(j / 4) * 0.1, 1.15 + (j % 2) * 0.1 - 0.05); }
-      for (i = 0; i < 3; i++) { b.add(LG.cyl(0.35, 0.28, 0.35, 14), { c: 0xa07a4a, s: S.WOOD, r: 0.8 }, 1.6 + i * 0.75, fy + 0.18, -1.9); for (j = 0; j < 12; j++) b.add(new THREE.IcosahedronGeometry(0.07, 0), [MARIGOLD, { c: 0xff3a6a, r: 0.6 }, { c: 0xffffff, r: 0.6 }][i], 1.6 + i * 0.75 + (r() - 0.5) * 0.45, fy + 0.4 + r() * 0.08, -1.9 + (r() - 0.5) * 0.45); }
+      for (i = 0; i < 3; i++) { b.add(LG.cyl(0.35, 0.28, 0.35, 14), { c: 0xa07a4a, s: S.WOOD, r: 0.8 }, 1.6 + i * 0.75, fy + 0.18, -1.9); for (j = 0; j < 12; j++) b.add(i ? LG.bloom() : LG.marigold(), [MARIGOLD, { c: 0xff3a6a, r: 0.7 }, { c: 0xffffff, r: 0.7 }][i], 1.6 + i * 0.75 + (r() - 0.5) * 0.45, fy + 0.4 + r() * 0.08, -1.9 + (r() - 0.5) * 0.45); }
     }
   }
   /* trade: a list of goods, each a small good deed or comfort for the kingdom */
@@ -271,7 +284,7 @@
   /* the temple court of Rudreshwara: prakara walls, a gopuram gateway, a lotus tank and a flower-rangoli pool */
   I.templeCourt = function (scene, x, z, rot, gy) {
     var F = new Frame(x, z, rot, gy), b = LG.Builder(), WL = { c: 0xcfae86, s: S.CARVED, r: 0.85 }, ST = A.STONE;
-    var X = 24, Z0 = -31, Z1 = 33, h = 4.6, t = 1.2;
+    var X = 24, Z0 = -31, Z1 = 41, h = 4.6, t = 1.2;
     // walls with the gopuram passage at the front and a small gate to the ghats at the back
     wallX(b, WL, F, -X, X, Z1 - t, Z1, -0.6, h, [{ a: -2.2, b: 2.2, y0: -0.6, y1: h + 1 }], true);
     wallX(b, WL, F, -X, X, Z0, Z0 + t, -0.6, h, [{ a: -1.5, b: 1.5, y0: -0.6, y1: 3.2 }], true);
@@ -281,15 +294,16 @@
     gopuram(b, 0, -0.6, Z1 - t / 2, 15, 7, WL);
     col(F, -7.5, -2.2, Z1 - t / 2 - 4.65, Z1 - t / 2 + 4.65); col(F, 2.2, 7.5, Z1 - t / 2 - 4.65, Z1 - t / 2 + 4.65);
     // a stone path from the gopuram to the temple steps, and the rangoli pool on the way
-    box(b, ST, -2.0, 2.0, -0.6, 0.12, 17.5, Z1 - t); flo(F, -2.0, 2.0, 17.5, Z1 - t, gy + 0.12);
-    var py = LG.groundY.apply(null, F.w(0, 24.5)) - gy;
-    rangoliPool(scene, b, F, 0, 24.5, 3.4, Math.max(0.1, py));
+    box(b, ST, -3.4, 3.4, -0.6, 0.12, 24.5, Z1 - t); flo(F, -3.4, 3.4, 24.5, Z1 + 4, gy + 0.12); box(b, ST, -2.2, 2.2, -0.6, 0.12, Z1 - t, Z1 + 4.6);
+    [-1, 1].forEach(function (k) { box(b, A.CARVE, k * 3.55 - 0.15, k * 3.55 + 0.15, -0.6, 0.2, 28, Z1 - 5.4); });
+    var py = LG.groundY.apply(null, F.w(11.5, 31.5)) - gy;   // the pool lies beside the way, never on it
+    rangoliPool(scene, b, F, 11.5, 31.5, 3.4, Math.max(0.1, py));
     // the lotus tank along the north side of the court, with floating lamps
     lotusTank(scene, b, F, -18.6, 2.0, 3.6, 11.0);
     // lamp posts along the inside of the walls
-    for (i = 0; i < 6; i++) { var lz = Z0 + 6 + i * 10; [-1, 1].forEach(function (k) { b.add(LG.lathe([[0.3, 0], [0.1, 0.2], [0.08, 1.6], [0.25, 1.7], [0.06, 1.8]], 10), A.CARVE, k * (X - 2.2), LG.groundY.apply(null, F.w(k * (X - 2.2), lz)) - gy, lz); A.lamp(F.x, F.z, F.rot, k * (X - 2.2), LG.groundY.apply(null, F.w(k * (X - 2.2), lz)) + 1.82, lz); }); }
+    for (i = 0; i < 7; i++) { var lz = Z0 + 6 + i * 10; [-1, 1].forEach(function (k) { b.add(LG.lathe([[0.3, 0], [0.1, 0.2], [0.08, 1.6], [0.25, 1.7], [0.06, 1.8]], 10), A.CARVE, k * (X - 2.2), LG.groundY.apply(null, F.w(k * (X - 2.2), lz)) - gy, lz); A.lamp(F.x, F.z, F.rot, k * (X - 2.2), LG.groundY.apply(null, F.w(k * (X - 2.2), lz)) + 1.82, lz); }); }
     A.place(scene, b, x, gy, z, rot);
-    I.reserve(x, z, 44);
+    I.reserve(x, z, 44); var gp = F.w(0, 45); I.reserve(gp[0], gp[1], 11);
   };
   function gopuram(b, x, y, z, w, tiers, look) {
     var d = w * 0.62, pw = 4.4, ph = 6.2, h = 7.5;
@@ -343,27 +357,49 @@
   }
 
   /* ================================================================ every frame */
-  var _v = new V3();
+  var _v = new V3(), lastP = new V3(), pv = 0;
+  /* k: 1 opening (latch, then the hinges), 0 closing (hinges), 2 shut (the leaf meets the frame) */
+  I.doorSound = function (d, k, v) {
+    var A = K.audio, big = d.heavy || d.w > 4;
+    if (k === 2) { A.noise(0.16, { vol: 0.16 * v, freq: big ? 260 : 420, slide: 70 }); A.tone(big ? 62 : 96, 0.2, { vol: 0.14 * v, slide: 44 }); A.noise(0.04, { vol: 0.06 * v, type: 'bandpass', freq: 2600, q: 5, delay: 0.03 }); return; }
+    if (k === 1) { A.noise(0.035, { vol: 0.09 * v, type: 'bandpass', freq: 2300, q: 4 }); A.tone(1450, 0.05, { type: 'triangle', vol: 0.02 * v, slide: 900 }); }
+    var f0 = big ? 74 : 150 + Math.random() * 50;
+    for (var i = 0; i < 3; i++) A.tone(f0 * (1 + i * 0.13), 0.3, { type: 'sawtooth', vol: 0.012 * v, attack: 0.09, slide: f0 * (1.35 - i * 0.2), delay: 0.05 + i * 0.17 });
+    A.noise(0.6, { vol: 0.035 * v, type: 'bandpass', freq: big ? 330 : 620, slide: big ? 520 : 1150, q: 7, attack: 0.12, delay: 0.04 });
+  };
   I.update = function (dt, t, ppos, cam) {
+    if (dt > 0) { var sp = Math.min(30, Math.hypot(ppos.x - lastP.x, ppos.z - lastP.z) / dt); pv += (sp - pv) * Math.min(1, dt * 8); lastP.copy(ppos); }
     if (I.lod) for (var li = 0; li < I.lod.length; li++) I.lod[li](cam);
     I.doors.forEach(function (d) {
-      var dd = Math.hypot(ppos.x - d.x, ppos.z - d.z), near = dd < 3.4 && Math.abs(ppos.y - d.y) < 3;
+      var dd = Math.hypot(ppos.x - d.x, ppos.z - d.z), near = dd < Math.max(3.2, d.w * 0.5 + 1.6) + pv * 0.22 && Math.abs(ppos.y - d.y) < 3, was = d.want;
       if (d.auto) d.want = near ? 1 : 0;
       else if (!near && d.manualT != null) { d.manualT -= dt; if (d.manualT < 0) { d.want = 0; d.manualT = null; } }
-      var o = d.open + (d.want - d.open) * Math.min(1, dt * 2.6);
-      if (Math.abs(o - d.open) > 1e-4) { d.open = o; doorPose(d); }
+      if (d.want && !was) d.was = 0;
+      if (d.want !== d.was) {      // it starts to move: a door swings away from whoever pushes it, with a creak
+        d.was = d.want;
+        if (d.want && d.open < 0.03 && !d.hand) { var F = d.F, lx = (ppos.x - F.x) * F.c - (ppos.z - F.z) * F.s, lz = (ppos.x - F.x) * F.s + (ppos.z - F.z) * F.c; d.swing = (d.along === 'x' ? lz : lx) > d.at ? -1 : 1; }
+        if (dd < 14) I.doorSound(d, d.want, 1 - dd / 16);
+      }
+      if (d.open === d.want) return;
+      // the push builds up, the leaf swings on by its own weight and settles
+      d.vel = (d.vel || 0) + ((d.want - d.open) * (d.heavy ? 14 : 30) - (d.vel || 0) * (d.heavy ? 6.4 : 8.2)) * Math.min(dt, 0.04);
+      d.open += d.vel * Math.min(dt, 0.04);
+      if (d.want === 0 && d.open <= 0.004) { d.open = 0; d.vel = 0; if (dd < 14) I.doorSound(d, 2, 1 - dd / 16); }
+      else if (d.want === 1 && Math.abs(1 - d.open) < 0.002 && Math.abs(d.vel) < 0.01) { d.open = 1; d.vel = 0; }
+      doorPose(d);
     });
     // people inside: only near ones are drawn and animated
     I.npcs.forEach(function (n) {
       // people behind walls are only drawn when the camera is in their building (or close to them)
       var dc = Math.hypot(cam.x - n.x, cam.z - n.z), inB = I.camR && Math.abs(I.camR.x - n.fx) < 0.5 && Math.abs(I.camR.z - n.fz) < 0.5;
-      var near = dc < 55 && (n.open || inB || dc < 14); n.per.root.visible = near; if (!near) return;
+      var near = dc < 95 && (n.open || inB || dc < 34); n.per.root.visible = near; if (!near) return;
       n.t += dt; if (n.talkT > 0) n.talkT -= dt;
       var dp = Math.hypot(ppos.x - n.x, ppos.z - n.z);
       if (dp < 3.2) { var face = Math.atan2(ppos.x - n.x, ppos.z - n.z); n.per.root.rotation.y = K.dampAngle(n.per.root.rotation.y, face, 3, dt); }
       n.per.pose(n.talkT > 0 ? 'talk' : n.pose === 'talk' ? (Math.sin(n.t * 0.35) > 0 ? 'talk' : 'idle') : n.pose, dt, {});
     });
   };
+  var HOUSE_SAY = ['Long live the king and queen!', 'One moment, I am cooking!', 'Thank you for keeping us safe.', 'Shh! The baby is asleep.', 'Bless our home.'];
   /* what the player can do here (offer(label, fn) shows the E prompt) */
   I.interact = function (p, offer, game) {
     var st = game.state, done = false;
@@ -371,20 +407,37 @@
     if (done) return true;
     for (var i = 0; i < I.trade.length; i++) { var sh = I.trade[i]; if (Math.hypot(p.x - sh.x, p.z - sh.z) < 2.6 && Math.abs(p.y - sh.y) < 1.5) { offer('Trade with the ' + sh.T.name.toLowerCase(), function () { I.openTrade(sh, game); }); return true; } }
     var tr = LG.spots.treasury; if (tr && Math.hypot(p.x - tr.x, p.z - tr.z) < 3.5 && Math.abs(p.y - tr.y) < 1.5) {
-      if ((st.tributeDay || 0) !== st.day + ':' + (st.year || 0)) { offer('Count the royal tribute', function () { var g = 120 + Math.round((st.prosperity || 50) * 2.4); st.gold += g; st.tributeDay = st.day + ':' + (st.year || 0); K.hud.toast('The tribute of the provinces: +' + g + ' suvarna'); K.audio.ui(); }); return true; }
+      if ((st.tributeDay || 0) !== st.day + ':' + (st.year || 0)) { offer('Count the royal tribute', function () { var g = 120 + Math.round((st.prosperity || 50) * 2.4); st.gold += g; st.tributeDay = st.day + ':' + (st.year || 0); K.hud.toast('Tribute: +' + g + ' suvarna'); K.audio.ui(); }); return true; }
     }
     var th = LG.spots['throne.hall']; if (th && Math.hypot(p.x - th.x, p.z - th.z) < 2.6 && st.ch > 0) { offer('Hold court from the Simhasana', function () { LG.UI.open('court'); }); return true; }
     var lgs = ['rudra.lingam', 'kula.lingam'];
     for (var li = 0; li < lgs.length; li++) {
       var lg = LG.spots[lgs[li]]; if (lg && Math.hypot(p.x - lg.x, p.z - lg.z) < 3.0 && Math.abs(p.y - lg.y) < 1.5) {
-        offer('Offer abhisheka to the Lingam', function () { st.dharma = Math.min(100, (st.dharma || 0) + 1); st.tejas = Math.min(100, st.tejas + 25); K.hud.say('The priest', 'Om Namah Shivaya. Mahadeva accepts your offering.', 3800); K.audio.ui(); });
+        offer('Offer abhisheka to the Lingam', function () { st.dharma = Math.min(100, (st.dharma || 0) + 1); st.tejas = Math.min(100, st.tejas + 25); K.hud.say('The priest', 'Om Namah Shivaya.', 3800); K.audio.ui(); });
         return true;
       }
+    }
+    // a knock at a house door in the town
+    for (i = 0; i < (LG.houseDoors || []).length; i++) {
+      var hd = LG.houseDoors[i]; if (Math.abs(p.x - hd[0]) > 1.5 || Math.abs(p.z - hd[2]) > 1.5 || Math.abs(p.y - hd[1]) > 1.4) continue;
+      offer('Knock on the door', (function (h) { return function () {
+        [0, 0.17, 0.34].forEach(function (d) { K.audio.noise(0.05, { vol: 0.16, freq: 520, slide: 180, delay: d }); K.audio.tone(170, 0.07, { vol: 0.1, slide: 120, delay: d }); });
+        var now = Date.now(); if (h.busy && now < h.busy) return; h.busy = now + 9000;
+        setTimeout(function () { K.hud.say('From inside', HOUSE_SAY[(h.n = (h.n == null ? h[3] : h.n + 1)) % HOUSE_SAY.length], 3200); }, 900);
+      }; })(hd)); return true;
     }
     for (i = 0; i < I.npcs.length; i++) { var n = I.npcs[i]; if (n.lines && n.per.root.visible && Math.hypot(p.x - n.x, p.z - n.z) < 2.4) { offer('Speak with ' + n.name, function () { K.hud.say(n.name, LG.pick(Math.random, n.lines), 4500); n.talkT = 4; }); return true; } }
     return false;
   };
   /* keep the camera inside the room the player stands in */
+  /* which room the head is in: {R} with its real floor and ceiling heights */
+  I.roomAt = function (tx, ty, tz) {
+    for (var i = 0; i < I.rooms.length; i++) {
+      var R = I.rooms[i], ex = tx - R.x, ez = tz - R.z, lx = ex * R.c - ez * R.s, lz = ex * R.s + ez * R.c;
+      if (lx >= R.x0 - 0.7 && lx <= R.x1 + 0.7 && lz >= R.z0 - 0.7 && lz <= R.z1 + 0.7 && ty >= R.y0 && ty <= R.y1 + 0.3) return R;
+    }
+    return null;
+  };
   I.camClamp = function (tx, ty, tz, cp) {
     I.camR = null;
     for (var i = 0; i < I.rooms.length; i++) {

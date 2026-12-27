@@ -18,7 +18,7 @@
     '<div class="k-ctl"><b>Divine</b><span><kbd>F</kbd> invoke your astra · <kbd>G</kbd> bind with Varuna Pasha · <kbd>1</kbd>-<kbd>4</kbd> weapon slots · <kbd>E</kbd> interact, pray</span></div>' +
     '<div class="k-ctl"><b>Panels</b><span><kbd>M</kbd> map · <kbd>Tab</kbd> armoury · <kbd>H</kbd> royal court · <kbd>J</kbd> chronicle · <kbd>Esc</kbd> pause</span></div>';
 
-  var ctx, look, fx, foes, army, folk, lights, grass, birds, peacocks, cattle, cosmos, elephants = [];
+  var ctx, look, lookOpts, fx, foes, army, folk, lights, grass, birds, peacocks, cattle, cosmos, elephants = [];
   var state, heroM, heroF, hero, player, wmesh = null;
   var game = LG.game = {};
   var uiLocks = {};
@@ -40,50 +40,50 @@
   var HOUSES = ['Kosala', 'Vidarbha', 'Panchala', 'Kalinga', 'Kashi', 'Magadha', 'Avanti', 'Madra', 'Gandhara', 'Anga'];
 
   var CH = [
-    { id: 'thunder', title: 'Born of Thunder', text: 'Vajrapuri wakes. Pray to Mahadeva, protect your people, and receive the gift of your father Indra.',
+    { id: 'thunder', title: 'Born of Thunder', text: 'Pray to Mahadeva. Protect your people. Meet your father, Indra.',
       steps: [
-        { type: 'interact', spot: 'rudra.altar', obj: 'Pray to Mahadeva at the Rudreshwara temple', label: 'Pray to Mahadeva', pose: 'kneel', hold: 3, after: function (done) { shivaSign(); setTimeout(done, 3500); } },
-        { type: 'trial', spot: 'ghat', r: 60, auto: true, raid: 'Rakshasa raid', where: 'the ghats', obj: 'Rakshasas raid the ghats! Defend your people', foes: [['rakshasa', 3], ['asura_raider', 4]], intro: ['A raid on the ghats', 'Rakshasas have crossed the Mandakini to burn the ghats. Defend your people.' + '<br><br>' + 'Strike with <kbd>LMB</kbd>, keep clicking to chain a combo. Hold <kbd>RMB</kbd> to guard: guard just before a blow lands to <b>parry</b>. <kbd>C</kbd> rolls out of the way. <kbd>Q</kbd> locks on.'] },
-        { type: 'event', spot: 'ghat', obj: 'Your father, Indra, is watching', run: function (done) { indraGift(done); } },
-        { type: 'interact', spot: 'throne', obj: 'Take your seat on the throne of Vajrapuri', label: 'Sit on the throne', pose: 'sit', hold: 1.5, after: function (done) { courtIntro(done); } }
+        { type: 'interact', spot: 'rudra.altar', obj: 'Pray at the Rudreshwara temple', label: 'Pray to Mahadeva', pose: 'kneel', hold: 3, after: function (done) { shivaSign(); setTimeout(done, 3500); } },
+        { type: 'trial', spot: 'ghat', r: 60, auto: true, raid: 'Rakshasa raid', where: 'the ghats', obj: 'Drive the rakshasas from the ghats', foes: [['rakshasa', 3], ['asura_raider', 4]], intro: ['A raid on the ghats', 'Rakshasas are attacking your people. Stop them!' + UI.keyHints([['LMB', 'strike'], ['RMB', 'guard'], ['C', 'roll'], ['Q', 'lock on']]) + '<p>Guard just before a hit to <b>parry</b>.</p>'] },
+        { type: 'event', spot: 'ghat', obj: 'Meet your father, Indra', run: function (done) { indraGift(done); } },
+        { type: 'interact', spot: 'throne', obj: 'Sit on your throne', label: 'Sit on the throne', pose: 'sit', hold: 1.5, after: function (done) { courtIntro(done); } }
       ] },
-    { id: 'forest', title: 'The Golden Forest', text: 'Ghoravaktra, lord of the rakshasas, rules the golden forest of Kanakavana. Take it, then climb to the cliff of Vayu.',
+    { id: 'forest', title: 'The Golden Forest', text: 'Win the golden forest from the rakshasas. Then climb to the cliff of Vayu.',
       steps: [
-        { type: 'battle', region: 'kanakavana', obj: 'Conquer Kanakavana from the rakshasa horde', foes: [['rakshasa', 5]], enemyArmy: ['rakshasa', 26], commander: 'ghoravaktra', reward: ['parvatastra'] },
-        { type: 'trial', spot: 'vayu.altar', r: 50, obj: 'Face the trial of Vayu on his windswept cliff', foes: [['wraith', 5]], boss: 'storm', reward: ['vayavyastra', 'suryastra'], god: 'Vayu' }
+        { type: 'battle', region: 'kanakavana', obj: 'Conquer the forest of Kanakavana', foes: [['rakshasa', 5]], enemyArmy: ['rakshasa', 26], commander: 'ghoravaktra', reward: ['parvatastra'] },
+        { type: 'trial', spot: 'vayu.altar', r: 50, obj: 'Win the trial of Vayu on the cliff', foes: [['wraith', 5]], boss: 'storm', reward: ['vayavyastra', 'suryastra'], god: 'Vayu' }
       ] },
-    { id: 'desert', title: 'The Desert Crown', text: 'King Durjaya of Marudesha raids your caravans from his sandstone fort. Humble him, then earn the fire of Agni.',
+    { id: 'desert', title: 'The Desert Crown', text: 'Beat King Durjaya in the desert. Then earn the fire of Agni.',
       steps: [
-        { type: 'battle', region: 'marudesha', obj: 'Conquer Marudesha and humble King Durjaya', foes: [['soldier', 6]], enemyArmy: ['soldier', 34], commander: 'durjaya', reward: ['vijaya'], offer: 'Marudesha' },
-        { type: 'trial', spot: 'agnigiri.altar', r: 50, region: 'agnigiri', obj: 'Survive the trial of fire on Agnigiri', foes: [['flame', 5]], boss: 'warden', reward: ['agneyastra'], god: 'Agni' }
+        { type: 'battle', region: 'marudesha', obj: 'Conquer Marudesha and beat King Durjaya', foes: [['soldier', 6]], enemyArmy: ['soldier', 34], commander: 'durjaya', reward: ['vijaya'], offer: 'Marudesha' },
+        { type: 'trial', spot: 'agnigiri.altar', r: 50, region: 'agnigiri', obj: 'Win the trial of fire on Agnigiri', foes: [['flame', 5]], boss: 'warden', reward: ['agneyastra'], god: 'Agni' }
       ] },
-    { id: 'lake', title: 'Lake of Serpents', text: 'Varuna\'s waters at Nagahrada are guarded by his great Makara. Prove yourself to the lord of the oceans.',
-      steps: [{ type: 'trial', spot: 'nagahrada.altar', r: 70, region: 'nagahrada', obj: 'Defeat the Makara of Nagahrada', foes: [['asura', 3]], boss: 'makara', reward: ['varunastra', 'varuna_pasha', 'nagastra'], god: 'Varuna' }] },
-    { id: 'yama', title: 'The Gate of Yama', text: 'In the southern ravine stands the gate of death. Yama will test your strength, then your wisdom.',
+    { id: 'lake', title: 'Lake of Serpents', text: 'A giant Makara guards the lake of Varuna. Defeat it.',
+      steps: [{ type: 'trial', spot: 'nagahrada.altar', r: 70, region: 'nagahrada', obj: 'Defeat the Makara at the lake', foes: [['asura', 3]], boss: 'makara', reward: ['varunastra', 'varuna_pasha', 'nagastra'], god: 'Varuna' }] },
+    { id: 'yama', title: 'The Gate of Yama', text: 'Go to the gate of Yama in the south. Fight, then answer his questions.',
       steps: [
-        { type: 'trial', spot: 'yamadvara.gate', r: 60, region: 'yamadvara', obj: 'Fight through the Yamadutas at the gate of Yama', foes: [['yamaduta', 4]], boss: 'yama' },
+        { type: 'trial', spot: 'yamadvara.gate', r: 60, region: 'yamadvara', obj: 'Fight at the gate of Yama', foes: [['yamaduta', 4]], boss: 'yama' },
         { type: 'quiz', spot: 'yamadvara.gate', obj: 'Answer the questions of Yama', who: 'Yama, lord of dharma', quiz: 'yama', reward: ['kaladanda'] }
       ] },
-    { id: 'lotus', title: 'Lotus of Creation', text: 'At the lotus lake of Pushkara, Brahma gives his astra only to one who knows when not to use it.',
+    { id: 'lotus', title: 'Lotus of Creation', text: 'Go to the lotus lake and answer Brahma\'s questions.',
       steps: [
-        { type: 'goto', spot: 'pushkara.altar', r: 8, obj: 'Walk the marble path to Brahma\'s lotus pavilion' },
-        { type: 'quiz', spot: 'pushkara.altar', obj: 'Answer the creator', who: 'Brahma, the creator', quiz: 'brahma', reward: ['brahmastra', 'brahmadanda', 'sammohana'] }
+        { type: 'goto', spot: 'pushkara.altar', r: 8, obj: 'Walk to Brahma\'s lotus pavilion' },
+        { type: 'quiz', spot: 'pushkara.altar', obj: 'Answer Brahma\'s questions', who: 'Brahma, the creator', quiz: 'brahma', reward: ['brahmastra', 'brahmadanda', 'sammohana'] }
       ] },
-    { id: 'wheel', title: 'The Wheel of Vishnu', text: 'Asuras have come to Kshira Tirtha, Vishnu\'s isle in the eastern sea. Protect his pilgrims.',
+    { id: 'wheel', title: 'The Wheel of Vishnu', text: 'Asuras attack the island of Vishnu. Protect the pilgrims.',
       steps: [
-        { type: 'trial', spot: 'kshira.altar', r: 60, auto: true, raid: 'Asura raid', where: 'Kshira Tirtha', obj: 'Protect the pilgrims of Kshira Tirtha from the asuras', foes: [['asura_raider', 6], ['asura', 4]], reward: ['sudarshana', 'kaumodaki', 'sharanga', 'nandaka', 'narayanastra', 'garudastra'], god: 'Vishnu' },
-        { type: 'event', spot: 'kshira.altar', obj: 'Indra calls to you once more', run: function (done) { indraSecond(done); } }
+        { type: 'trial', spot: 'kshira.altar', r: 60, auto: true, raid: 'Asura raid', where: 'Kshira Tirtha', obj: 'Protect the pilgrims of Kshira Tirtha', foes: [['asura_raider', 6], ['asura', 4]], reward: ['sudarshana', 'kaumodaki', 'sharanga', 'nandaka', 'narayanastra', 'garudastra'], god: 'Vishnu' },
+        { type: 'event', spot: 'kshira.altar', obj: 'Indra calls you again', run: function (done) { indraSecond(done); } }
       ] },
-    { id: 'kailasa', title: 'Kailasa', text: 'Climb to the snows. At the foot of Kailasa a strange hunter waits. Beyond him is the Trishul.',
+    { id: 'kailasa', title: 'Kailasa', text: 'Climb the snow mountain. The Trishul waits at the top.',
       steps: [
-        { type: 'interact', spot: 'himavat.altar', obj: 'Meditate at the Himavat shrine beside Manasa lake', label: 'Meditate', pose: 'kneel', hold: 4, reward: ['chandrahas', 'parashu'] },
+        { type: 'interact', spot: 'himavat.altar', obj: 'Meditate at the Himavat shrine', label: 'Meditate', pose: 'kneel', hold: 4, reward: ['chandrahas', 'parashu'] },
         { type: 'kirata', spot: 'kailasa.foot', r: 70, obj: 'A hunter blocks the path to Kailasa', boss: 'kirata' },
         { type: 'goto', spot: 'kailasa.summit', r: 30, obj: 'Climb to the summit of Kailasa', final: true }
       ] }
   ];
   var SIDE = [
-    { id: 'durga', title: 'The Mother\'s Hill', spot: 'durga.altar', r: 50, text: 'At Vindhyavasini, the warrior goddess Durga gives her weapons to those who protect her temple.', foes: [['asura', 4], ['asura_raider', 5]], reward: ['durga_trishula', 'durga_khadga', 'durga_dhanush', 'durga_chakra', 'durga_shakti'] },
-    { id: 'skanda', title: 'The Hill of the War God', spot: 'skanda.altar', r: 50, text: 'Kartikeya, commander of the armies of the gods, tests every warrior who climbs his hill.', foes: [['asura', 5], ['rakshasa', 2]], reward: ['vel', 'skanda_shakti'] }
+    { id: 'durga', title: 'The Mother\'s Hill', spot: 'durga.altar', r: 50, text: 'Protect Durga\'s temple and earn her weapons.', foes: [['asura', 4], ['asura_raider', 5]], reward: ['durga_trishula', 'durga_khadga', 'durga_dhanush', 'durga_chakra', 'durga_shakti'] },
+    { id: 'skanda', title: 'The Hill of the War God', spot: 'skanda.altar', r: 50, text: 'Pass the test of Kartikeya, the war god.', foes: [['asura', 5], ['rakshasa', 2]], reward: ['vel', 'skanda_shakti'] }
   ];
   var TOTAL_STEPS = CH.reduce(function (a, c) { return a + c.steps.length; }, 0);
   function progress() { if (!state) return 0; var n = 0; for (var i = 0; i < state.ch && i < CH.length; i++) n += CH[i].steps.length; if (state.ch < CH.length) n += state.step; return Math.min(1, n / TOTAL_STEPS * 0.92 + Math.min(1, (state.weapons.length - 1) / (LG.WEAPON_LIST.length - 1)) * 0.08); }
@@ -105,11 +105,13 @@
   game.armyCap = function () { return 30 + state.build.barracks * 25; };
   game.tributeOf = function (id) { var R = LG.region(id); if (!R || !R.tribute) return 0; var gov = state.children.some(function (c) { return c.gov === id; }); var vas = state.done['vassal-' + id]; return Math.round(R.tribute * (gov ? 1.3 : 1) * (vas ? 0.6 : 1)); };
   game.income = function () { var t = 120 + state.build.granary * 40; state.owned.forEach(function (id) { t += game.tributeOf(id); }); return Math.round(t * (0.6 + state.prosperity / 125)) - state.army; };
+  // the charioteer knows the road to wherever the story leads next, even if you have never been there
+  function nearObjective(R) { var ob = R.x != null && game.objectivePos && game.objectivePos(); return !!ob && Math.hypot(ob.x - R.x, ob.z - R.z) < 220; }
   game.regionStatus = function (id) {
-    var R = LG.region(id), owned = state.owned.indexOf(id) >= 0, visited = state.visited.indexOf(id) >= 0;
+    var R = LG.region(id), owned = state.owned.indexOf(id) >= 0, visited = state.visited.indexOf(id) >= 0 || nearObjective(R);
     if (R.kind === 'capital') return { label: 'your capital', owned: true, travel: true, detail: 'Palace, Rudreshwara temple, ghats, market, barracks.' };
     if (R.kind === 'territory') return owned ? { label: 'your territory', owned: true, travel: true, detail: 'Tribute ' + game.tributeOf(id) + ' suvarna a year.' } : { label: 'hostile territory', hostile: true, travel: visited, detail: 'Enemy strength ' + R.power + '.' };
-    return { label: 'sacred place', travel: visited, detail: visited ? 'You have walked here.' : 'Not yet visited.' };
+    return { label: 'sacred place', travel: visited, detail: state.visited.indexOf(id) >= 0 ? 'You have walked here.' : visited ? 'Your task is here. The royal chariot knows the road.' : 'Not yet visited.' };
   };
   game.buildUp = function (k) { var lv = state.build[k], cost = game.BUILDINGS[k].cost * (lv + 1); if (lv >= 5) return; if (state.gold < cost) { K.hud.toast('Not enough suvarna'); return; } state.gold -= cost; state.build[k]++; if (k === 'temple') state.dharma = Math.min(100, state.dharma + 3); K.audio.success(); K.hud.toast(game.BUILDINGS[k].name + ' raised to level ' + state.build[k]); save(); };
   game.recruit = function (n) { var cost = n * 12; if (state.gold < cost) { K.hud.toast('Not enough suvarna'); return; } if (state.army + n > game.armyCap()) { K.hud.toast('The barracks are full: build them up'); return; } state.gold -= cost; state.army += n; K.audio.coin(); save(); };
@@ -120,14 +122,14 @@
     var gifts = [['a dowry of 600 suvarna', function () { state.gold += 600; }], ['20 soldiers of their house', function () { state.army += 20; }], ['the friendship of their kingdom (+10 prosperity)', function () { state.prosperity = Math.min(100, state.prosperity + 10); }]];
     var gi = Math.floor(r() * gifts.length);
     state.offers.push({ name: name, g: g, title: g === 'f' ? 'Princess' : 'Prince', house: house, gift: gifts[gi][0], gi: gi, special: !!special });
-    K.hud.toast('An alliance is offered: ' + name + ' of ' + house + ' (H · Royal Court)');
+    K.hud.toast('Marriage offer: ' + name + ' of ' + house + ' (press H)');
   }
   game.wed = function (i) {
     var o = state.offers.splice(i, 1)[0]; if (!o) return;
     var gifts = [function () { state.gold += 600; }, function () { state.army = Math.min(game.armyCap() + 20, state.army + 20); }, function () { state.prosperity = Math.min(100, state.prosperity + 10); }];
     gifts[o.gi]();
     state.spouses.push({ name: o.name, g: o.g, title: o.g === 'f' ? 'Queen' : 'Consort', house: o.house, day: state.day });
-    UI.banner('a royal wedding', LG.hero.name + ' & ' + o.name, 'The House of ' + LG.hero.name + ' is joined with ' + o.house, 5000, 'gold');
+    UI.banner('a royal wedding', LG.hero.name + ' & ' + o.name, 'Your house joins ' + o.house, 5000, 'gold');
     K.audio.success(); spawnFamily(); save();
   };
   game.appointGovernor = function (cid) {
@@ -139,7 +141,7 @@
   game.question = function (i) {
     var p = state.prisoners[i]; if (!p) return;
     p.told = true; state.dharma = Math.max(0, state.dharma - 2); var g = 200 + Math.floor(Math.random() * 300); state.gold += g;
-    UI.popup('The prisoner speaks', '<p>' + LG.esc(p.name) + ' breaks the silence and names a hidden treasury. Your men return with <b>' + g + ' suvarna</b>.</p>');
+    UI.popup('The prisoner speaks', '<p>' + LG.esc(p.name) + ' tells you about a hidden treasury. <b>+' + g + ' suvarna</b>.</p>');
     save();
   };
   game.release = function (i) { var p = state.prisoners.splice(i, 1)[0]; if (p) { state.dharma = Math.min(100, state.dharma + 4); K.hud.toast(p.name + ' is released. Dharma rises.'); save(); } };
@@ -157,9 +159,9 @@
       if (state.heir == null) state.heir = c.id;
     });
     if (state.day % 2 === 0 && state.offers.length < 3) offerFrom(LG.pick(Math.random, HOUSES));
-    var msg = 'Tribute and taxes: <b>' + (inc >= 0 ? '+' : '') + inc + ' suvarna</b>. Treasury: ' + state.gold + '.';
-    born.forEach(function (c) { msg += '<br><br>A ' + (c.g === 'f' ? 'daughter' : 'son') + ' is born to ' + LG.esc(c.parent) + ' and ' + LG.esc(LG.hero.name) + ': <b>' + (c.g === 'f' ? 'Princess ' : 'Prince ') + LG.esc(c.name) + '</b>.' + (state.heir === c.id ? ' The court names the child heir.' : ''); });
-    state.children.forEach(function (c) { if (state.day - c.born === 16) msg += '<br><br>' + LG.esc(c.name) + ' comes of age and can now govern a territory.'; });
+    var msg = 'Income: <b>' + (inc >= 0 ? '+' : '') + inc + ' suvarna</b>. Treasury: ' + state.gold + '.';
+    born.forEach(function (c) { msg += '<br><br>A ' + (c.g === 'f' ? 'daughter' : 'son') + ' is born: <b>' + (c.g === 'f' ? 'Princess ' : 'Prince ') + LG.esc(c.name) + '</b>.' + (state.heir === c.id ? ' This child is your heir.' : ''); });
+    state.children.forEach(function (c) { if (state.day - c.born === 16) msg += '<br><br>' + LG.esc(c.name) + ' is grown up and can now govern a territory.'; });
     UI.popup('Year ' + state.day + ' of your reign', msg, null, { kicker: rested ? 'the seasons turn' : 'a year passes' });
     if (born.length) spawnFamily();
     save();
@@ -176,7 +178,7 @@
       if (LG.CLASSES[w.cls].invoked && !state.astra) state.astra = id;
       if (!LG.CLASSES[w.cls].invoked && !LG.CLASSES[w.cls].tool) { var e = state.slots.indexOf(null); if (e >= 0) state.slots[e] = id; }
     });
-    if (!silent && !state.tut.inv) { state.tut.inv = 1; setTimeout(function () { UI.popup('Divine weapons', '<p>Every god keeps weapons of their own. Open the <b>Armoury</b> with <kbd>Tab</kbd> to see them all, take one in hand, put it in a quick slot (<kbd>1</kbd>-<kbd>4</kbd>), or ready an <b>astra</b> for <kbd>F</kbd>.</p><p>Rarity: <span style="color:#d8d2c4">Mortal</span> · <span style="color:#6fc8ff">Celestial</span> · <span style="color:#c58aff">Divine</span> · <span style="color:#ffc85a">Supreme</span> · <span style="color:#e8f6ff">Mahadeva</span></p>'); }, got.length * 3800); }
+    if (!silent && !state.tut.inv) { state.tut.inv = 1; setTimeout(function () { UI.popup('Divine weapons', '<p>Press <kbd>Tab</kbd> to open the <b>Armoury</b>. Pick a weapon for slots <kbd>1</kbd> to <kbd>4</kbd>, and an <b>astra</b> for <kbd>F</kbd>.</p>'); }, got.length * 3800); }
     K.oc.earn(10 * got.length, 'Divine weapon', 'w-' + got.join('-'));
     save();
   }
@@ -192,7 +194,7 @@
     if (cls === 'spear' || cls === 'trident' || cls === 'staff') wmesh.position.set(0, 0, 0);
     wmesh.traverse(function (m) { if (m.isMesh) m.castShadow = true; });
     // one light moves from weapon to weapon (adding or dropping a light recompiles every lit shader in the scene)
-    var gw = LG.WEAPONS[id].glow; glow.w.color.setHex(gw || 0xffffff); glow.w.intensity = gw ? 0.8 : 0; glow.w.position.set(0, 0.6, 0); wmesh.add(glow.w);
+    var gw = LG.WEAPONS[id].glow; glow.w.color.setHex(gw || 0xffffff); glow.wi = gw ? 0.8 : 0;
   }
 
   function keepAuraCounted(h, parent) {
@@ -211,22 +213,22 @@
     LG.hero.name = state.name; LG.hero.gender = g;
     holdWeapon(state.main);
   }
-  var cam = { yaw: PI, pitch: 0.18, dist: 5.6, want: 5.6, pos: new V3(), shake: 0 };
+  var cam = { yaw: PI, pitch: 0.16, dist: 4.3, want: 4.3, reach: 1, pos: new V3(), shake: 0 };
 
-  function spawnAt(p, yaw) { player.pos.set(p.x, LG.ground(p.x, p.z), p.z); player.yaw = yaw || 0; cam.yaw = player.yaw; player.vel.set(0, 0, 0); }
+  function spawnAt(p, yaw) { player.pos.set(p.x, LG.ground(p.x, p.z), p.z); player.yaw = yaw || 0; cam.yaw = player.yaw; player.vel.set(0, 0, 0); player.vault = null; }
 
   var _f = new V3(), _r = new V3(), _t = new V3(), _t2 = new V3();
   function updatePlayer(dt, input, time) {
     var P = player, inp = input;
     var mv = inp.move(), look = inp.look(dt);
     if (!ctx.uiMode) { cam.yaw -= look.x; cam.pitch = LG.clamp(cam.pitch + look.y, -0.5, 1.15); }
-    if (inp.mouse.wheel && !ctx.uiMode) { if (LG.WEAPONS[state.main].cls === 'bow' && P.aim) {} else cam.want = LG.clamp(cam.want + inp.mouse.wheel * 0.6, 2.6, 11); }
+    if (inp.mouse.wheel && !ctx.uiMode) { if (LG.WEAPONS[state.main].cls === 'bow' && P.aim) {} else cam.want = LG.clamp(cam.want + inp.mouse.wheel * 0.5, 2.4, 9); }
     _f.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)); _r.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
     var w = LG.WEAPONS[state.main], cls = LG.CLASSES[w.cls];
     P.t += dt; P.dodgeCd -= dt; P.iframes -= dt; P.shootCd -= dt; P.comboT -= dt; if (P.comboT <= 0 && P.comboHits) { P.comboHits = 0; UI.combo(0); }
     // regen
     state.tejas = Math.min(100, state.tejas + dt * (1.2 + state.build.temple * 0.25) * (P.stride ? 0 : 1));
-    if (P.alive && time - P.lastHurt > 5) state.hp = Math.min(maxHP(), state.hp + dt * 6);
+    if (P.alive && time - P.lastHurt > 4) state.hp = Math.min(maxHP(), state.hp + dt * 9);
     if (!P.alive) { hero.pose('dead', dt, { rate: 6 }); return; }
     var busy = P.state === 'attack' || P.state === 'dodge' || P.state === 'cast' || P.state === 'pray' || P.state === 'sit' || P.state === 'kneel';
     // aiming a bow
@@ -278,9 +280,9 @@
     var poseName = 'idle', poseO = { speed: Math.hypot(P.vel.x, P.vel.z) };
     if (P.state === 'attack') {
       var sw = P.swing, k = P.t / sw.dur;
-      poseName = 'attack'; poseO.move = LG.SWINGS[sw.name]; poseO.k = k; poseO.rate = 22;
+      poseName = 'attack'; poseO.move = LG.SWINGS[sw.name]; poseO.k = k; poseO.rate = 30;
       // a short lunge into the strike
-      if (k > 0.2 && k < 0.5) { P.vel.x += Math.sin(P.yaw) * dt * 30; P.vel.z += Math.cos(P.yaw) * dt * 30; }
+      if (k > 0.22 && k < 0.52) { var lp = sw.name === 'cleave' ? 62 : sw.name === 'thrust' ? 52 : 34; if (P.lock && P.lock.pos.distanceTo(P.pos) < cls.reach * 0.55) lp *= 0.2; P.vel.x += Math.sin(P.yaw) * dt * lp; P.vel.z += Math.cos(P.yaw) * dt * lp; }
       P.vel.x *= Math.exp(-dt * 6); P.vel.z *= Math.exp(-dt * 6);
       if (!sw.hitDone && k >= sw.hit) { sw.hitDone = true; strike(w, cls, sw); }
       if (P.queued && k > 0.62) { P.queued = false; startSwing(w, cls); }
@@ -307,11 +309,25 @@
     P.wasAim = P.aim;
     // integrate
     P.vel.y -= 22 * dt;
-    P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; P.pos.y += P.vel.y * dt;
-    var c = LG.collide(P.pos.x, P.pos.z, 0.42, P.pos.y); P.pos.x = c[0]; P.pos.z = c[1];
+    if (P.vault) { P.vel.set(0, 0, 0); if (!LG.leap(P.vault, P.pos, dt)) { P.vault = null; P.onGround = true; K.audio.thud(0.15); } }
+    else {
+      P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; P.pos.y += P.vel.y * dt;
+      var c = LG.collide(P.pos.x, P.pos.z, 0.42, P.pos.y), hx = c[0] - P.pos.x, hz = c[1] - P.pos.z; P.pos.x = c[0]; P.pos.z = c[1];
+      // walking on against a platform of up to 3.4 m, or jumping at it, climbs it
+      var push = wantV.lengthSq() > 1 && hx * hx + hz * hz > 1e-6 && wantV.x * hx + wantV.z * hz < 0 && !busy && !P.swim;
+      P.pushT = push ? (P.pushT || 0) + dt : 0;
+      if (push && (!P.onGround || P.pushT > 0.22)) { P.pushT = 0; var lg = LG.ledge(P.pos.x, P.pos.z, P.pos.y, wantV.x, wantV.z, 3.4); if (lg) { P.vault = { t: 0, d: 0.6, a: [P.pos.x, P.pos.y, P.pos.z], b: lg }; K.audio.step(); } }
+    }
+    // an elephant is solid: push out of the capsule of its body
+    for (var ei = 0; ei < elephants.length; ei++) {
+      var el = elephants[ei], edx = P.pos.x - el.pos.x, edz = P.pos.z - el.pos.z; if (Math.abs(edx) > 5 || Math.abs(edz) > 5 || P.pos.y > el.pos.y + 3.2) continue;
+      var efx = Math.sin(el.yaw), efz = Math.cos(el.yaw), eu = LG.clamp(edx * efx + edz * efz, -1.3, 2.0), eqx = edx - efx * eu, eqz = edz - efz * eu, eqd = Math.hypot(eqx, eqz) || 0.01;
+      if (eqd < 1.55) { P.pos.x += eqx / eqd * (1.55 - eqd); P.pos.z += eqz / eqd * (1.55 - eqd); }
+    }
     var gy = LG.ground(P.pos.x, P.pos.z, P.pos.y), wl = LG.water(P.pos.x, P.pos.z);
     P.swim = wl > -999 && wl - gy > 1.4;
     if (P.swim) { var sy = wl - 1.25; if (P.pos.y < sy) { P.pos.y += (sy - P.pos.y) * Math.min(1, dt * 6); P.vel.y = 0; P.onGround = true; } }
+    else if (P.vault) P.onGround = false;
     else if (P.pos.y <= gy + 0.02) { if (!P.onGround && P.vel.y < -12) { fx.Psmoke.burst(P.pos, 8, 2, 0xb8a888, 1, 0.6, -0.5); K.audio.thud(0.3); } P.pos.y = gy; P.vel.y = 0; P.onGround = true; }
     else if (P.pos.y - gy < 0.45 && P.vel.y <= 0) { P.pos.y = gy; P.vel.y = 0; P.onGround = true; }
     else P.onGround = false;
@@ -323,6 +339,7 @@
     // animate
     hero.pose(poseName, dt, poseO);
     hero.root.position.copy(P.pos); hero.root.rotation.y = P.yaw;
+    if (P.state === 'attack' && wmesh && wmesh.userData.tip && P.t / P.swing.dur > 0.2 && P.t / P.swing.dur < 0.78) { hero.root.updateMatrixWorld(true); var ta = new V3(0, wmesh.userData.tip * (w.cls === 'blade' ? 0.2 : 0.62), 0), tb = new V3(0, wmesh.userData.tip, 0); trail.push(wmesh.localToWorld(ta), wmesh.localToWorld(tb)); }
     if (wmesh && wmesh.userData.spin) wmesh.userData.spin.rotation.z += dt * 8;
     if (hero.aura) hero.aura.intensity = 0.25 + lights.night * 0.9 + (P.state === 'cast' ? 3 : 0);
   }
@@ -335,15 +352,18 @@
     P.swing = { name: cls.combo[i], dur: cls.dur[i] * (state.done.trishul && w.id === 'trishul' ? 0.85 : 1), hit: cls.hit[i] / cls.dur[i], mult: cls.mult[i], idx: i, hitDone: false };
     P.combo++; P.state = 'attack'; P.t = 0; P.queued = false;
     if (P.lock) P.yaw = Math.atan2(P.lock.pos.x - P.pos.x, P.lock.pos.z - P.pos.z);
-    K.audio.noise(0.18, { vol: 0.07, type: 'bandpass', freq: 1400 + i * 300, slide: 500, verb: false });
+    P.swing.last = i === cls.combo.length - 1; P.swing.wt = WEIGHT[w.cls] == null ? 0.3 : WEIGHT[w.cls]; trail.color(w.glow || 0xffe8c8); trail.life = 0.13 + P.swing.wt * 0.07;
+    var sn = P.swing; setTimeout(function () { if (P.swing === sn && P.state === 'attack') LG.Sfx.swing(LG.clamp(sn.wt + (sn.name === 'cleave' || sn.name === 'smash' ? 0.25 : 0), 0, 1)); }, Math.max(0, (sn.hit * sn.dur - 0.12) * 1000));
   }
-  var DMGBASE = 1;
+  // how heavy each kind of weapon is in the hand
+  var WEIGHT = { blade: 0.25, spear: 0.3, trident: 0.55, thunder: 0.4, staff: 0.5, axe: 0.75, mace: 1, disc: 0.2 }, POWER = { blade: 1, spear: 1.1, trident: 1.5, thunder: 1.4, staff: 1.4, axe: 1.9, mace: 2.3 }, trail = null, slowmo = 0;
   function strike(w, cls, sw) {
     var P = player, base = LG.weaponDamage(w.id) * sw.mult * (1 + state.build.forge * 0.08);
     var reach = cls.reach, arc = cls.arc, origin = _t.copy(P.pos), hits = 0;
     origin.y += 1;
     var tip = _t2.set(P.pos.x + Math.sin(P.yaw) * reach * 0.6, P.pos.y + 1.1, P.pos.z + Math.cos(P.yaw) * reach * 0.6);
-    fx.slash(tip, P.yaw, w.glow || 0xfff0d0, sw.name === 'smash' || sw.name === 'spin');
+    var big = sw.name === 'smash' || sw.name === 'cleave', power = (POWER[w.cls] || 1) * (big ? 1.7 : sw.last ? 1.4 : 1), solid = false, felled = 0, hdir = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), away = new V3();
+    if (sw.name === 'spin') fx.slash(tip, P.yaw, w.glow || 0xfff0d0, true);
     var kind = w.id === 'kaladanda' ? 'death' : w.id === 'trishul' ? 'shiva' : 'blade';
     if (cls.thrown) {
       // discus: thrown, seeks up to four foes and returns to the hand
@@ -360,11 +380,11 @@
     var targets = foes.inRadius(P.pos, reach + 1.2);
     targets.forEach(function (f) {
       var a = Math.abs(LG.wrap(Math.atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z) - P.yaw)), d = Math.hypot(f.pos.x - P.pos.x, f.pos.z - P.pos.z);
-      if (sw.name === 'spin' || a < arc || d < 1.2 + (f.radius || 0)) { if (d < reach + (f.radius || 0.5)) { var crit = Math.random() < 0.12; var dmg = base * (crit ? 1.8 : 1); dmg = foes.damage(f, dmg, P.pos, kind, { push: sw.name === 'smash' ? 9 : 4, stun: w.id === 'durga_trishula' ? 0.8 : 0 }); if (dmg) { hits++; onHitFX(f, dmg, crit); } } }
+      if (sw.name === 'spin' || a < arc || d < 1.2 + (f.radius || 0)) { if (d < reach + (f.radius || 0.5)) { var crit = Math.random() < 0.12; var dmg = base * (crit ? 1.8 : 1); dmg = foes.damage(f, dmg, P.pos, kind, { power: power, push: big ? 9 : 4.5, stun: w.id === 'durga_trishula' ? 0.8 : 0 }); if (dmg) { hits++; if (!f.alive) felled++; if (f.blocked || f.T.armour || f.RO.ar > 0.1) solid = true; away.copy(f.pos).sub(P.pos).setY(0).normalize().addScaledVector(hdir, 0.6).normalize(); if (!f.blocked) fx.hit(_t.set(f.pos.x - away.x * (f.radius || 0.5) * 0.7, f.pos.y + (big ? 1.45 : 1.2) * (f.T.scale || 1), f.pos.z - away.z * (f.radius || 0.5) * 0.7), away, { metal: solid, heavy: big || crit, crit: crit, color: w.rar === 'mortal' ? null : w.glow }); onHitFX(f, dmg, crit); } } }
     });
-    if (army.units.length) army.inRadius(P.pos, reach + 0.6, 'foe').forEach(function (u) { var a = Math.abs(LG.wrap(Math.atan2(u.pos.x - P.pos.x, u.pos.z - P.pos.z) - P.yaw)); if (a < arc + 0.3 || sw.name === 'spin') { army.damage(u, base * 1.5, P.pos); hits++; fx.P.burst(_t.copy(u.pos).setY(u.pos.y + 1.2), 8, 4, 0xffd88a, 0.3, 0.12, 6); } });
+    if (army.units.length) army.inRadius(P.pos, reach + 0.6, 'foe').forEach(function (u) { var a = Math.abs(LG.wrap(Math.atan2(u.pos.x - P.pos.x, u.pos.z - P.pos.z) - P.yaw)); if (a < arc + 0.3 || sw.name === 'spin') { army.damage(u, base * 1.5, P.pos, { pierce: power > 2, push: big ? 1.5 : 1 }); hits++; if (!u.alive) felled += 0.4; if (u.role !== 'archer') solid = true; away.copy(u.pos).sub(P.pos).setY(0).normalize(); fx.hit(_t.copy(u.pos).setY(u.pos.y + 1.2), away, { metal: u.role !== 'archer', heavy: big }); } });
     // weapon powers
-    if (w.cls === 'thunder' && (sw.idx === 1 || sw.idx === 2)) {
+    if (w.cls === 'thunder' && (sw.idx > 0)) {
       var from = new V3(P.pos.x, P.pos.y + 8, P.pos.z), near = foes.inRadius(P.pos, 14).slice(0, 4), prev = new V3(P.pos.x + Math.sin(P.yaw) * 2, P.pos.y + 1, P.pos.z + Math.cos(P.yaw) * 2);
       fx.bolt(from, prev.clone(), 0xcfe8ff, 0.1);
       near.forEach(function (f) { var q = f.pos.clone(); q.y += 1.2; fx.bolt(prev.clone(), q, 0xbfe0ff, 0.07); prev = q; var dd = foes.damage(f, base * 0.9, P.pos, 'thunder', { stun: 0.6 }); if (dd) onHitFX(f, dd, false); });
@@ -379,17 +399,22 @@
       if (w.id === 'parashu') { for (var i = 1; i <= 8; i++) { (function (i) { setTimeout(function () { var lp = P.pos.clone().add(new V3(Math.sin(P.yaw) * i * 2, 0, Math.cos(P.yaw) * i * 2)); lp.y = LG.ground(lp.x, lp.z); fx.Psmoke.burst(lp, 6, 4, 0x8a7a68, 1, 1.2, -1); fx.P.burst(lp, 8, 6, 0xa0d0ff, 0.4, 0.2); foes.inRadius(lp, 2.2).forEach(function (f) { foes.damage(f, base * 0.7, lp, 'axe', { lift: 3 }); }); }, i * 45); })(i); } }
     }
     if (w.id === 'trishul') { fx.P.burst(tip, 40, 10, 0x8ae0ff, 0.6, 0.35, 2); foes.inRadius(tip, 5).forEach(function (f) { foes.damage(f, base * 0.5, P.pos, 'shiva'); }); }
-    if (w.id === 'nandaka' && sw.idx === 2) fx.shoot({ pos: tip.clone(), vel: new V3(Math.sin(P.yaw) * 30, 0, Math.cos(P.yaw) * 30), color: 0x9fc8ff, trail: 0.9, r: 2.2, dmg: base, pierce: true, life: 0.8, kind: 'light' });
-    if (w.id === 'durga_shakti' && sw.idx === 2) fx.shoot({ pos: tip.clone(), vel: new V3(Math.sin(P.yaw) * 26, 0, Math.cos(P.yaw) * 26), color: 0xff8a3a, trail: 0.9, r: 1.6, dmg: base, pierce: true, life: 0.7, kind: 'fire' });
+    if (w.id === 'nandaka' && sw.last) fx.shoot({ pos: tip.clone(), vel: new V3(Math.sin(P.yaw) * 30, 0, Math.cos(P.yaw) * 30), color: 0x9fc8ff, trail: 0.9, r: 2.2, dmg: base, pierce: true, life: 0.8, kind: 'light' });
+    if (w.id === 'durga_shakti' && sw.last) fx.shoot({ pos: tip.clone(), vel: new V3(Math.sin(P.yaw) * 26, 0, Math.cos(P.yaw) * 26), color: 0xff8a3a, trail: 0.9, r: 1.6, dmg: base, pierce: true, life: 0.7, kind: 'fire' });
     if (w.id === 'chandrahas') fx.ring(tip, 0xdfe8ff, 0.5, 3, 0.4);
     if (w.id === 'brahmadanda' && sw.name === 'spin') { fx.ring(P.pos, 0xffe0a0, 0.5, 7, 0.6); foes.inRadius(P.pos, 6).forEach(function (f) { foes.damage(f, base * 0.3, P.pos, 'ward', { push: 14 }); }); }
-    if (hits) { player.hitstop = sw.name === 'smash' ? 0.085 : 0.05; cam.shake = Math.max(cam.shake, 0.18); K.audio.thud(0.35); state.tejas = Math.min(100, state.tejas + hits * 1.2); }
+    if (hits) {
+      // the blade bites: time holds for a breath, longer for a heavy weapon and for a kill, and the view is knocked along the cut
+      player.hitstop = Math.min(0.17, 0.045 + sw.wt * 0.04 + (big ? 0.045 : 0) + Math.min(1, felled) * 0.05); cam.shake = Math.max(cam.shake, big ? 0.42 : 0.16 + sw.wt * 0.12);
+      var kk = (big ? 0.05 : 0.022) + sw.wt * 0.014; cam.kx = (sw.name === 'slash1' ? 1 : sw.name === 'slash2' ? -1 : 0) * kk; cam.ky = (sw.name === 'rise' ? -1 : 0.8) * kk; cam.punch = big ? 5 : 2;
+      LG.Sfx.hit(big || sw.wt > 0.7, solid); state.tejas = Math.min(100, state.tejas + hits * 1.2);
+    }
   }
   var _sv = new V3();
   function screenOf(p) { _sv.copy(p).project(ctx.camera); return [(_sv.x * 0.5 + 0.5) * window.innerWidth, (-_sv.y * 0.5 + 0.5) * window.innerHeight, _sv.z < 1]; }
   function onHitFX(f, dmg, crit) {
     var p = f.pos.clone(); p.y += 1.6 * (f.T.scale || 1);
-    var s = screenOf(p); if (s[2]) UI.num(s[0] + (Math.random() - 0.5) * 30, s[1], dmg, crit ? 'crit' : f.boss ? 'boss' : '');
+    var s = screenOf(p); if (s[2]) UI.num(s[0] + (Math.random() - 0.5) * 30, s[1], dmg, f.blocked ? 'block' : crit ? 'crit' : f.boss ? 'boss' : ''); if (f.blocked === 'broken') K.hud.toast('Shield broken!'); else if (f.blocked && !state.tut.shield) { state.tut.shield = 1; K.hud.toast('Shields stop cuts from the front. Go round, or use a heavy blow.'); }
     player.comboHits++; player.comboT = 2.2; UI.combo(player.comboHits);
     if (crit) cam.shake = Math.max(cam.shake, 0.3);
   }
@@ -409,13 +434,13 @@
     }
     // arrows also strike enemy soldiers
     army.inRadius(P.pos.clone().addScaledVector(dir, 12), 10, 'foe').slice(0, 1).forEach(function (u) { army.damage(u, dmg, P.pos); });
-    K.audio.noise(0.15, { vol: 0.1, type: 'highpass', freq: 2000, slide: 800, verb: false }); K.audio.tone(180, 0.12, { type: 'triangle', vol: 0.06, slide: 90 });
+    LG.Sfx.bow(1); cam.ky = -0.012;
   }
   function invokeAstra() {
-    var id = state.astra; if (!id) { K.hud.toast('No astra ready. Earn one from the gods, then ready it in the Armoury (Tab).'); return; }
+    var id = state.astra; if (!id) { K.hud.toast('No astra ready. Choose one in the Armoury (Tab).'); return; }
     var w = LG.WEAPONS[id], cost = w.cost || 40;
-    if (w.dharma && state.dharma < w.dharma) { K.hud.toast('Your dharma is too low to invoke ' + w.name + ' (' + w.dharma + ' needed)'); return; }
-    if (state.tejas < cost) { K.hud.toast('Not enough tejas: ' + Math.floor(state.tejas) + ' of ' + cost + '. Strike foes and pray at temples.'); K.audio.tone(200, 0.2, { vol: 0.05 }); return; }
+    if (w.dharma && state.dharma < w.dharma) { K.hud.toast(w.name + ' needs ' + w.dharma + ' dharma'); return; }
+    if (state.tejas < cost) { K.hud.toast('Not enough tejas (' + Math.floor(state.tejas) + ' of ' + cost + '). Hit enemies to fill it.'); K.audio.tone(200, 0.2, { vol: 0.05 }); return; }
     state.tejas -= cost;
     player.state = 'cast'; player.t = 0;
     var tgt = player.lock ? player.lock.pos.clone() : null;
@@ -427,12 +452,12 @@
     ctx.stage.grade.uniforms.uFlash.value = 0.25;
   }
   function castPasha() {
-    if (state.tejas < 15) { K.hud.toast('Not enough tejas for the Pasha (15)'); return; }
+    if (state.tejas < 15) { K.hud.toast('Not enough tejas (15 needed)'); return; }
     var f = player.lock || foes.nearest(player.pos, 22); if (!f) return;
     state.tejas -= 15; f.bound = f.boss ? 2.5 : 6; f.stun = 0;
     var a = hero.handL.getWorldPosition(new V3()), b = f.pos.clone(); b.y += 1.2;
     fx.bolt(a, b, 0x6ad8ff, 0.05); fx.ring(f.pos, 0x6ad8ff, 0.5, 2.5, 0.6);
-    K.hud.toast('Bound by the noose of Varuna');
+    K.hud.toast('Enemy bound!');
   }
   // feedback on mistakes: short, specific, never repeated too often
   var hits = [], hintT = -99, lowHint = false;
@@ -441,21 +466,23 @@
     hits.push(t); while (hits.length && t - hits[0] > 6) hits.shift();
     if (heavy && !guarded) hint(t, 'Heavy blows are marked by a red ring: roll out with C');
     else if (hits.length >= 3 && !guarded) hint(t, 'Hold RMB to guard. Guard just as a blow lands to parry and stun');
-    if (!lowHint && state.hp < maxHP() * 0.3 && enc) { lowHint = true; K.hud.toast('Low health: back off and guard. It returns when you stop taking hits'); }
+    if (!lowHint && state.hp < maxHP() * 0.3 && enc) { lowHint = true; K.hud.toast('Low health! Move back and rest'); }
   }
   function onPlayerHit(dmg, src, heavy) {
-    var P = player; if (!P.alive || P.iframes > 0 || cine || P.state === 'sit') return;
+    var P = player; if (!P.alive || P.iframes > 0 || cine || ctx.uiMode || P.state === 'sit') return;   // no wounds while a message covers the screen
     var t = ctx.time;
+    // a breath after every wound: many blades at once must not cut you down before you can answer
+    if (t - P.lastHurt < (heavy ? 0.25 : 0.5)) return;
     if (P.block) {
       var facing = Math.abs(LG.wrap(Math.atan2(src.pos.x - P.pos.x, src.pos.z - P.pos.z) - P.yaw)) < 1.4;
-      if (facing && t - P.blockT < 0.28 && src.T) { src.stun = 1.6; fx.P.burst(_t.copy(P.pos).setY(P.pos.y + 1.3), 24, 8, 0xffe8a0, 0.4, 0.2, 4); fx.ring(P.pos, 0xffe8a0, 0.4, 3, 0.3); K.audio.tone(1800, 0.2, { type: 'triangle', vol: 0.12 }); K.hud.toast('Parry!'); state.tejas = Math.min(100, state.tejas + 8); return; }
-      if (facing) { dmg *= heavy ? 0.45 : 0.2; fx.P.burst(_t.copy(P.pos).setY(P.pos.y + 1.3), 10, 5, 0xffd060, 0.3, 0.12, 4); K.audio.tone(900, 0.1, { type: 'square', vol: 0.05 }); }
+      if (facing && t - P.blockT < 0.28 && src.T) { src.stun = 1.6; fx.P.burst(_t.copy(P.pos).setY(P.pos.y + 1.3), 24, 8, 0xffe8a0, 0.4, 0.2, 4); fx.ring(P.pos, 0xffe8a0, 0.4, 3, 0.3); LG.Sfx.parry(); slowmo = 0.32; cam.punch = 4; fx.hit(_t.copy(P.pos).setY(P.pos.y + 1.3), new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), { metal: true, heavy: true }); K.hud.toast('Parry!'); state.tejas = Math.min(100, state.tejas + 8); return; }
+      if (facing) { dmg *= heavy ? 0.45 : 0.2; fx.P.burst(_t.copy(P.pos).setY(P.pos.y + 1.3), 10, 5, 0xffd060, 0.3, 0.12, 4); LG.Sfx.clang(heavy ? 0.9 : 0.55, heavy); }
     }
     dmg *= state.done.trishul ? 0.5 : 1;
+    dmg *= Math.min(1, 0.85 + 0.06 * (foes.level || 0));      // the first campaigns forgive more; the last ones nothing
     state.hp -= dmg; P.lastHurt = t;
     hintOnHit(t, heavy, !!P.block);
-    ctx.stage.grade.uniforms.uDamage.value = Math.min(1, 0.4 + dmg / 60); cam.shake = Math.max(cam.shake, heavy ? 0.5 : 0.2);
-    K.audio.thud(0.4);
+    ctx.stage.grade.uniforms.uDamage.value = Math.min(1, 0.4 + dmg / 60); cam.shake = Math.max(cam.shake, heavy ? 0.5 : 0.2); if (!P.block) { cam.ky = heavy ? 0.05 : 0.02; if (heavy && src && src.pos) { P.vel.x += (P.pos.x - src.pos.x) * 3; P.vel.z += (P.pos.z - src.pos.z) * 3; } LG.Sfx.hit(!!heavy, false, 0.8); }
     if (state.hp <= 0) die();
   }
   /* a fight the player keeps losing gets a little gentler each time (and says so); winning resets it */
@@ -465,13 +492,13 @@
     var key = state.ch + ':' + state.step, lost = !!enc, rs = raidStep(), raid = rs && rs.raid && (!enc || enc.st === rs) ? rs : null;
     if (lost) stepStarted = false;                 // the fight is not over: it starts again when you return
     if (lost) { if (state.assistKey !== key) { state.assistKey = key; state.assistN = 0; } assist((state.assistN || 0) + 1); }
-    UI.banner('you have fallen', 'Indra\'s blood stirs', 'The gods are not done with you', 3400);
+    UI.banner('you have fallen', 'Rise again', 'The gods bring you back', 3400);
     setTimeout(function () {
       ctx.hud.fade(1);
       setTimeout(function () {
         endEncounter(false);
         var sp = LG.spots['palace.terrace']; spawnAt(sp, 0); P.alive = true; P.state = 'move'; state.hp = maxHP() * 0.6;
-        ctx.hud.fade(0); UI.popup('Revived', '<p>Your divine blood brings you back to Vajrapuri. ' + (state.army > 0 ? 'Your army regroups.' : '') + '</p>' + (raid ? '<p><b>The raiders still terrorise ' + LG.esc(raid.where || 'the land') + '.</b> They are marked in red on your map. Return and drive them out.</p>' : '') + (lost ? '<p>The gods lend you strength: foes in this fight now deal <b>' + Math.round((1 - foes.dmgMul) * 100) + '% less</b> damage' + (foes.maxAttackers < 2 ? ' and attack one at a time' : '') + ' until you win it.</p>' : '') + '<p>Tip: guard with <kbd>RMB</kbd> (just as a blow lands to parry and stun), roll with <kbd>C</kbd> away from red rings, and spend tejas on astras with <kbd>F</kbd>.</p>');
+        ctx.hud.fade(0); UI.popup('Revived', '<p>You are back in Vajrapuri.</p>' + (raid ? '<p>The raiders are still at <b>' + LG.esc(raid.where || 'the land') + '</b>. Follow the red mark on the map.</p>' : '') + (lost ? '<p>The gods help you: enemies now do <b>' + Math.round((1 - foes.dmgMul) * 100) + '% less</b> damage here.</p>' : '') + UI.keyHints([['RMB', 'guard'], ['C', 'roll'], ['F', 'astra']]));
       }, 700);
     }, 2600);
   }
@@ -483,6 +510,7 @@
     lowHint = false;
     var at = stepPos(st), R = st.region ? LG.region(st.region) : null;
     var cx = at ? at.x : R.x, cz = at ? at.z : R.z;
+    foes.level = army.level = Math.max(0, state.ch); foes.level += st.side ? 1 : 0;
     enc = { st: st, list: [], boss: null, commander: null, region: st.region, center: new V3(cx, 0, cz), t: 0, kind: st.type, side: opts.side };
     var ang = Math.atan2(player.pos.x - cx, player.pos.z - cz);
     // trials come in waves: the first band, then the next (or the great foe) once it is nearly cut down. No ambush of everything at once.
@@ -498,10 +526,11 @@
     enc.list.forEach(function (f) { f.forced = true; f.state = 'fight'; });
     if (st.enemyArmy) {
       var n = Math.min(st.enemyArmy[1], 60), allies = Math.min(state.army, 60);
-      for (var i = 0; i < n; i++) { var a = ang + PI + (Math.random() - 0.5) * 1.6, d = 18 + Math.random() * 26; army.spawn('foe', st.enemyArmy[0], cx + Math.sin(a) * d * 0.5 + Math.sin(ang + PI) * 4, cz + Math.cos(a) * d * 0.5 + Math.cos(ang + PI) * 4, ang); }
-      for (i = 0; i < allies; i++) { var b = player.yaw + PI + (Math.random() - 0.5) * 1.8, e = 4 + Math.random() * 14; army.spawn('ally', 'soldier', player.pos.x + Math.sin(b) * e, player.pos.z + Math.cos(b) * e, player.yaw); }
+      // the two hosts face each other in ranks: yours forms up behind you, theirs beyond their captain
+      var fx1 = cx - Math.sin(ang) * 20, fz1 = cz - Math.cos(ang) * 20; army.host('foe', st.enemyArmy[0], n, fx1, fz1, ang);
+      var back = Math.atan2(fx1 - player.pos.x, fz1 - player.pos.z); if (allies) army.host('ally', 'soldier', allies, player.pos.x - Math.sin(back) * 5, player.pos.z - Math.cos(back) * 5, back);
       enc.allies0 = allies;
-      K.audio.tone(146, 2.2, { type: 'sawtooth', vol: 0.08, attack: 0.3, slide: 165 }); K.audio.tone(220, 2.2, { type: 'triangle', vol: 0.06, attack: 0.4, delay: 0.2 });
+      LG.Sfx.horn(1);
     }
     if (enc.boss) UI.banner(enc.boss.boss ? 'a great foe' : '', enc.boss.T.name, '', 3000, 'foe');
     lockMusic('battle');
@@ -526,12 +555,12 @@
     var away = Math.hypot(player.pos.x - enc.center.x, player.pos.z - enc.center.z);
     if (away > (enc.kind === 'battle' ? 320 : 200) && !cine) {
       enc.away = (enc.away || 0) + dt;
-      if (enc.away > 4) { var left = enc.st; endEncounter(false); if (!left.side) stepStarted = false; K.hud.toast(left.raid ? 'You left the fight. The raiders still hold ' + (left.where || 'the place') + '.' : 'You left the fight. Return to take it up again.'); return; }
+      if (enc.away > 4) { var left = enc.st; endEncounter(false); if (!left.side) stepStarted = false; K.hud.toast(left.raid ? 'You left. The raiders are still at ' + (left.where || 'the place') : 'You left the fight. Come back to try again'); return; }
     } else enc.away = 0;
     var foeUnits = army.count('foe');
     if (enc.waves && enc.waves.length && alive.filter(function (f) { return !f.boss; }).length <= 1 && enc.t > 3) {
       enc.waves.shift()(); enc.wave = (enc.wave || 1) + 1;
-      if (!enc.boss || enc.waves.length) K.hud.toast('More foes are coming · wave ' + enc.wave);
+      if (!enc.boss || enc.waves.length) K.hud.toast('Wave ' + enc.wave);
       return;
     }
     if (!alive.length && foeUnits < 4 && enc.t > 2 && !(enc.waves && enc.waves.length)) {
@@ -542,6 +571,7 @@
     }
   }
   function victory(st, res) {
+    slowmo = 0.9;
     K.audio.success();
     if (state.assistN) assist(0);
     if (st.region) { var R = LG.region(st.region); if (state.owned.indexOf(st.region) < 0) state.owned.push(st.region); UI.banner('territory conquered', R.name, 'Tribute: ' + game.tributeOf(st.region) + ' suvarna a year', 5000, 'gold'); state.gold += 300; K.oc.earn(25, 'Conquered ' + R.name, 'conquer-' + st.region); UI.mapDirty(); }
@@ -552,11 +582,11 @@
       var who = st.god;
       setTimeout(function () { godVoice(who, st.reward); afterGrant(); }, 1200);
     } else afterGrant();
-    if (res && res.lost > 0) K.hud.toast(res.lost + ' of your soldiers fell. Recruit more at the Royal Court (H).');
+    if (res && res.lost > 0) K.hud.toast(res.lost + ' soldiers lost. Recruit more in the Royal Court (H)');
   }
   function godVoice(who, reward) {
-    var lines = { Vayu: 'You stood in my storm and did not bend. Take my wind, child of Indra.', Agni: 'You walked through my fire. Carry it now, and burn only what must burn.', Varuna: 'The waters accept you. My astra and my noose are yours.', Vishnu: 'You protected those who could not protect themselves. That is my dharma too. Take my weapons.' };
-    K.hud.say(who, lines[who] || 'You are worthy.', 6000);
+    var lines = { Vayu: 'You stood in my storm. Take my wind.', Agni: 'You walked through my fire. It is yours now.', Varuna: 'Take my astra and my noose.', Vishnu: 'You protected the weak. Take my weapons.' };
+    K.hud.say(who, lines[who] || 'You are worthy.', 4500);
     var col = { Vayu: 0xdfefff, Agni: 0xff7a2a, Varuna: 0x6ad8ff, Vishnu: 0xffd06a }[who] || 0xffffff;
     var beam = lightBeam(player.pos, col, 30); setTimeout(function () { beam.fade = true; }, 4000);
   }
@@ -566,21 +596,21 @@
     enc.waitJudge = true;
     ctx.setUI(true); uiLocks.judge = 1;
     var name = f.T.name.split(',')[0];
-    K.hud.choices('Judgement of ' + name, name + ' kneels before you, defeated. The fate of a conquered lord is yours to decide.', [
-      { label: 'Execute ' + name + ' (dharma falls, the land fears you)' },
-      { label: 'Imprison in the palace dungeon (you may question them later)' },
-      { label: 'Put them to the ordeal of fire to learn their secrets (dharma falls, gold rises)' },
-      { label: 'Exile them beyond the mountains' },
-      { label: 'Pardon them and accept them as a vassal (dharma rises, less tribute)' }
+    K.hud.choices('Judgement of ' + name, name + ' has lost. What will you do?', [
+      { label: 'Execute (lose dharma)' },
+      { label: 'Put in the dungeon (ask questions later)' },
+      { label: 'Trial by fire (gain gold, lose dharma)' },
+      { label: 'Send away forever' },
+      { label: 'Forgive (gain dharma, less tribute)' }
     ], function (i) {
       uiLocks.judge = 0; ctx.setUI(false);
       if (i < 0) i = 1;
       var R = enc.region;
-      if (i === 0) { state.dharma = Math.max(0, state.dharma - 10); state.prosperity = Math.min(100, state.prosperity + 2); f.surrender = false; f.invuln = 0; foes.damage(f, 99999, null, 'judged', { final: true }); fx.dome(f.pos, 0xffe0a0, 4, 0.8); K.hud.say(LG.hero.name, name + ' has met the end that war gives to its makers.', 4000); }
-      else if (i === 1) { state.dharma = Math.max(0, state.dharma - 2); state.prisoners.push({ name: name, day: state.day }); vanish(f); K.hud.toast(name + ' is taken to the dungeon below the Vajra Mahal'); }
-      else if (i === 2) { state.dharma = Math.max(0, state.dharma - 8); var g = 500 + Math.floor(Math.random() * 300); state.gold += g; vanish(f); UI.popup('The ordeal of fire', '<p>Bound by Varuna\'s noose, ' + LG.esc(name) + ' is made to walk the ordeal of fire before your priests. Before the flames reach, the secrets spill out: a hidden treasury, and the paths of their spies.</p><p><b>+' + g + ' suvarna.</b> Your people whisper that their ruler is merciless.</p>', null, { kicker: 'judgement' }); }
-      else if (i === 3) { vanish(f); K.hud.toast(name + ' is driven beyond the mountains, never to return'); }
-      else { state.dharma = Math.min(100, state.dharma + 8); if (R) state.done['vassal-' + R] = 1; vanish(f); K.hud.say(name, 'You are merciful, ' + LG.p('Maharaja') + '. My house will serve yours.', 4500); }
+      if (i === 0) { state.dharma = Math.max(0, state.dharma - 10); state.prosperity = Math.min(100, state.prosperity + 2); f.surrender = false; f.invuln = 0; foes.damage(f, 99999, null, 'judged', { final: true }); fx.dome(f.pos, 0xffe0a0, 4, 0.8); K.hud.say(LG.hero.name, 'It is done.', 4000); }
+      else if (i === 1) { state.dharma = Math.max(0, state.dharma - 2); state.prisoners.push({ name: name, day: state.day }); vanish(f); K.hud.toast(name + ' is in your dungeon now'); }
+      else if (i === 2) { state.dharma = Math.max(0, state.dharma - 8); var g = 500 + Math.floor(Math.random() * 300); state.gold += g; vanish(f); UI.popup('The ordeal of fire', '<p>' + LG.esc(name) + ' is afraid of the fire and tells you every secret.</p><p><b>+' + g + ' suvarna</b>, but your people fear you now.</p>', null, { kicker: 'judgement' }); }
+      else if (i === 3) { vanish(f); K.hud.toast(name + ' is sent away forever'); }
+      else { state.dharma = Math.min(100, state.dharma + 8); if (R) state.done['vassal-' + R] = 1; vanish(f); K.hud.say(name, 'Thank you, ' + LG.p('Maharaja') + '. My people will serve you.', 3500); }
       enc.waitJudge = false; save();
     });
   }
@@ -590,20 +620,20 @@
   var QUIZ = {
     yama: [
       ['What is faster than the wind?', ['The mind', 'Lightning', 'Garuda'], 0],
-      ['What is the greatest wonder?', ['Every day beings die, yet the living think they will live forever', 'The ocean of milk', 'The pillar of fire'], 0],
-      ['What, when given up, makes one loved?', ['Pride', 'Wealth', 'Fear'], 0]
+      ['What is the greatest wonder?', ['People die every day, but we think we live forever', 'The ocean of milk', 'The pillar of fire'], 0],
+      ['What must you give up to be loved?', ['Pride', 'Wealth', 'Fear'], 0]
     ],
     brahma: [
-      ['Your enemy flees and begs for mercy. You hold the Brahmastra. What do you do?', ['Let them go: an astra is not for the defeated', 'Strike, so they never return', 'Threaten them with it'], 0],
-      ['When may the Brahmastra be used?', ['Only against a foe who threatens the world', 'Whenever a battle is hard', 'To show your power'], 0],
-      ['What is creation for?', ['For all beings, not for one', 'For the gods alone', 'For kings'], 0]
+      ['Your enemy gives up. What do you do?', ['Let them go', 'Use the Brahmastra', 'Scare them with it'], 0],
+      ['When may the Brahmastra be used?', ['Only to save the world', 'When a fight is hard', 'To show my power'], 0],
+      ['Who is the world for?', ['For everyone', 'Only for gods', 'Only for kings'], 0]
     ]
   };
   function runQuiz(st, done) {
     var qs = QUIZ[st.quiz], i = 0, right = 0;
     ctx.setUI(true); uiLocks.quiz = 1;
     function ask() {
-      if (i >= qs.length) { uiLocks.quiz = 0; ctx.setUI(false); var pass = right >= 2; if (st.quiz === 'brahma' && right === 3 && state.dharma >= 60) st.reward = st.reward.concat(['brahmashira']); state.dharma = Math.min(100, state.dharma + right * 3); K.hud.say(st.who.split(',')[0], pass ? 'You have answered well. Take what is yours.' : 'You are not ready. Return and think on it.', 5000); if (!pass) { stepStarted = false; quizWait = true; } if (pass) { lightBeam(player.pos, st.quiz === 'yama' ? 0x8a9bff : 0xfff0c0, 30); setTimeout(function () { grant(st.reward); done(); }, 1500); } return; }
+      if (i >= qs.length) { uiLocks.quiz = 0; ctx.setUI(false); var pass = right >= 2; if (st.quiz === 'brahma' && right === 3 && state.dharma >= 60) st.reward = st.reward.concat(['brahmashira']); state.dharma = Math.min(100, state.dharma + right * 3); K.hud.say(st.who.split(',')[0], pass ? 'Good answers. This is yours.' : 'Not yet. Come back and try again.', 5000); if (!pass) { stepStarted = false; quizWait = true; } if (pass) { lightBeam(player.pos, st.quiz === 'yama' ? 0x8a9bff : 0xfff0c0, 30); setTimeout(function () { grant(st.reward); done(); }, 1500); } return; }
       var q = qs[i], order = [0, 1, 2].sort(function () { return Math.random() - 0.5; });
       K.hud.choices(st.who, q[0], order.map(function (k) { return { label: q[1][k] }; }), function (c) { if (c >= 0 && order[c] === q[2]) { right++; K.audio.success(); } else K.audio.tone(160, 0.4, { vol: 0.06 }); i++; setTimeout(ask, 400); });
     }
@@ -613,26 +643,37 @@
   /* ---------------------------------------------------------------- divine apparitions */
   var apparitions = [];
   function apparition(kind, pos, scale) {
-    var pal = kind === 'indra' ? { skin: 0xe8b060, silk: 0xffffff, silk2: 0xffc040, gold: 0xffd060, armour: 0xffd060, hair: 0x2a1a0a } : { skin: 0x8ab0d8, silk: 0xd88a2a, silk2: 0xe8e0d0, gold: 0xe0c070, armour: 0xb8c8d8, hair: 0x1a1410 };
-    var per = LG.buildPerson({ gender: 'm', hero: true, scale: 1, palette: pal, crown: kind === 'indra' ? 'kirita' : 'none' });
-    var col = kind === 'indra' ? 0xffd890 : 0xbfe4ff;
+    var indra = kind === 'indra', col = indra ? 0xffd890 : 0xbfe4ff, per, mats = [], extra = [];
+    if (indra) per = LG.buildPerson({ gender: 'm', hero: true, scale: 1, crown: 'kirita', face: 'king', palette: { skin: 0xc88a50, silk: 0xd8c8a4, silk2: 0xffc040, gold: 0xffc860, armour: 0xffcf70, hair: 0x140c08 } });
+    else {
+      // Mahadeva: his own sculpted body, in a tiger skin, without gold
+      per = LG.buildPerson({ gender: 'm', hero: true, scale: 1, crown: 'none', sculpt: false, palette: { skin: 0x34486a, silk: 0x7a5020, silk2: 0xc8c0b0, gold: 0xc8b080, armour: 0x9aa8c0, hair: 0x0c0c14 } });
+      LG.People.dress(per, { kind: 'S', skin: 0x4a6288, lip: 0x5a3a50, hair: 0x0c0c14, brow: 0x0c0c14, iris: 0x1a1210, cloth: 'short', tiger: true, mark: 1, markGlow: 0xff8a30, sss: 0.8, gaze: 0.2 });
+      var gone = []; per.root.traverse(function (m) { if (m.isMesh && !m.isSkinnedMesh && ['gold', 'armour', 'gem', 'gemB', 'pearl'].some(function (k) { return per.M[k] === m.material; })) gone.push(m); }); gone.forEach(function (m) { m.parent.remove(m); });
+      per.cloth.forEach(function (cl) { if (cl.chain) cl.chain[0].visible = false; if (cl.g) cl.g.visible = false; });
+    }
+    // a real body of light and gold: it gathers out of the air, then stands there solid
+    var own = [per.sculpted.skin, per.sculpted.head, per.sculpted.hair, per.sculpted.cloth].concat(Object.keys(per.M).map(function (k) { return per.M[k]; }));
+    per.root.traverse(function (m) { if (!m.isMesh) return; m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; if (m.userData.lods) { m.geometry = m.userData.lods[0]; m.onBeforeRender = function () {}; } if (own.indexOf(m.material) < 0) extra.push(m); else if (mats.indexOf(m.material) < 0) mats.push(m.material); });
+    mats.forEach(function (m) { m.userData.e0 = m.emissive.clone(); m.transparent = true; m.opacity = 0; });
     var gm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1, transparent: true, opacity: 0, depthWrite: false, roughness: 0.3 });
-    per.root.traverse(function (m) { if (m.isMesh) { m.material = gm; m.castShadow = false; } });
-    var face = LG.glowSprite(0xffffff, 0.9, 0); face.position.set(0, 0.1, 0.15); per.head.add(face); face.material.depthTest = false;
+    var face = LG.glowSprite(0xffffff, indra ? 1.5 : 1.9, 0); face.position.set(0, 0.1, -0.35); per.head.add(face);
     var halo = new THREE.Mesh(new THREE.PlaneGeometry(kind === 'shiva' ? 3.2 : 1.6, kind === 'shiva' ? 3.2 : 1.6), new THREE.MeshBasicMaterial({ map: kind === 'shiva' ? LG.fireRingTex() : LG.haloTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     halo.position.set(0, kind === 'shiva' ? -0.6 : 0.1, -0.3); per.head.add(halo);
     if (kind === 'shiva') { var tri = LG.weaponMesh('trishul'); tri.rotation.x = PI / 2; per.hand.add(tri); var moon = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 24, PI * 1.1), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); moon.position.set(0.06, 0.3, 0.04); moon.rotation.z = 2.2; per.head.add(moon); var jt = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), gm); jt.scale.set(1, 1.6, 1); jt.position.y = 0.28; per.head.add(jt); }
     else { var vj = LG.weaponMesh('vajra'); vj.rotation.x = PI / 2; per.hand.add(vj); }
-    per.root.scale.setScalar(scale); per.root.position.copy(pos); ctx.scene.add(per.root);
+    per.root.scale.setScalar(scale); per.root.position.copy(pos); per.root.rotation.y = Math.atan2(player.pos.x - pos.x, player.pos.z - pos.z); ctx.scene.add(per.root);
     if (per.aura) { per.root.remove(per.aura); per.aura = null; }
-    var a = { per: per, gm: gm, face: face, halo: halo, light: { col: col, d: scale * 6, pos: new V3(pos.x, pos.y + scale * 1.2, pos.z + scale * 0.5), intensity: 0 }, t: 0, life: 1e9, k: 0, kind: kind, fadeOut: false };
+    var a = { per: per, gm: gm, mats: mats, extra: extra, col: new THREE.Color(col), face: face, halo: halo, light: { col: col, d: scale * 6, pos: new V3(pos.x, pos.y + scale * 1.2, pos.z + scale * 0.5), intensity: 0 }, t: 0, life: 1e9, k: 0, kind: kind, fadeOut: false };
     apparitions.push(a); return a;
   }
   function updateApparitions(dt) {
     for (var i = apparitions.length - 1; i >= 0; i--) {
       var a = apparitions[i]; a.t += dt;
       a.k = a.fadeOut ? Math.max(0, a.k - dt * 0.6) : Math.min(1, a.k + dt * 0.5);
-      a.gm.opacity = a.k * 0.55; a.face.material.opacity = a.k; a.halo.material.opacity = a.k * 0.9; a.light.intensity = a.k * 4;
+      a.gm.opacity = a.k * 0.55; a.face.material.opacity = a.k * 0.42;
+      var show = LG.smooth(0, 0.8, a.k), warm = 0.9 * (1 - LG.smooth(0.3, 1, a.k)) + 0.07;
+      a.mats.forEach(function (m) { m.opacity = show; m.transparent = show < 1; m.emissive.copy(a.col).multiplyScalar(warm).add(m.userData.e0); }); a.extra.forEach(function (m) { m.visible = a.k > 0.7; }); a.halo.material.opacity = a.k * 0.9; a.light.intensity = a.k * 4;
       a.halo.rotation.z += dt * 0.2;
       a.per.pose(a.kind === 'shiva' ? 'victory' : 'cast', dt, { k: 1, rate: 3 });
       if (a.fadeOut && a.k <= 0) { ctx.scene.remove(a.per.root); apparitions.splice(i, 1); }
@@ -653,6 +694,13 @@
     _gc.sort(function (a, b) { return a.d - b.d; });
     glow.L.forEach(function (l, i) { var g = _gc[i]; if (!g) { l.intensity = 0; return; } l.color.setHex(g.col); l.intensity = g.i; l.distance = g.r; l.decay = g.dc; l.position.set(g.x, g.y, g.z); });
   }
+  /* the weapon's own glow follows it from outside the hand. In the hand it dropped out of the light count whenever the
+     hero was hidden (camera against a wall) or the weapon was thrown, and every lit shader was built again. */
+  function placeWeaponGlow() {
+    var on = glow.wi && wmesh && hero.root.visible; for (var q = wmesh; on && q && q !== hero.root; q = q.parent) on = q.visible;
+    glow.w.intensity = on ? glow.wi : 0; if (!on) return;
+    wmesh.updateWorldMatrix(true, false); glow.w.position.set(0, 0.6, 0).applyMatrix4(wmesh.matrixWorld);
+  }
   var beams = [];
   function lightBeam(p, col, h) {
     var m = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, h * 10, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -669,46 +717,60 @@
     fx.P.burst(new V3(alt.x, alt.y + 1.5, alt.z), 80, 4, 0xbfe4ff, 2, 0.3, -1.5);
     lightBeam(new V3(alt.x, alt.y, alt.z), 0xbfe4ff, 20);
     K.audio.thud(1); setTimeout(function () { K.audio.noise(2.5, { vol: 0.3, freq: 300, slide: 60 }); }, 600);
-    K.hud.say('A voice in the stone', 'Child of thunder. Your path ends on my mountain. Walk it with an open heart.', 6500);
+    K.hud.say('A voice in the stone', 'Child of thunder, come to my mountain.', 6500);
     state.tejas = 100;
   }
+  /* the view turns by itself to someone who appears in the sky, holds them in the frame for s seconds and then comes back */
+  var gaze = null, _g = new V3();
+  /* a place in the sky at d metres from the player, towards (x,z) or as near to that as nothing (temples, towers, walls) stands in between */
+  function inTheOpen(x, z, d, up) {
+    var px = player.pos.x, pz = player.pos.z, ey = player.pos.y + 1.6, a0 = Math.atan2(x - px, z - pz), best = null, bs = -1e9;
+    for (var i = 0; i < 24; i++) {
+      var a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * PI / 12, qx = px + Math.sin(a) * d, qz = pz + Math.cos(a) * d, y = Math.max(player.pos.y, LG.height(qx, qz)) + up, s = -i * 0.02;
+      for (var k = 0; k < 3; k++) s += LG.camReach(px, ey, pz, qx, y + k * 9, qz, true);
+      (LG.tall || []).forEach(function (T) { var ux = T.x - px, uz = T.z - pz, t = LG.clamp((ux * Math.sin(a) + uz * Math.cos(a)) / d, 0, 1), dd = Math.hypot(ux - Math.sin(a) * d * t, uz - Math.cos(a) * d * t); if (t > 0 && dd < T.r + 7 && Math.hypot(ux, uz) > T.r * 0.6) s -= 3; });
+      if (s > bs) { bs = s; best = new V3(qx, y, qz); }
+    }
+    return best;
+  }
+  function gazeAt(a, s) { gaze = { a: a, t: 0, s: s, k: 0 }; }
   function indraGift(done) {
     cine = true;
-    var g = LG.spots.ghat, pos = new V3(g.x + 40, g.y + 10, g.z);
-    var a = apparition('indra', pos, 18);
+    var g = LG.spots.ghat, pos = inTheOpen(g.x + 40, g.z, 44, 10);
+    var a = apparition('indra', pos, 18); gazeAt(a, 14.5);
     for (var i = 0; i < 5; i++) (function (i) { setTimeout(function () { fx.bolt(new V3(pos.x + (Math.random() - 0.5) * 60, pos.y + 90, pos.z + (Math.random() - 0.5) * 60), new V3(g.x + (Math.random() - 0.5) * 40, g.y, g.z + (Math.random() - 0.5) * 40), 0xcfe8ff, 0.2); K.audio.noise(1.2, { vol: 0.3, freq: 2500, slide: 120 }); }, 600 + i * 700); })(i);
-    var lines = [['Indra', 'My ' + LG.p('child') + '. You were born of my blood and raised by mortals, and you defended them well.'], ['Indra', 'You pray to Shiva, not to me. I am not angry. Even I bow to Mahadeva.'], ['Indra', 'Take my Vajra, my bow and my astra. Win the right to stand before him.']];
-    lines.forEach(function (l, i) { setTimeout(function () { K.hud.say(l[0], l[1], 5200); }, 1500 + i * 5400); });
-    setTimeout(function () { grant(['vajra', 'indradhanush', 'indrastra']); holdWeapon('vajra'); state.astra = 'indrastra'; lightBeam(player.pos, 0xcfe8ff, 30); }, 1500 + 3 * 5400);
-    setTimeout(function () { a.fadeOut = true; cine = false; UI.popup('The gifts of Indra', '<p>The <b>Vajra</b> is in your hand: every second and third strike calls lightning that leaps between foes. <b>Indradhanush</b> waits in slot 3: hold <kbd>RMB</kbd> to aim, <kbd>LMB</kbd> to shoot.</p><p><b>Indrastra</b> is ready on <kbd>F</kbd>. Astras cost <b>tejas</b>, the blue bar: it fills over time, when you strike, and when you pray.</p>' + UI.keyHints([['1', 'Vajra'], ['2', 'Khadga'], ['3', 'Indradhanush'], ['F', 'Indrastra'], ['X', 'Divine Stride']]), function () { state.slots = ['vajra', 'khadga', 'indradhanush', null]; done(); }); }, 1500 + 3 * 5400 + 2500);
+    var lines = [['Indra', 'My ' + LG.p('child') + '. You protected your people well.'], ['Indra', 'You pray to Shiva. That is good. I bow to him too.'], ['Indra', 'Take my Vajra, my bow and my astra.']];
+    lines.forEach(function (l, i) { setTimeout(function () { K.hud.say(l[0], l[1], 3600); }, 1500 + i * 3800); });
+    setTimeout(function () { grant(['vajra', 'indradhanush', 'indrastra']); holdWeapon('vajra'); state.astra = 'indrastra'; lightBeam(player.pos, 0xcfe8ff, 30); }, 1500 + 3 * 3800);
+    setTimeout(function () { a.fadeOut = true; cine = false; UI.popup('The gifts of Indra', '<p>The <b>Vajra</b> calls lightning when you strike. <b>Astras</b> are great powers. They use <b>tejas</b>, the blue bar.</p>' + UI.keyHints([['1', 'Vajra'], ['2', 'sword'], ['3', 'bow (hold RMB to aim)'], ['F', 'astra'], ['X', 'fast dash']]), function () { state.slots = ['vajra', 'khadga', 'indradhanush', null]; done(); }); }, 1500 + 3 * 3800 + 2500);
   }
   function courtIntro(done) {
     offerFrom('Kosala', true);
-    UI.popup('The throne of Vajrapuri', '<p>From your throne you rule a kingdom. Open the <b>Royal Court</b> with <kbd>H</kbd> at any time:</p><ul><li><b>Dynasty</b>: accept marriage alliances, raise children, name your heir and make them governors.</li><li><b>Kingdom</b>: territories pay tribute every year. Build up the barracks, temple, granaries and forge.</li><li><b>Army</b>: recruit soldiers to march with you into battles of conquest.</li></ul><p>An alliance has already been offered by the house of Kosala.</p><p>The <b>Map</b> (<kbd>M</kbd>) shows every territory. Your next conquest is the golden forest of <b>Kanakavana</b>, to the west.</p>', function () { player.state = 'move'; done(); }, { kicker: 'your kingdom' });
+    UI.popup('The throne of Vajrapuri', '<p>Press <kbd>H</kbd> to open the <b>Royal Court</b>. There you can marry, build and recruit soldiers.</p><p>Next: win the forest of <b>Kanakavana</b> in the west. Press <kbd>M</kbd> for the map.</p>', function () { player.state = 'move'; done(); }, { kicker: 'your kingdom' });
   }
   function indraSecond(done) {
-    var p = new V3(player.pos.x + 20, player.pos.y + 6, player.pos.z);
-    var a = apparition('indra', p, 14);
-    K.hud.say('Indra', 'Vishnu himself has armed you. Take the Vasavi Shakti, which never misses. Use it once, and well.', 6500);
+    var p = inTheOpen(player.pos.x + Math.sin(cam.yaw) * 30, player.pos.z + Math.cos(cam.yaw) * 30, 34, 7);
+    var a = apparition('indra', p, 14); gazeAt(a, 6.5);
+    K.hud.say('Indra', 'Take the Vasavi Shakti. It never misses.', 4500);
     setTimeout(function () { grant(['vasavi']); }, 3000);
     setTimeout(function () { a.fadeOut = true; done(); }, 7000);
   }
   function kirataReveal(f) {
     cine = true;
-    K.hud.say(LG.hero.name, 'This is no hunter. Only one being in all the worlds cannot be wounded by my weapons...', 5000);
+    K.hud.say(LG.hero.name, 'This is no hunter. This is Mahadeva.', 5000);
     var a = null;
     setTimeout(function () { player.state = 'kneel'; }, 1200);
-    setTimeout(function () { fx.dome(f.pos, 0xbfe4ff, 14, 1.6); ctx.stage.grade.uniforms.uFlash.value = 0.8; foes.remove(f); a = apparition('shiva', new V3(f.pos.x, f.pos.y + 2, f.pos.z - 30), 40); K.audio.thud(2); }, 3200);
-    var lines = ['I came as a hunter to see whether you would fight me or know me. You did both.', 'Arjuna once stood where you stand. Like him, you bowed when your arrows failed.', 'Take Pinaka and the Pashupatastra. Then climb. My Trishul waits on the summit.'];
-    lines.forEach(function (l, i) { setTimeout(function () { K.hud.say('Mahadeva', l, 5800); }, 5000 + i * 6000); });
-    setTimeout(function () { grant(['pinaka', 'pashupatastra']); state.astra = 'pashupatastra'; }, 5000 + 2 * 6000);
-    setTimeout(function () { a.fadeOut = true; player.state = 'move'; cine = false; endEncounter(true); advance(); }, 5000 + 3 * 6000 + 1000);
+    setTimeout(function () { fx.dome(f.pos, 0xbfe4ff, 14, 1.6); ctx.stage.grade.uniforms.uFlash.value = 0.8; foes.remove(f); a = apparition('shiva', new V3(f.pos.x, f.pos.y + 2, f.pos.z - 30), 40); gazeAt(a, 13); K.audio.thud(2); }, 3200);
+    var lines = ['I came as a hunter to test you.', 'You were brave, and you bowed. Good.', 'Take Pinaka and the Pashupatastra. Now climb to the top.'];
+    lines.forEach(function (l, i) { setTimeout(function () { K.hud.say('Mahadeva', l, 3800); }, 5000 + i * 4000); });
+    setTimeout(function () { grant(['pinaka', 'pashupatastra']); state.astra = 'pashupatastra'; }, 5000 + 2 * 4000);
+    setTimeout(function () { a.fadeOut = true; player.state = 'move'; cine = false; endEncounter(true); advance(); }, 5000 + 3 * 4000 + 1000);
   }
   function finale() {
     cine = true; player.state = 'kneel';
     var s = LG.spots['kailasa.summit'];
-    var a = apparition('shiva', new V3(s.x, s.y + 30, s.z - 120), 110);
-    var lines = [['Mahadeva', LG.hero.name + '. Son of Indra, you were told. ' + (LG.hero.gender === 'f' ? 'Daughter' : 'Son') + ' of my heart, I say.'], ['Mahadeva', 'Creation, preservation, dissolution: the three points of my trident. Carry all three with care.'], ['Mahadeva', 'It was never taken by force. It is given. Rise, and take the Trishul.']];
+    var a = apparition('shiva', new V3(s.x, s.y + 30, s.z - 120), 110); gazeAt(a, 21);
+    var lines = [['Mahadeva', LG.hero.name + ', ' + (LG.hero.gender === 'f' ? 'daughter' : 'son') + ' of my heart. You came.'], ['Mahadeva', 'My Trishul makes, protects and ends all things.'], ['Mahadeva', 'No one can take it. I give it to you. Rise.']];
     lines.forEach(function (l, i) { setTimeout(function () { K.hud.say(l[0], l[1], 6200); }, 2500 + i * 6500); });
     setTimeout(function () {
       trishulPeak.visible = false; lightBeam(player.pos, 0xbfe8ff, 60);
@@ -719,9 +781,9 @@
     setTimeout(function () {
       a.fadeOut = true; cine = false; player.state = 'move';
       state.ch = CH.length; state.step = 0; save();
-      UI.banner('the land of the gods', 'Trishul of Mahadeva', 'The path is complete. Your dynasty, your realm and every god\'s weapon are still yours to command.', 9000, 'mahadeva');
+      UI.banner('the land of the gods', 'Trishul of Mahadeva', 'Your path is complete', 9000, 'mahadeva');
       K.oc.earn(150, 'The Trishul of Mahadeva', 'trishul');
-      setTimeout(function () { UI.popup('The Path is Complete', '<p>You have earned the <b>Trishul of Mahadeva</b>, the most sacred weapon of the three worlds. Its strikes burn with blue fire; press <kbd>F</kbd> with it ready as your astra to unleash <b>Tandava</b>.</p><p>Bhumi is yours to roam: conquer what remains, raise your dynasty, visit the shrines of Durga and Kartikeya, and collect every divine weapon.</p>', function () { state.astra = 'trishul'; }, { kicker: 'har har mahadev', button: 'Continue the reign' }); }, 4000);
+      setTimeout(function () { UI.popup('The Path is Complete', '<p>The <b>Trishul of Mahadeva</b> is yours. Press <kbd>F</kbd> to use <b>Tandava</b>.</p><p>The world is still open: win more lands, grow your family and find every weapon.</p>', function () { state.astra = 'trishul'; }, { kicker: 'har har mahadev', button: 'Continue the reign' }); }, 4000);
     }, 2500 + 3 * 6500 + 6000);
   }
 
@@ -790,7 +852,7 @@
       if (d < near) {
         if (st.auto || st.type === 'kirata') { var sk = state.ch + ':' + state.step; state.seen = state.seen || {}; if (st.intro && !stepStarted && !state.seen[sk]) { stepStarted = true; state.seen[sk] = 1; UI.popup(st.intro[0], st.intro[1], function () { startEncounter(st); }, { kicker: 'to arms' }); } else if (!stepStarted) { stepStarted = true; if (st.type === 'kirata') kirataIntro(st); else startEncounter(st); } }
         else offerInteract(st.type === 'battle' ? 'Sound the conch: begin the battle for ' + R.name : 'Begin the trial', function () {
-          if (st.type === 'battle' && !state.tut.battle) { state.tut.battle = 1; UI.popup('Battles of conquest', '<p>Your army (' + Math.min(state.army, 60) + ' soldiers) marches with you. Cut through the enemy champions and defeat their <b>commander</b>. When the commander kneels, you decide their fate.</p><p>The numbers at the top show both armies. Astras (<kbd>F</kbd>) break whole formations.</p>', function () { startEncounter(st); }, { kicker: 'war council' }); }
+          if (st.type === 'battle' && !state.tut.battle) { state.tut.battle = 1; UI.popup('Battles of conquest', '<p><b>' + Math.min(state.army, 60) + ' soldiers</b> fight with you. Defeat the enemy <b>commander</b> to win.</p>' + UI.keyHints([['F', 'astra breaks their ranks']]), function () { startEncounter(st); }, { kicker: 'war council' }); }
           else startEncounter(st);
         });
       }
@@ -803,7 +865,7 @@
     }
   }
   function kirataIntro(st) {
-    UI.popup('The hunter', '<p>A hunter with ash on his skin and a great bow blocks the path to Kailasa. He says the boar you were tracking was his kill. He will not let you pass.</p><p>Fight him.</p>', function () {
+    UI.popup('The hunter', '<p>A hunter with a great bow blocks your path. Fight him.</p>', function () {
       startEncounter(st);
     }, { kicker: 'kailasa' });
   }
@@ -841,7 +903,7 @@
   function spawnFamily() {
     family.forEach(function (f) { ctx.scene.remove(f.per.root); }); family.length = 0;
     var court = LG.spots.court; if (!court) return;
-    var people = state.spouses.map(function (s) { return { name: s.name, g: s.g, child: false, lines: ['The court is restless while you are away, ' + LG.p('sire') + '.', 'Our children ask about the gods every night.', 'Kailasa shines tonight. They say it is calling you.', 'Rule with dharma, and Vajrapuri will love you.'] }; })
+    var people = state.spouses.map(function (s) { return { name: s.name, g: s.g, child: false, lines: ['We miss you when you are away, ' + LG.p('sire') + '.', 'The children love your stories.', 'Kailasa is shining tonight.', 'Rule well, and the people will love you.'] }; })
       .concat(state.children.slice(-6).map(function (c) { var age = state.day - c.born; return { name: c.name, g: c.g, child: age < 16, age: age, heir: state.heir === c.id, lines: age < 16 ? ['Tell me about the Vajra again!', 'When I grow up I will fight rakshasas too.', 'Is it true Grandfather Indra rides a white elephant?'] : ['I am ready to govern, ' + (LG.hero.gender === 'f' ? 'Mother' : 'Father') + '.', 'Teach me to call down an astra.', 'The people of Vajrapuri speak of you in their songs.'] }; }));
     people.forEach(function (p, i) {
       var per = LG.buildPerson({ gender: p.g, hero: false, child: p.child, scale: p.child ? 0.55 + Math.min(16, p.age) * 0.028 : null, crown: p.child ? 'circlet' : p.g === 'f' ? 'tiara' : 'turban', palette: p.g === 'f' ? { silk: [0x8a1040, 0x2a4a9a, 0x6a2a8a][i % 3], silk2: 0xffc040 } : { silk: [0xe8e0c8, 0x2a3a6a][i % 2], silk2: 0xc8102e }, armour: false, scarf: !p.child });
@@ -919,6 +981,15 @@
     // leaving the dark cinematic, the eye adaptation still expects darkness and would wash the first seconds of
     // the day out to a white haze: hold the exposure ceiling down and let it rise as the eye adapts
     var cu = look && look.passes && look.passes.composite && look.passes.composite.uniforms;
+    // linear-light shading with an sRGB encode in play; the approved creation cinematic keeps its original look
+    var lin = mode === 'cine' ? 0 : 1; LG.linU.value = lin; var gd = ctx.stage.grade.uniforms; gd.uGamma.value = lin ? 2.2 : 1.0; if (lin) { gd.uContrast.value = 1.17; gd.uSat.value = 1.15; }
+    // eye adaptation for the linear-light world: a brighter key (a sunlit day reads as a sunlit day) and a floor so
+    // a bright sky can never pull the land down to murk; the approved intro keeps its original values
+    if (cu) { var ngt = LG.Env && LG.Env.state ? LG.Env.state.night || 0 : 0; cu.uKey.value = lin ? 0.108 - 0.026 * ngt : 0.22; cu.uAEMin.value = lin ? 0.28 : 0.35; if (!lin && cu.uAerial) cu.uAerial.value = 0; }   // the sky update that sets the aerial haze does not run during the intro
+    // wider, deeper ambient occlusion and stronger sun shafts in the world (Look reads its options live); the intro keeps the defaults
+    if (lookOpts) { lookOpts.aoRadius = lin ? 1.5 : undefined; lookOpts.aoStrength = lin ? 0.9 : undefined; lookOpts.godrayStrength = lin ? 0.09 : undefined; }
+    // in daylight only true highlights glow; after dark lamps and fires bloom softly (the intro sets its own)
+    if (mode === 'play' && ctx.stage.bloom) { var nt = LG.Env && LG.Env.state ? LG.Env.state.night || 0 : 0; ctx.stage.bloom.strength = 0.13 + 0.2 * nt; ctx.stage.bloom.radius = 0.45; ctx.stage.bloom.threshold = 1.5 - 0.5 * nt; }
     if (res.mode === 'cine' && mode === 'play') { res.ae = 0; if (res.on) setScale(1); }
     res.mode = mode;
     if (cu && mode === 'play') { res.ae = Math.min(1, res.ae + 1 / 150); cu.uAEMax.value = 0.85 + 0.4 * res.ae; }
@@ -932,10 +1003,41 @@
   }
 
 
+  /* a graphics driver that stops responding (Windows resets it after ~2 s of work) takes the WebGL context with it:
+     the picture freezes or turns white and nothing draws again. Say so on screen and restart the world one quality
+     step lower (at most twice per tab, so it can never loop). A shader that fails to compile is reported on screen. */
+  function watchGpu(c) {
+    var cv = c.stage.renderer.domElement, ORDER = ['low', 'medium', 'high', 'ultra'];
+    function note(msg) {
+      var b = document.getElementById('kit-err'); if (!b) { b = document.createElement('div'); b.id = 'kit-err'; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
+      b.textContent = msg; b.style.display = 'block';
+    }
+    cv.addEventListener('webglcontextlost', function (e) {
+      e.preventDefault();
+      var n = 0; try { n = +sessionStorage.getItem('lg.gpuReset') || 0; sessionStorage.setItem('lg.gpuReset', n + 1); } catch (er) {}
+      var cur = (look && look.tier) || 'medium', i = ORDER.indexOf(cur), next = ORDER[Math.max(0, i - 1)], gpu = K.gpuName || 'graphics card';
+      console.error('[LotG] WebGL context lost (GPU ' + gpu + ', quality ' + cur + ')');
+      if (n < 2 && i > 0) {
+        note('The graphics card stopped responding (' + gpu + '). Restarting with ' + next + ' graphics...');
+        try { S.set('gfx', next); } catch (er) {}
+        setTimeout(function () { location.reload(); }, 2500);
+      } else note('The graphics card stopped responding (' + gpu + ', ' + cur + ' graphics). Press F5 to restart. If it happens again, lower Graphics quality in the pause menu.');
+    }, false);
+    var ce = console.error;
+    console.error = function () {
+      ce.apply(console, arguments);
+      var m = Array.prototype.map.call(arguments, function (a) { return String(a); }).join(' ');
+      if (/WebGLProgram: shader error/.test(m)) { var k = m.indexOf('ERROR'); note('A graphics shader failed on ' + (K.gpuName || 'this GPU') + ': ' + (k >= 0 ? m.slice(k, k + 220) : m.slice(0, 220)) + ' (press F12 for details)'); }
+    };
+  }
+
   function build(c) {
     ctx = c; c.fx = null;
+    LG.Scan.start(c.stage.renderer);   // the scanned surfaces are unpacked by workers while the land is built
     LG.initMaterials();
-    look = OASIS.Kit.Look(c.stage, { sky: { turbidity: 3.2, clouds: 0.42, zenith: 0x2f63c8, horizon: 0xe8d2b0, glow: 0xff9a50 }, sun: { dir: [0.5, 0.35, -0.3], intensity: 3.0, range: 70, ambient: 0.45, color: 0xffe8c8 }, ao: true, godrays: true, fog: { color: 0xc4d0dc, density: 0.00045, height: 0, falloff: 0.022 } });
+    lookOpts = { sky: { turbidity: 3.2, clouds: 0.42, zenith: 0x2f63c8, horizon: 0xe8d2b0, glow: 0xff9a50 }, sun: { dir: [0.5, 0.35, -0.3], intensity: 3.0, range: 70, ambient: 0.45, color: 0xffe8c8 }, ao: true, godrays: true, fog: { color: 0xc4d0dc, density: 0.00045, height: 0, falloff: 0.022 } };
+    look = OASIS.Kit.Look(c.stage, lookOpts);
+    watchGpu(c);
     LG.Env.init(c, look);
     sharpen(c.stage);
     var world = LG.world = new THREE.Group(); c.scene.add(world);
@@ -944,26 +1046,26 @@
     LG.buildWater(world);
     LG.buildCapital(world);
     LG.buildTerritories(world);
-    LG.buildForests(world);
-    LG.buildRocks(world);
+    LG.buildForests(world, LG.cityLife(world));
+    LG.buildRocks(world); LG.buildGreens(world);
     grass = LG.Grass(world); if (c.stage.tier === 'low') grass.show(false);
     grass.warm();   // performance: one pooled grass chunk exists during shader preparation, so its shaders compile with the rest
     fx = c.fx = LG.FX(c.scene);
     lights = LG.Lights(world, fx);
     folk = LG.Folk(world);
-    var e1 = LG.Elephant(world, -60, 330, true); e1.path = [[-60, 330], [-20, 250], [40, 230], [70, 290], [20, 340]]; elephants.push(e1);
-    var e2 = LG.Elephant(world, -120, 260, false); e2.path = [[-120, 260], [-100, 300], [-140, 320]]; e2.speed = 1; elephants.push(e2);
+    var e1 = LG.Elephant(world, 24, 268, true); e1.stops = [[60, 286], [-20, 250], [22, 172], [-20, 250]]; elephants.push(e1);
+    var e2 = LG.Elephant(world, -55, 323, false); e2.stops = [[-80, 372], [-20, 250], [-76, 243], [-20, 250]]; e2.speed = 1; elephants.push(e2);
     var e3 = LG.Elephant(world, -700, 240, false); e3.path = [[-700, 240], [-640, 300], [-720, 330]]; elephants.push(e3);
     var pk = [], tsp = LG.spots['palace.terrace']; for (var i = 0, tries = 0; i < 10 && tries < 200; tries++) { var side = Math.random() < 0.5 ? -1 : 1, px = -128 + side * (9 + Math.random() * 27), pz = 196 + 11 + Math.random() * 18; if (tsp && Math.hypot(px - tsp.x, pz - tsp.z) < 8) continue; pk.push([px, pz]); i++; }   // never on the royal lawn where the creation screen stands the royal pair pk.push([90, 320], [70, 330], [-1110, 660], [350, -500]);
     peacocks = LG.Peacocks(world, pk);
     var cw = []; for (i = 0; i < 14; i++) cw.push([-200 + Math.random() * 120, 380 + Math.random() * 80]); cattle = LG.Cattle(world, cw);
     birds = LG.Birds(world);
-    foes = LG.Foes(c.scene, fx, look); army = LG.Army(c.scene, look);
-    foes.onPlayerHit = onPlayerHit; army.onPlayerHit = function (d, u) { onPlayerHit(d, u, false); };
-    var heavySeen = 0; foes.onHeavy = function () { if (heavySeen++ < 2) K.hud.toast('A heavy blow is coming: roll away (C) or parry (RMB)'); };
-    foes.onKill = function (f) { state.kills++; state.tejas = Math.min(100, state.tejas + (f.boss ? 30 : 6)); if (f.boss) { cam.shake = 0.8; ctx.stage.grade.uniforms.uFlash.value = 0.3; } if (state.kills === 1) K.oc.earn(10, 'First foe defeated', 'first-kill'); };
+    foes = LG.Foes(c.scene, fx, look); army = LG.Army(c.scene, look, fx); trail = LG.Trail(c.scene);
+    foes.onPlayerHit = onPlayerHit; army.onPlayerHit = function (d, u) { onPlayerHit(d * foes.dmgMul, u, false); }; army.onCharge = function () { K.hud.toast('Charge!'); }; army.onRally = function (tm) { K.hud.toast(tm === 'foe' ? 'The enemy regroups' : 'Your soldiers regroup'); };
+    var heavySeen = 0; foes.onHeavy = function () { if (heavySeen++ < 2) K.hud.toast('Heavy attack! Roll (C) or guard (RMB)'); };
+    foes.onKill = function (f) { state.kills++; if (player.alive) state.hp = Math.min(maxHP(), state.hp + (f.boss ? 80 : 14)); state.tejas = Math.min(100, state.tejas + (f.boss ? 30 : 6)); if (f.boss) { cam.shake = 0.8; ctx.stage.grade.uniforms.uFlash.value = 0.3; } if (state.kills === 1) K.oc.earn(10, 'First foe defeated', 'first-kill'); };
     foes.onCommanderDown = function (f) { UI.banner('the commander kneels', f.T.name.split(',')[0], 'Decide their fate', 2400, 'gold'); setTimeout(function () { judge(f); }, 1200); };
-    foes.onImmortal = function (f) { if (enc && !enc.waitBow) { enc.waitBow = true; K.hud.say('The Kirata', 'Your arrows fall like straw against me, ' + LG.p('prince') + '.', 4000); setTimeout(function () { UI.popup('Your weapons fail', '<p>Nothing you strike him with leaves a mark. Not the Vajra, not the bow of Indra, not the astras.</p><p>Perhaps this is not a battle to be won with weapons. Walk close to the hunter and <b>bow before him</b> (<kbd>E</kbd>).</p>', null, { kicker: 'kailasa' }); }, 1500); } };
+    foes.onImmortal = function (f) { if (enc && !enc.waitBow) { enc.waitBow = true; K.hud.say('The Kirata', 'Your weapons cannot hurt me, ' + LG.p('prince') + '.', 4000); setTimeout(function () { UI.popup('Your weapons fail', '<p>Weapons do not work on him. Walk close and <b>bow</b> (<kbd>E</kbd>).</p>', null, { kicker: 'kailasa' }); }, 1500); } };
     fx.hurtArea = function (p, r, dmg, kind, o) { o = o || {}; foes.inRadius(p, r).forEach(function (f) { var dd = foes.damage(f, dmg, p, kind, { push: o.push || 8, lift: o.lift, stun: o.stun }); if (dd) onHitFX(f, dd, false); }); army.inRadius(p, r, 'foe').forEach(function (u) { army.damage(u, dmg, p); }); };
     fx.hurtPoint = function (p, r, dmg, kind, hit) { var best = null; foes.list.forEach(function (f) { if (!f.alive || f.surrender || hit[f.id]) return; var q = _t.copy(f.pos); q.y += 1.2 * (f.T.scale || 1); if (q.distanceTo(p) < r + (f.radius || 0.5)) best = f; }); if (best) { hit[best.id] = 1; if (dmg) { var dd = foes.damage(best, dmg, p, kind, { push: 3 }); if (dd && kind !== 'disc') onHitFX(best, dd, false); } return best; } var u = army.inRadius(p, r + 0.4, 'foe')[0]; if (u && dmg) { army.damage(u, dmg, p); return null; } return null; };
     fx.hitPlayer = function (p, r, dmg) { var q = _t2.copy(player.pos); q.y += 1.2; if (q.distanceTo(p) < r + 0.5) { onPlayerHit(dmg, { pos: p.clone(), T: null }, false); return true; } return false; };
@@ -984,6 +1086,7 @@
     state = defaults(); game.state = state;
     makePlayer();
     var sp = LG.spots['palace.terrace']; spawnAt(sp, 0);
+    LG.Cull.world(world); LG.Cull.occlusion(ctx.stage);   // performance: skip what lies outside the view
     ambW = K.audio.loop({ type: 'bandpass', freq: 500, vol: 0.12, lfo: 0.1 }); ambB = K.audio.loop({ type: 'lowpass', freq: 300, vol: 0.06 });
   }
 
@@ -1006,13 +1109,14 @@
       });
       if (wmesh && wmesh.parent !== heroM.hand && previewG === 'm') { heroM.hand.add(wmesh); }
       c.camera.position.set(base.x + Math.sin(t * 0.07) * 0.6, sp.y + 1.75, base.z + 5.4); c.camera.lookAt(base.x, sp.y + 1.25, base.z);
+      placeWeaponGlow();
       if (c.camera.fov !== 42) { c.camera.fov = 42; c.camera.updateProjectionMatrix(); }
       grass.update(c.camera.position); lights.update(dt, t, c.camera.position, night); folk.update(dt, c.camera.position, null); peacocks.update(dt); fx.update(dt, 600);
       return;
     }
     // the world
     var gdt = dt;
-    if (player.hitstop > 0) { player.hitstop -= dt; gdt = dt * 0.08; }
+    if (player.hitstop > 0) { player.hitstop -= dt; gdt = dt * 0.06; } else if (slowmo > 0) { slowmo -= dt; gdt = dt * 0.3; }
     interact = null;
     if (!c.uiMode && !cine) updateStep(gdt);
     if (!c.uiMode) ambientInteract();
@@ -1026,9 +1130,9 @@
       if (inp.hit('KeyH') || (UI.isOpen() && pressed('KeyH'))) UI.open('court');
       if (inp.hit('KeyJ') || (UI.isOpen() && pressed('KeyJ'))) UI.open('journal');
     }
-    updatePlayer(gdt, inp, t);
+    updatePlayer(gdt, inp, t); trail.update(gdt);
     foes.update(gdt, player, t);
-    army.update(gdt, player, c.camera.position, foes);
+    army.update(gdt, player, c.camera.position, foes, t);
     updateEncounter(dt); updateThreat(dt);
     updateApparitions(dt); updateGlow(); updateBeams(dt);
     updateFamily(dt);
@@ -1037,12 +1141,18 @@
     LG.REGIONS.forEach(function (R) { if (state.visited.indexOf(R.id) < 0 && Math.hypot(player.pos.x - R.x, player.pos.z - R.z) < R.r * 0.6) { state.visited.push(R.id); UI.banner('discovered', R.name, R.sub, 3600); K.oc.earn(5, 'Discovered ' + R.name, 'visit-' + R.id); save(); } });
     // camera
     updateCamera(dt, c);
+    placeWeaponGlow();
     // life and light
     var cp = c.camera.position;
-    grass.update(player.pos); LG.updateForests(cp, 1300);
+    grass.update(player.pos); LG.updateForests(cp, 2300, c.camera);
     lights.update(dt, t, cp, night);
     folk.update(dt, cp, player, enc && Math.hypot(enc.center.x + 20, enc.center.z - 250) < 260 ? enc.center : null);
-    elephants.forEach(function (e) { if (e.pos.distanceTo(cp) < 400) e.update(dt, t); });
+    elephants.forEach(function (e) {
+      // in the city they keep to the streets, over the same ways as the people
+      if (e.stops && !e.path && folk.ways.ready) { var W = [], a = [e.pos.x, e.pos.z], more = false; e.stops.concat([e.stops[0]]).forEach(function (q) { if (more) return; var w = folk.ways.path(a[0], a[1], null, q[0], q[1], null); if (w === undefined) more = true; if (w) { W = W.concat(w); a = q; } }); if (!more) { if (W.length) e.path = W; else e.stops = null; } }
+      e.wait = Math.hypot(player.pos.x - e.pos.x - Math.sin(e.yaw) * 2.6, player.pos.z - e.pos.z - Math.cos(e.yaw) * 2.6) < 2.4;
+      if (e.pos.distanceTo(cp) < 400) e.update(dt, t);
+    });
     peacocks.update(dt); cattle.update(dt); birds.update(dt, t);
     fx.update(dt, window.innerHeight * 0.9);
     if (trishulPeak) { trishulPeak.rotation.y += dt * 0.3; peakGlow.material.opacity = 0.35 + Math.sin(t * 1.3) * 0.1 + night * 0.2; }
@@ -1080,20 +1190,54 @@
   var idleT = 0, idleP = new V3();
   var _cl = new V3(), _ct = new V3();
   function updateCamera(dt, c) {
-    cam.dist += (cam.want * (player.aim ? 0.45 : 1) * (enc && enc.boss && enc.boss.T.scale > 1.6 ? 1.35 : 1) - cam.dist) * Math.min(1, dt * 6);
+    cam.dist += (cam.want * (player.aim ? 0.45 : 1) * (enc && enc.boss && enc.boss.T.scale > 1.6 ? 1.7 : 1) - cam.dist) * Math.min(1, dt * 6);
     if (player.lock && !c.uiMode) { var ly = Math.atan2(player.lock.pos.x - player.pos.x, player.lock.pos.z - player.pos.z); cam.yaw = K.dampAngle(cam.yaw, ly, 3.5, dt); }
     var tx = player.pos.x, ty = player.pos.y + (player.swim ? 0.6 : 1.55), tz = player.pos.z;
     var cp = Math.cos(cam.pitch), side = player.aim ? 0.75 : 0.45;
     _cl.set(tx - Math.sin(cam.yaw) * cam.dist * cp - Math.cos(cam.yaw) * side, ty + Math.sin(cam.pitch) * cam.dist, tz - Math.cos(cam.yaw) * cam.dist * cp + Math.sin(cam.yaw) * side);
-    var gy = LG.ground(_cl.x, _cl.z) + 0.5; if (_cl.y < gy) _cl.y = gy;
-    LG.Env.indoor = !!LG.Interior.camClamp(tx, ty, tz, _cl);                        // indoors the camera stays inside the room
+    var room = LG.Interior.roomAt(tx, ty, tz); LG.Interior.camR = room; LG.Env.indoor = !!room;
+    if (room) {
+      // indoors: close behind the shoulder, below the door heads, never up under the roof looking down
+      var dx = _cl.x - tx, dy = _cl.y - ty, dz = _cl.z - tz, hd = Math.hypot(dx, dz) || 1, f = Math.min(1, 3.5 / hd);
+      if (hd < 1.4 * Math.min(1, cam.dist / 3)) f = 1.4 / hd;
+      _cl.x = tx + dx * f; _cl.z = tz + dz * f; _cl.y = ty + LG.clamp(dy * Math.min(1, f), -1.0, 1.0);
+      _cl.y = Math.min(_cl.y, room.y1 - 0.55);
+    }
+    var gy = LG.ground(_cl.x, _cl.z, ty - 1.0) + 0.45; if (_cl.y < gy) _cl.y = gy;      // the floor the player stands on, not the storey above it
+    // it comes forward along its own line when a wall, a pillar or an elephant would hide the player, and eases back afterwards
+    var rc = LG.camReach(tx, ty, tz, _cl.x, _cl.y, _cl.z, !!room), vx = _cl.x - tx, vy = _cl.y - ty, vz = _cl.z - tz;
+    elephants.forEach(function (e) {
+      if (Math.abs(e.pos.y - player.pos.y) > 6) return; var ex = tx - e.pos.x, ez = tz - e.pos.z, R = 3.0, a = vx * vx + vz * vz, b = ex * vx + ez * vz, q = ex * ex + ez * ez - R * R, D = b * b - a * q;
+      if (a < 1e-4 || D <= 0) return; var h0 = (-b - Math.sqrt(D)) / a; if (q <= 0) h0 = 0.25; if (h0 > 0 && h0 < rc && ty + vy * h0 < e.pos.y + 4.6) rc = h0;
+    });
+    var len = Math.hypot(vx, vy, vz) || 1; rc = rc < 1 ? Math.max(0.12, rc - 0.12 / len) : 1;
+    cam.reach += (rc - cam.reach) * (rc < cam.reach ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 3.2)); if (room && cam.reach > rc) cam.reach = rc;
+    if (cam.reach < 0.995) { _cl.x = tx + vx * cam.reach; _cl.y = ty + vy * cam.reach; _cl.z = tz + vz * cam.reach; }
     // smooth follow
-    c.camera.position.lerp(_cl, 1 - Math.exp(-dt * 18));
-    _ct.set(tx - Math.cos(cam.yaw) * side * 0.6, ty + (player.aim ? 0.15 : 0), tz + Math.sin(cam.yaw) * side * 0.6);
+    if (!cam.at) cam.at = new V3().copy(_cl); cam.at.lerp(_cl, 1 - Math.exp(-dt * (rc < 1 ? 40 : 18)));
+    if (cam.at.distanceToSquared(_cl) > 100) cam.at.copy(_cl);
+    c.camera.position.copy(cam.at);
+    var sd = side * 0.6 * Math.min(1, cam.reach * 1.4); _ct.set(tx - Math.cos(cam.yaw) * sd, ty + (player.aim ? 0.15 : 0), tz + Math.sin(cam.yaw) * sd);
+    // bodies are never cut open: a finer near plane when close, and whoever the camera would stand inside is not drawn
+    var cd = cam.at.distanceTo(_cl.set(tx, ty, tz)), nr = room || cd < 2.6 ? 0.1 : 0.25;
+    if (c.camera.near !== nr) { c.camera.near = nr; c.camera.updateProjectionMatrix(); }
+    hero.root.visible = cd > (hero.root.visible ? 0.85 : 1.0) && Math.hypot(cam.at.x - tx, cam.at.z - tz) > 0.5;
     var sh = Math.max(cam.shake, fx.shake) * (S.get('cameraShake') === false ? 0 : 1); cam.shake *= Math.exp(-dt * 5);
     if (sh > 0.01) { c.camera.position.x += (Math.random() - 0.5) * sh * 0.35; c.camera.position.y += (Math.random() - 0.5) * sh * 0.35; }
+    if (gaze) {
+      var z = gaze; z.t += dt; var on = z.t < z.s && !z.a.fadeOut; z.k = LG.clamp(z.k + dt * (on ? 0.85 : -0.8), 0, 1);
+      var A = z.a.per.root, gx = A.position.x - tx, gz = A.position.z - tz, e = z.k * z.k * (3 - 2 * z.k);
+      if (on) { cam.yaw = K.dampAngle(cam.yaw, Math.atan2(gx, gz), 4, dt); cam.pitch += (0.02 - cam.pitch) * Math.min(1, dt * 3); if (player.state === 'move' && Math.hypot(player.vel.x, player.vel.z) < 0.5) player.yaw = K.dampAngle(player.yaw, Math.atan2(gx, gz), 4, dt); }
+      else cam.pitch += (0.22 - cam.pitch) * Math.min(1, dt * 1.5);
+      // aim between the hero's shoulders and the figure's chest, both as directions, so the figure stands tall over the hero
+      _g.set(A.position.x, A.position.y + A.scale.y * 1.0, A.position.z).sub(c.camera.position).normalize(); _ct.sub(c.camera.position).normalize().lerp(_g, 0.72 * e).add(c.camera.position);
+      if (!on && z.k <= 0) gaze = null;
+    }
     c.camera.lookAt(_ct);
-    var fv = (S.get('fov') || 70) + (player.stride ? 14 : 0) - (player.aim ? 12 : 0);
+    // the knock of a blow: a short turn of the view that springs back
+    if (cam.kx || cam.ky) { if (S.get('cameraShake') !== false) { c.camera.rotateY(cam.kx || 0); c.camera.rotateX(-(cam.ky || 0)); } var kd = Math.exp(-dt * 11); cam.kx = (cam.kx || 0) * kd; cam.ky = (cam.ky || 0) * kd; if (Math.abs(cam.kx) + Math.abs(cam.ky) < 1e-4) cam.kx = cam.ky = 0; }
+    cam.punch = (cam.punch || 0) * Math.exp(-dt * 9);
+    var fv = (S.get('fov') || 70) + (player.stride ? 14 : 0) - (player.aim ? 12 : 0) - (cam.punch > 0.2 ? cam.punch : 0);
     if (Math.abs(c.camera.fov - fv) > 0.1) { c.camera.fov += (fv - c.camera.fov) * Math.min(1, dt * 4); c.camera.updateProjectionMatrix(); }
   }
 
@@ -1112,7 +1256,7 @@
         if (r.cont && sv) { state = Object.assign(defaults(), sv); game.state = state; startPlay(false); return; }
         state = defaults(); game.state = state; state.name = r.name; state.gender = r.gender; LG.hero.name = r.name; LG.hero.gender = r.gender;
         save();
-        mode = 'cine'; heroM.root.visible = heroF.root.visible = false; LG.Env.legacy(state.tod);
+        mode = 'cine'; LG.linU.value = 0; heroM.root.visible = heroF.root.visible = false; LG.Env.legacy(state.tod);   // the intro's own (approved) light from its very first bake
         c.setUI(false); c.input.lock();
         cosmos.play(function () { startPlay(true); });
       }
@@ -1133,8 +1277,8 @@
       state.tod = 0.27; ctx.hud.fade(1); setTimeout(function () { ctx.hud.fade(0); }, 200);
       UI.banner('chapter 1', 'Born of Thunder', 'Vajrapuri · the city of the thunderbolt', 6000);
       setTimeout(function () {
-        UI.popup('Welcome, ' + state.name, '<p>You are <b>' + LG.esc(state.name) + '</b>, ' + (state.gender === 'f' ? 'the Great Demigod Queen, daughter' : 'the Great Demigod King, son') + ' of Lord Indra and ' + (state.gender === 'f' ? 'a mortal king' : 'a mortal queen') + ', ruler of Vajrapuri, and the greatest devotee of Lord Shiva.</p><p>Your life\'s aim is the <b>Trishul of Mahadeva</b>. You can see its light on the summit of Kailasa, far to the north. The ring at the top right shows your progress along that path.</p>' + UI.keyHints([['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'interact']]), function () {
-          UI.popup('Your first task', '<p>Go to the <b>Rudreshwara temple</b> by the river and pray to Mahadeva. Your objective is always written at the top left, with the distance. The <b>travel strip</b> across the top is your map: follow the <span style="color:#7df9ff">glowing route</span> to the blue marker. It finds a new way if you wander off.</p><p>Open the <b>map</b> with <kbd>M</kbd> at any time. <kbd>Esc</kbd> pauses and shows every control.</p>', null);
+        UI.popup('Welcome, ' + state.name, '<p>You rule Vajrapuri. You are the ' + (state.gender === 'f' ? 'daughter' : 'son') + ' of Indra.</p><p>Your goal: earn the <b>Trishul of Mahadeva</b> on Mount Kailasa.</p>' + UI.keyHints([['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'interact']]), function () {
+          UI.popup('Your first task', '<p>Go to the <b>Rudreshwara temple</b> by the river and pray. Follow the <span style="color:#7df9ff">glowing route</span> at the top.</p>' + UI.keyHints([['M', 'map'], ['Esc', 'all controls']]), null);
         }, { kicker: 'the land of the gods' });
       }, 2500);
     } else UI.banner('welcome back', state.name, 'Chapter ' + Math.min(CH.length, state.ch + 1) + (CH[state.ch] ? ' · ' + CH[state.ch].title : ''), 4000);
@@ -1143,16 +1287,17 @@
   }
 
   var LGDBG = window.LGDBG = {
-    get state() { return state; }, get player() { return player; }, get mode() { return mode; },
-    get ctx() { return ctx; }, get cosmos() { return cosmos; }, get look() { return look; }, get foes() { return foes; }, get army() { return army; },
+    get heroRoots() { return [heroM.root, heroF.root]; }, get state() { return state; }, get player() { return player; }, get mode() { return mode; },
+    get ctx() { return ctx; }, get cosmos() { return cosmos; }, get look() { return look; }, get foes() { return foes; }, get army() { return army; }, get folk() { return folk; }, get beasts() { return { elephants: elephants, cattle: cattle, peacocks: peacocks }; },
     start: function (name, g) { state = defaults(); game.state = state; state.name = name || 'Rudra'; state.gender = g || 'm'; document.querySelectorAll('.lg-create').forEach(function (e) { e.remove(); }); startPlay(true); },
-    cine: function (name, g) { state = defaults(); game.state = state; state.name = name || 'Rudra'; state.gender = g || 'm'; LG.hero.name = state.name; LG.hero.gender = state.gender; document.querySelectorAll('.lg-create').forEach(function (e) { e.remove(); }); mode = 'cine'; heroM.root.visible = heroF.root.visible = false; LG.Env.legacy(state.tod); cosmos.play(function () { startPlay(true); }); },
+    cine: function (name, g) { state = defaults(); game.state = state; state.name = name || 'Rudra'; state.gender = g || 'm'; LG.hero.name = state.name; LG.hero.gender = state.gender; document.querySelectorAll('.lg-create').forEach(function (e) { e.remove(); }); mode = 'cine'; LG.linU.value = 0; heroM.root.visible = heroF.root.visible = false; LG.Env.legacy(state.tod); cosmos.play(function () { startPlay(true); }); },
     seek: function (t) { cosmos.t = t; },
     go: function (x, z) { spawnAt({ x: x, z: z }, player.yaw); },
     spot: function (n) { var s = LG.spots[n]; spawnAt(s, s.rot || 0); },
     setStep: function (ch, st) { state.ch = ch; state.step = st || 0; stepStarted = false; },
     give: function (ids) { grant(ids); },
     tod: function (v) { state.tod = v; },
+    tick: function (dt, t) { update(dt, t == null ? performance.now() / 1000 : t, ctx); }, get camYaw() { return cam.yaw; }, get gaze() { return gaze; }, gift: function () { indraGift(function () {}); },
     cam: function (yaw, pitch, dist) { cam.yaw = yaw; cam.pitch = pitch; cam.want = cam.dist = dist; },
     fight: function () { var st = curStep(); if (st) startEncounter(st); },
     die: function () { die(); }, objectivePos: function () { return game.objectivePos(); }, threats: function () { return game.threats(); },

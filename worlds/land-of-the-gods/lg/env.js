@@ -111,7 +111,7 @@
   /* ------------------------------------------------------------------ the sky dome shader */
   var SKY_FS = [
     ATMO,
-    'varying vec3 vD;',
+    'varying vec3 vD; uniform float uLin;',
     'vec3 rotA(vec3 v, vec3 k, float a){ float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }',
     'vec3 stars(vec3 d){',
     '  vec3 sd = rotA(d, normalize(vec3(0.0, 0.42, -0.91)), uStarRot);',
@@ -141,7 +141,10 @@
     '  vec3 sky = skyLight(dd);',
     '  float night = 1.0 - smoothstep(-0.2, 0.02, uSun.y);',
     '  float ext = exp(-(0.03) * airm(max(d.y, 0.0)));',           // stars dim toward the horizon
-    '  if (d.y > -0.02 && night > 0.0) sky += stars(d) * night * ext * smoothstep(-0.02, 0.06, d.y);',
+    '  if (d.y > -0.02 && night > 0.0) { vec3 st = stars(d) * night * ext * smoothstep(-0.02, 0.06, d.y);',
+    // in the world the night sky is a deep moonlit blue, paler toward the hills, with a rich field of stars (the intro keeps its own black)
+    '    if (uLin > 0.5) { float hz = pow(1.0 - max(d.y, 0.0), 5.0); st = st * 2.6 + (vec3(0.0042, 0.0085, 0.024) + vec3(0.012, 0.018, 0.032) * hz) * night; }',
+    '    sky += st; }',
     // the moon: a sphere lit by the real sun, so its phase is right; faint maria; a soft halo
     '  float mr = 0.0105, md = dot(d, uMoon);',
     '  if (md > cos(mr * 1.2) && uMoon.y > -0.05) {',
@@ -161,6 +164,8 @@
     // below the horizon: dark ground lit by the sky (only the env cube and the far sea horizon ever see it)
     '  if (d.y < 0.0) { vec3 gnd = vec3(0.16, 0.15, 0.11) * (skyLight(vec3(0.0, 1.0, 0.0)) * 1.2 + ESUN * trans(max(uSun.y, 0.0)) * max(uSun.y, 0.0) * 0.06);',
     '    sky = mix(sky, gnd, smoothstep(0.0, -0.06, d.y)); }',
+    // the linear-light world encodes to sRGB at the end, which pales a physically lit sky: restore the deep blue overhead
+    '  if (uLin > 0.5) { float sl = dot(sky, vec3(0.2126, 0.7152, 0.0722)); sky = max(mix(vec3(sl), sky, 1.32 + 0.25*max(d.y, 0.0)), 0.0); }',
     '  gl_FragColor = vec4(sky, 1.0);',
     '  #include <encodings_fragment>',
     '}'
@@ -207,7 +212,7 @@
   var WATER_FS = [
     ATMO,
     'uniform sampler2D tRefl, tReflD, tRefr, tRefrD, tNorm; uniform mat4 uReflM, uReflIP, uRefrIP; uniform vec3 uHave; uniform vec2 uRes;',
-    'uniform float uDbg, uPlaneY, uWT, uDepthC, uWave, uFoamK, uFog, uFogFall, uFogH; uniform vec3 uLDir, uLCol, uAmb, uAbs, uScat, uBed, uFogCol;',
+    'uniform float uSea, uDbg, uPlaneY, uWT, uDepthC, uWave, uFoamK, uFog, uFogFall, uFogH; uniform vec3 uLDir, uLCol, uAmb, uAbs, uScat, uBed, uFogCol;',
     'varying vec3 vWP; varying float vDepth; varying vec2 vFlow;',
     'vec3 vpos(mat4 ip, vec2 uv, float z){ vec4 p = ip * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); return p.xyz / p.w; }',
     'vec2 tn(vec2 p){ return texture2D(tNorm, p).xy * 2.0 - 1.0; }',
@@ -241,8 +246,10 @@
     '    refl = mix(refl, pr, onPlane);',
     '  }',
     // ---- what lies below: the bed (refraction pass) seen through the water
+    // the sea's level also fills hollows inland: there it is a still pond over an earthen bed, with no surf
+    '  float pond = uSea * (1.0 - smoothstep(1500.0, 1900.0, vWP.x + vWP.z)); vec3 kA = mix(uAbs, vec3(0.75, 0.3, 0.26), pond), kS = mix(uScat, vec3(0.02, 0.05, 0.04), pond), kB = mix(uBed, vec3(0.16, 0.15, 0.09), pond);',
     '  vec3 Lin = uLCol * max(uLDir.y, 0.0) + uAmb;',      // light that reaches into the water
-    '  float thick = max(vDepth, uDepthC) / max(V.y, 0.12) * 1.15; vec3 bed = uBed * Lin * 0.35;',
+    '  float thick = max(max(vDepth, uDepthC), 0.3) / max(V.y, 0.12) * 1.15; vec3 bed = kB * Lin * 0.35;',
     '  if (uHave.y > 0.5 && onPlane > 0.5) {',
     '    vec2 duv = suv + nxz * 0.028 * clamp(thick * 0.5, 0.0, 1.0);',
     '    float zb = texture2D(tRefrD, duv).r; vec3 vb = vpos(uRefrIP, duv, zb);',
@@ -251,13 +258,13 @@
     '    thick = zb > 0.99999 ? 60.0 : max(th, 0.0); bed = texture2D(tRefr, duv).rgb;',
     '    if (vDepth > 0.01) { float g = vDepth / max(V.y, 0.12); thick = clamp(thick, g * 0.5, g * 2.5); }',
     '  }',
-    '  vec3 T = exp(-uAbs * thick);',
-    '  vec3 under = bed * T + uScat * Lin * (1.0 - T);',
-    // ---- foam where the water is thin over the bed or the bank
-    '  float sh = max(vDepth, uDepthC);',
-    '  float fm = (1.0 - smoothstep(0.0, 0.45, vDepth > 0.01 ? vDepth : min(sh, thick * V.y))) * uFoamK;',
+    '  thick = mix(thick, 0.6 / max(V.y, 0.12), pond * 0.85); bed = mix(bed, kB * Lin * 0.35, pond * 0.85);',
+    '  vec3 T = exp(-kA * thick);',
+    '  vec3 under = bed * T + kS * Lin * (1.0 - T);',
+    // ---- foam: broken lace along the very edge only, so wide shallows stay clear water over their bed
+    '  float fm = (1.0 - smoothstep(0.0, 0.2, vDepth > 0.01 ? vDepth : uHave.y > 0.5 && onPlane > 0.5 ? thick * V.y : 1.0)) * uFoamK * (1.0 - pond);',
     '  float fn = texture2D(tNorm, p / 3.0 + vec2(uWT * 0.02, 0.0)).a * texture2D(tNorm, p / 1.3 - vFlow * uWT * 0.3).a;',
-    '  fm *= smoothstep(0.12, 0.35, fn + fm * 0.25);',
+    '  fm *= smoothstep(0.24, 0.46, fn + fm * 0.12) * 0.8;',
     // ---- sun / moon glints
     '  vec3 H = normalize(uLDir + V); float nh = max(dot(N, H), 0.0);',
     '  float fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);',
@@ -271,7 +278,7 @@
   // presets per kind of water: absorption per metre, in-scattering albedo, bed colour
   var KINDS = {
     river: { abs: [0.55, 0.32, 0.34], scat: [0.075, 0.085, 0.055], bed: [0.42, 0.36, 0.26], wave: 0.75, foam: 1.0 },
-    lake:  { abs: [0.42, 0.11, 0.09], scat: [0.012, 0.06, 0.07], bed: [0.36, 0.34, 0.26], wave: 0.55, foam: 0.6 },
+    lake:  { abs: [0.42, 0.11, 0.09], scat: [0.012, 0.06, 0.07], bed: [0.36, 0.34, 0.26], wave: 0.55, foam: 0.0 },
     sea:   { abs: [0.45, 0.08, 0.05], scat: [0.008, 0.05, 0.1], bed: [0.62, 0.55, 0.4], wave: 1.0, foam: 1.0 },
     tank:  { abs: [0.38, 0.12, 0.1], scat: [0.02, 0.09, 0.085], bed: [0.5, 0.46, 0.38], wave: 0.35, foam: 0.0 },
     milk:  { abs: [0.02, 0.02, 0.03], scat: [0.8, 0.79, 0.74], bed: [0.9, 0.9, 0.86], wave: 0.3, foam: 0.0 }
@@ -283,7 +290,7 @@
     var cu = look && look.passes && look.passes.composite && look.passes.composite.uniforms;
     u.uFog = cu ? cu.uFog : { value: 0 }; u.uFogCol = cu ? cu.uFogCol : { value: new THREE.Color() }; u.uFogFall = cu ? cu.uFogFall : { value: 0.02 }; u.uFogH = cu ? cu.uFogH : { value: 0 };
     u.uAbs = { value: new V3().fromArray(o.abs || P.abs) }; u.uScat = { value: new V3().fromArray(o.scat || P.scat) }; u.uBed = { value: new V3().fromArray(o.bed || P.bed) };
-    u.uDepthC = { value: o.depth != null ? o.depth : 0 }; u.uWave = { value: o.wave != null ? o.wave : P.wave }; u.uFoamK = { value: o.foam != null ? o.foam : P.foam };
+    u.uDepthC = { value: o.depth != null ? o.depth : 0 }; u.uWave = { value: o.wave != null ? o.wave : P.wave }; u.uSea = { value: kind === 'sea' ? 1 : 0 }; u.uFoamK = { value: o.foam != null ? o.foam : P.foam };
     var m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: WATER_VS, fragmentShader: WATER_FS, fog: false, lights: false });
     m.defaultAttributeValues = { aDepth: [0], aFlow: [0.05, 0.02] };
     m.userData.water = kind; m.extensions = { derivatives: false };
@@ -291,7 +298,7 @@
   };
 
   /* ------------------------------------------------------------------ planar reflection + refraction passes */
-  var R = { on: false, frame: 0, done: -1, meshes: [], hide: [], pools: [], plane: LG.SEA != null ? LG.SEA : -1.2, have: false, scale: 0.5, rtA: null, rtB: null,
+  var R = { on: false, frame: 0, done: -1, meshes: [], hide: [], pools: [], plane: LG.SEA != null ? LG.SEA : -1.2, have: false, last: -99, q: null, scale: 0.5, rtA: null, rtB: null,
     camA: new THREE.PerspectiveCamera(), camB: new THREE.PerspectiveCamera(), main: null, hasDepth: false, lastSeen: -99 };
   var _p = new V3(), _q = new THREE.Vector4(), _pl = new THREE.Plane(), _n = new V3(), _v = new V3(), _tgt = new V3(), _rot = new THREE.Matrix4(), _la = new V3(), _sz = new THREE.Vector2();
   function makeRT(w, h) {
@@ -364,21 +371,27 @@
   }
   function renderPass(renderer, scene, cam, rt) {
     renderer.setRenderTarget(rt); renderer.state.buffers.depth.setMask(true); renderer.clear(true, true, false);
-    renderer.render(scene, cam);
+    // everything already stands where the player's own view has just placed it
+    var au = scene.autoUpdate; scene.autoUpdate = false; renderer.render(scene, cam); scene.autoUpdate = au;
   }
   function prepare(renderer, scene, camera) {
     if (!R.on || R.done === R.frame || camera !== R.main) return;
     R.done = R.frame;
+    if (R.q && R.q.asked > 4 && R.frame - R.q.seen > 6) { if (R.frame - R.last > 90) W.uHave.value.set(0, 0, 0); return; }   // hidden behind trees, hills or walls: no mirror needed
+    // the mirror picture remembers the view it was made with, so every second frame is enough (far water every fourth);
+    // what lies under the water close by is made anew every frame
+    var keep = R.frame - R.last < (R.pd > 150 ? 4 : R.pd > 60 ? 3 : 2) && W.uHave.value.x > 0; if (keep && R.pd >= 45) return;
     if (Env.indoor) { W.uHave.value.set(0, 0, 0); return; }           // inside a hall or shop no water is in view
     var plane = pickPlane(camera);
     if (plane == null) { W.uHave.value.set(0, 0, 0); return; }
+    if (keep && plane !== R.plane) keep = false; if (!keep) R.last = R.frame;
     R.plane = plane; W.uPlaneY.value = plane;
     if (camera.position.y < plane + 0.05) { W.uHave.value.set(0, 0, 0); return; }
     var cur = renderer.getRenderTarget();
     var tw = cur ? cur.width : renderer.getDrawingBufferSize(_sz).x, th = cur ? cur.height : _sz.y;
     W.uRes.value.set(tw, th);
     var w = Math.max(16, Math.round(tw * R.scale)), h = Math.max(16, Math.round(th * R.scale));
-    R.rtA = sizeRT(R.rtA, Math.max(16, w), Math.max(16, h)); R.rtB = sizeRT(R.rtB, Math.max(16, w >> 1), Math.max(16, h >> 1));
+    if (!keep) R.rtA = sizeRT(R.rtA, Math.max(16, w), Math.max(16, h)); R.rtB = sizeRT(R.rtB, Math.max(16, w >> 1), Math.max(16, h >> 1));
     if (!LST.list || R.frame - LST.at > 240) collect(scene);
     // hide the water itself and the things not worth reflecting
     var vis = []; function hide(o) { if (o && o.visible) { o.visible = false; vis.push(o); } }
@@ -387,7 +400,8 @@
     renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false; renderer.autoClear = false;
     camera.updateMatrixWorld();
     // ---- the mirror camera
-    var A = R.camA; _p.setFromMatrixPosition(camera.matrixWorld);
+    var A = R.camA; _p.setFromMatrixPosition(camera.matrixWorld); _rot.extractRotation(camera.matrixWorld);
+    if (!keep) {
     A.position.set(_p.x, 2 * plane - _p.y, _p.z);
     _rot.extractRotation(camera.matrixWorld); _la.set(0, 0, -1).applyMatrix4(_rot).add(_p);   // a point ahead of the eye
     _tgt.set(_la.x, 2 * plane - _la.y, _la.z);
@@ -397,12 +411,15 @@
     W.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(A.projectionMatrix).multiply(A.matrixWorldInverse);
     oblique(A.projectionMatrix, camPlane(A, 0, 1, 0, plane - 0.05));
     A.projectionMatrixInverse.copy(A.projectionMatrix).invert(); W.uReflIP.value.copy(A.projectionMatrixInverse);
+    }
     var stat = R.stat || (R.stat = [0, 0, 0, 0, 0, 0]), i0 = renderer.info.render.calls, t0 = renderer.info.render.triangles;
     var vA = [];
     try {
-      stat[4] = cullPass(A.position, plane, true, vA);
-      renderPass(renderer, scene, A, R.rtA);
-      vA.forEach(function (o) { o.visible = true; });
+      if (!keep) {
+        stat[4] = cullPass(A.position, plane, true, vA);
+        renderPass(renderer, scene, A, R.rtA);
+        vA.forEach(function (o) { o.visible = true; });
+      }
       stat[0] = renderer.info.render.calls - i0; stat[1] = renderer.info.render.triangles - t0; i0 = renderer.info.render.calls; t0 = renderer.info.render.triangles;
       // ---- the refraction camera: the eye itself, keeping only what lies below the surface (no sky)
       var B = R.camB; B.position.copy(_p); B.quaternion.setFromRotationMatrix(_rot); B.updateMatrixWorld(); B.matrixWorldInverse.copy(B.matrixWorld).invert();
@@ -423,7 +440,17 @@
     W.tReflD.value = R.rtA.depthTexture || null; W.tRefrD.value = R.rtB.depthTexture || null;
     W.uHave.value.set(1, near && R.hasDepth ? 1 : 0, R.hasDepth ? 1 : 0); R.near = near;
   }
-  function hook(mesh) { mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.noShadow = true; mesh.onBeforeRender = function (renderer, scene, camera) { prepare(renderer, scene, camera); }; R.meshes.push(mesh); }
+  function hook(mesh) { mesh.castShadow = false; mesh.renderOrder = 5;   /* after the solid things, so water behind trees and walls is known to be hidden */
+     mesh.receiveShadow = false; mesh.userData.noShadow = true; mesh.onBeforeRender = function (renderer, scene, camera) { prepare(renderer, scene, camera); if (camera === R.main) ask(renderer); }; mesh.onAfterRender = function (renderer, scene, camera) { if (R.q && R.q.open) { renderer.getContext().endQuery(R.q.open); R.q.open = 0; } }; R.meshes.push(mesh); }
+  /* is any water really in sight? The graphics card counts the water pixels that pass the depth test (an occlusion
+     query, read a few frames later, so nothing waits for it); without an answer the mirror is drawn as before */
+  function ask(renderer) {
+    var gl = renderer.getContext(); if (!gl.createQuery) return;
+    var Q = R.q || (R.q = { free: [], wait: [], open: 0, asked: 0, seen: R.frame }), T = gl.ANY_SAMPLES_PASSED;
+    while (Q.wait.length && gl.getQueryParameter(Q.wait[0].q, gl.QUERY_RESULT_AVAILABLE)) { var w = Q.wait.shift(); Q.asked++; if (gl.getQueryParameter(w.q, gl.QUERY_RESULT)) Q.seen = R.frame; Q.free.push(w.q); }
+    if (Q.wait.length > 60) { Q.seen = R.frame; return; }          // answers are not coming: keep drawing
+    var q = Q.free.pop() || gl.createQuery(); gl.beginQuery(T, q); Q.open = T; Q.wait.push({ q: q });
+  }
   Env.addWater = function (mesh, pool) {
     hook(mesh);
     if (pool) { mesh.updateMatrixWorld(true); var b = new THREE.Box3().setFromObject(mesh); R.pools.push({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, y: b.max.y }); }
@@ -463,11 +490,13 @@
     for (var i = 0; i < pts.length; i++) {
       var p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)], dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = Math.hypot(dx, dz) || 1;
       var nx = -dz / l, nz = dx / l, y = LG.riverLevel(pts[i][0], pts[i][1]);
+      // the water reaches as far as the bank it meets; where the land beside it lies under the sea's own level it settles into that
+      var reach = [-1, 1].map(function (k) { for (var w = halfW - 6; w < halfW + 21; w += 3) if (LG.height(pts[i][0] + nx * w * k, pts[i][1] + nz * w * k) > y + 0.15) return w; return -halfW - 4; });
       for (var c = 0; c < NC; c++) {
-        var s = (c / (NC - 1)) * 2 - 1, x = pts[i][0] + nx * halfW * s, z = pts[i][1] + nz * halfW * s;
+        var s = (c / (NC - 1)) * 2 - 1, wr = reach[s < 0 ? 0 : 1], x = pts[i][0] + nx * Math.abs(wr) * s, z = pts[i][1] + nz * Math.abs(wr) * s, y1 = y; if (wr < 0 && Math.abs(s) > 0.5) y1 = y + (Math.min(y, LG.SEA - 0.05) - y) * Math.min(1, (Math.abs(s) - 0.5) * 2);
         var sp = (1 - s * s * 0.85) * 0.75;   // faster in the middle of the stream
-        pos.push(x, y, z); dep.push(Math.max(0, y - LG.height(x, z))); flow.push(dx / l * sp, dz / l * sp);
-        if (i > 0 && c > 0) { var k = i * NC + c; idx.push(k - NC - 1, k - 1, k - NC, k - NC, k - 1, k); }
+        pos.push(x, y1, z); dep.push(Math.max(0, y1 - LG.height(x, z))); flow.push(dx / l * sp, dz / l * sp);
+        if (i > 0 && c > 0) { var k = i * NC + c; idx.push(k - NC - 1, k - NC, k - 1, k - NC, k, k - 1); }     // facing the sky
       }
     }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -482,6 +511,8 @@
     legacyMat = sm.clone();                                   // the approved intro was lit by the old sky: keep a copy
     var su = sm.uniforms;
     Object.keys(U).forEach(function (k) { su[k] = U[k]; });
+    su.uLin = LG.linU;
+    look.sky.renderOrder = 4;                                  // after the solid things: only the sky that shows is worked out
     U.uSun = su.uSun; U.uTime = su.uTime; U.uDisc = su.uDisc;
     sm.fragmentShader = SKY_FS; sm.needsUpdate = true;
     var r = c.stage.renderer; R.hasDepth = r.capabilities.isWebGL2 || !!r.extensions.get('WEBGL_depth_texture');
@@ -543,7 +574,7 @@
     // the shadowed light follows the sun by day and the moon by night (never switched off: no recompiles)
     var T = trans(Math.max(sy, 0) + 0.015, S.tmp), lumT = 0.2126 * T[0] + 0.7152 * T[1] + 0.0722 * T[2];
     var sunI = 3.2 * lumT * sstep(-0.03, 0.04, sy);
-    var moonUp = sstep(-0.02, 0.08, S.moon.y), moonI = 0.36 * (0.55 + 0.45 * phase) * (0.5 + 0.5 * moonUp) * night;   // a moonlit night even under a thin moon: the city must read
+    var moonUp = sstep(-0.02, 0.08, S.moon.y), moonI = 0.36 * (0.55 + 0.45 * phase) * (0.5 + 0.5 * moonUp) * night * (LG.linU.value > 0.5 ? 1.25 : 1);   // a moonlit night even under a thin moon: the city must read
     var useMoon = sunI < moonI;
     var Ld = useMoon ? S.moon : sun, Li, Lc = S.col;
     if (useMoon) { Li = moonI; Lc.setRGB(0.62, 0.74, 1.0); }
@@ -558,18 +589,33 @@
     if (look.hemi) {
       var zl = Math.max(1e-4, (zen[0] + zen[1] + zen[2]) / 3);
       look.hemi.color.setRGB(zen[0] / zl * 0.6 + 0.4, zen[1] / zl * 0.6 + 0.4, zen[2] / zl * 0.6 + 0.4).multiplyScalar(0.5);
-      look.hemi.groundColor.setRGB(0.32, 0.26, 0.18).multiplyScalar(0.5);
-      look.hemi.intensity = Math.min(0.32, zl * 0.55) + 0.02 + night * 0.46;
+      if (LG.linU.value > 0.5) {
+        look.hemi.intensity = Math.min(0.62, zl * 1.08) + 0.04 + night * 0.51;
+        // light bounced off the sunlit ground (a cheap stand-in for global illumination): warm, from below,
+        // proportional to the sun on the ground, so shaded walls, eaves and undersides are never dead grey
+        var bnc = useMoon ? 0 : Li * Math.max(sy, 0) * 0.075 / look.hemi.intensity;
+        look.hemi.groundColor.setRGB(0.16 + Lc.r * bnc * 0.62, 0.13 + Lc.g * bnc * 0.5, 0.09 + Lc.b * bnc * 0.34);
+      } else {   // the approved creation cinematic keeps its original fill
+        look.hemi.groundColor.setRGB(0.32, 0.26, 0.18).multiplyScalar(0.5);
+        look.hemi.intensity = Math.min(0.32, zl * 0.55) + 0.02 + night * 0.46;
+      }
       if (night > 0) look.hemi.color.lerp(NIGHT_FILL, night * 0.7);   // blue night fill
     }
     // the haze is the horizon sky, averaged around the compass (the composite adds the glow toward the sun itself)
     var f = S.fog; f[0] = f[1] = f[2] = 0; var d = [0, 0.06, 0], o = S.tmp;
     for (var i = 0; i < 6; i++) { var a = i / 6 * PI * 2; d[0] = Math.cos(a) * 0.998; d[2] = Math.sin(a) * 0.998; skyAt(d, [sun.x, sun.y, sun.z], [S.moon.x, S.moon.y, S.moon.z], U.uMoonE.value, o); f[0] += o[0] / 6; f[1] += o[1] / 6; f[2] += o[2] / 6; }
     var fogK = 0.78;
-    var dens = 0.000095 + morning * 0.00045 + (1 - day) * 0.00003 + 0.00004 * Math.max(0, Math.sin(dn * 2.3));
+    if (LG.linU.value > 0.5) { var fl = 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; for (i = 0; i < 3; i++) f[i] = Math.max(0, fl + (f[i] - fl) * 1.3); }   // match the deepened sky
+    var dens = 0.000095 + morning * (LG.linU.value > 0.5 ? 0.00022 : 0.00045) + (1 - day) * 0.00003 + 0.00004 * Math.max(0, Math.sin(dn * 2.3));
     // the morning mist lies low in the valleys (steep height falloff); by day only a clear, light haze
     look.setFog({ density: dens, color: new THREE.Color(f[0] * fogK, f[1] * fogK, f[2] * fogK).getHex(), height: 0, falloff: 0.012 + 0.07 * morning });
     cu.uFogCol.value.setRGB(f[0] * fogK, f[1] * fogK, f[2] * fogK);   // full precision (getHex clamps HDR)
+    // aerial perspective (linear-light play only): far hills and ranges cool toward the sky, giving the land depth
+    if (cu.uAerial) {
+      var lin = LG.linU.value > 0.5;
+      cu.uAerial.value = lin ? 0.00009 * (1 - night * 0.7) : 0;
+      cu.uAerialCol.value.setRGB((f[0] * 0.6 + zen[0] * 0.9) * fogK, (f[1] * 0.6 + zen[1] * 0.9) * fogK, (f[2] * 0.6 + zen[2] * 0.9) * fogK);
+    }
     // water lighting
     W.uLDir.value.set(ld[0], ld[1], ld[2]).normalize(); W.uLCol.value.copy(Lc).multiplyScalar(Li);
     W.uAmb.value.setRGB(zen[0] * 1.6 + f[0] * 0.6, zen[1] * 1.6 + f[1] * 0.6, zen[2] * 1.6 + f[2] * 0.6);

@@ -36,7 +36,7 @@
   var REDS = { c: 0xa85a3e, s: S.CARVED, r: 0.85 }, GRAN = { c: 0x6a625a, s: S.ROCK, r: 0.7 }, GRAND = { c: 0x3a3632, s: S.ROCK, r: 0.6 };
   var MARB = { c: 0xf2ece2, s: S.MARBLE, r: 0.25 }, MARBD = { c: 0x26262a, s: S.MARBLE, r: 0.2 }, MARBR = { c: 0xb04a3a, s: S.MARBLE, r: 0.25 }, MARBY = { c: 0xe8c890, s: S.MARBLE, r: 0.25 };
   var GOLD = A.GOLD, JALI = { c: 0xdcb48a, s: S.CARVED, r: 0.8, e: -0.55 }, LIT = { c: 0x2a2018, s: S.SANDSTONE, r: 0.8, e: -1.1 }, SHADE = { c: 0x1e1814, s: S.SANDSTONE, r: 0.9 };
-  var TILE = { c: 0x9a4a2e, s: S.TERRACOTTA, r: 0.8 }, PAVE = { c: 0xc8a882, s: S.SANDSTONE, r: 0.9 }, LAWN = { c: 0x4a7a30, s: S.LEAF, r: 0.92 };
+  var TILE = { c: 0x9a4a2e, s: S.TERRACOTTA, r: 0.8 }, PAVE = { c: 0xc8a882, s: S.SANDSTONE, r: 0.9 }, LAWN = { c: 0x5f7a34, s: S.TURF, r: 0.95 };
   var LIME = { c: 0xf0e2c4, s: S.PLASTER, r: 0.85 }, OCH = { c: 0xd89a4a, s: S.PLASTER, r: 0.85 }, PRED = { c: 0x8a2418, s: S.PLASTER, r: 0.8 }, INDI = { c: 0x26346e, s: S.PLASTER, r: 0.8 };
   var TURQ = { c: 0x2a7a78, s: S.PLASTER, r: 0.8 }, SAFP = { c: 0xe07a1e, s: S.PLASTER, r: 0.8 }, CREAM = { c: 0xf4ead4, s: S.PLASTER, r: 0.85 };
   var TEAK = { c: 0x5a3418, s: S.WOOD, r: 0.6 }, ROSEW = { c: 0x3a1a10, s: S.WOOD, r: 0.5 }, SANDW = { c: 0xb08050, s: S.WOOD, r: 0.6 };
@@ -72,7 +72,8 @@
   function wall(b, lk, ax, c0, c1, t0, t1, y0, y1, open, bd) {
     // openings outside this stretch of wall are ignored, ones that straddle its ends are clipped to it
     open = (open || []).filter(function (o) { return o.b > c0 + 1e-3 && o.a < c1 - 1e-3; }).map(function (o) { return { a: Math.max(c0, o.a), b: Math.min(c1, o.b), y0: o.y0, y1: o.y1, jali: o.jali }; }).sort(function (p, q) { return p.a - q.a; });
-    var seg = function (u0, u1, v0, v1) { if (!b) return; if (ax === 'x') box(b, lk, u0, u1, v0, v1, t0, t1); else box(b, lk, t0, t1, v0, v1, u0, u1); };
+    var fancy = b && y1 - y0 > 4 && (lk === CREAM || lk === LIME || lk === OCH);
+    var seg = function (u0, u1, v0, v1) { if (!b) return; if (fancy && u1 - u0 > 0.05) dress(b, ax, u0, u1, t0, t1, v0, v1, y0, y1); if (ax === 'x') box(b, lk, u0, u1, v0, v1, t0, t1); else box(b, lk, t0, t1, v0, v1, u0, u1); };
     var cs = function (u0, u1) { if (bd === false || u1 - u0 < 0.05) return; if (ax === 'x') col(u0, u1, t0, t1, bd); else col(t0, t1, u0, u1, bd); };
     var u = c0;
     open.forEach(function (o) {
@@ -135,10 +136,11 @@
     box(b, lk, x - r * 1.5, x + r * 1.5, y, y + 0.32, z - r * 1.5, z + r * 1.5);
     box(b, lk, x - r * 1.15, x + r * 1.15, y + 0.32, y + h * 0.22, z - r * 1.15, z + r * 1.15);
     box(b, lk, x - r * 1.22, x + r * 1.22, y + h * 0.1, y + h * 0.13, z - r * 1.22, z + r * 1.22);
-    b.add(LG.cyl(r * 0.95, r * 1.1, h * 0.06, 8), lk, x, y + h * 0.25, z, 0, PI / 8, 0);
-    b.add(LG.cyl(r * 0.88, r * 0.95, h * 0.34, 8), lk, x, y + h * 0.45, z, 0, PI / 8, 0);
+    var SM = lk === CARV ? { c: 0xdab48c, s: S.SMOOTH, r: 0.7 } : lk;   // the shaft is dressed smooth between the carved blocks
+    b.add(LG.lathe([[r * 1.12, 0], [r * 1.16, h * 0.012], [r * 1.02, h * 0.03], [r * 1.06, h * 0.045], [r * 0.95, h * 0.06]], 20), lk, x, y + h * 0.22, z);
+    b.add(LG.flute([[r * 1.02, 0], [r * 1.0, h * 0.17], [r * 0.94, h * 0.34]], 16, 0.09, 64), SM, x, y + h * 0.28, z);
     b.add(LG.cyl(r * 1.0, r * 1.0, h * 0.03, 16), gold === false ? lk : GOLD, x, y + h * 0.625, z);
-    b.add(LG.cyl(r * 0.8, r * 0.88, h * 0.14, 16), lk, x, y + h * 0.69, z);
+    b.add(LG.flute([[r * 0.95, 0], [r * 0.9, h * 0.07], [r * 0.86, h * 0.14]], 24, 0.07, 72), SM, x, y + h * 0.62, z);
     b.add(LG.lathe([[r * 0.8, 0], [r * 1.22, h * 0.035], [r * 1.28, h * 0.06], [r * 0.98, h * 0.09], [r * 1.2, h * 0.1], [r * 1.16, h * 0.115]], 16), lk, x, y + h * 0.76, z);
     box(b, lk, x - r * 1.45, x + r * 1.45, y + h * 0.875, y + h * 0.91, z - r * 1.45, z + r * 1.45);
     box(b, lk, x - r * 3.2, x + r * 3.2, y + h * 0.91, y + h, z - r * 0.95, z + r * 0.95);
@@ -252,19 +254,155 @@
   /* a doorway hung with a gathered cotton curtain, tied back (passable) */
   function curtain(b, ax, a, bb, at, y, h, lk) {
     lk = lk || SILKR;
-    [a + 0.25, bb - 0.25].forEach(function (u) { if (ax === 'x') b.add(LG.cyl(0.16, 0.24, h - 0.2, 10), lk, u, y + (h - 0.2) / 2, at); else b.add(LG.cyl(0.16, 0.24, h - 0.2, 10), lk, at, y + (h - 0.2) / 2, u); });
+    [a + 0.25, bb - 0.25].forEach(function (u) { var H = h - 0.1, dr = LG.flute([[0.3, 0.02], [0.24, H * 0.2], [0.13, H * 0.42], [0.15, H * 0.46], [0.24, H * 0.7], [0.28, H]], 9, 0.34, 54); if (ax === 'x') { b.add(dr, lk, u, y, at, 0, 0, 0, 1, 1, 0.5); b.add(LG.cyl(0.15, 0.15, 0.06, 16), GOLD, u, y + H * 0.43, at, 0, 0, 0, 1, 1, 0.6); } else { b.add(dr, lk, at, y, u, 0, 0, 0, 0.5, 1, 1); b.add(LG.cyl(0.15, 0.15, 0.06, 16), GOLD, at, y + H * 0.43, u, 0, 0, 0, 0.6, 1, 1); } });
     if (ax === 'x') { box(b, lk, a, bb, y + h - 0.45, y + h, at - 0.08, at + 0.08); box(b, BRASS, a - 0.1, bb + 0.1, y + h - 0.03, y + h + 0.03, at - 0.04, at + 0.04); }
     else { box(b, lk, at - 0.08, at + 0.08, y + h - 0.45, y + h, a, bb); box(b, BRASS, at - 0.04, at + 0.04, y + h - 0.03, y + h + 0.03, a - 0.1, bb + 0.1); }
   }
 
+  /* a flowering shrub in palace coordinates */
+  function bush(b, x, y, z, r, flower, n) { var p = F.w(x, z); LG.bush(p[0], GY + y, p[1], r, { flower: flower, b: flower ? b : null, nf: n, lx: x, ly: y, lz: z, fs: 0.06 }); }
+  /* the dressing of a painted wall: a carved stone dado under a gilt rail and marble cap, and a carved band below the ceiling */
+  function dress(b, ax, u0, u1, t0, t1, v0, v1, y0, y1) {
+    var P = function (a0, a1, o, L) { a1 = Math.min(a1, v1); a0 = Math.max(a0, v0); if (a1 - a0 < 0.02) return; if (ax === 'x') box(b, L, u0, u1, a0, a1, t0 - o, t1 + o); else box(b, L, t0 - o, t1 + o, a0, a1, u0, u1); };
+    P(y0, y0 + 0.16, 0.05, MARBD); P(y0 + 0.16, y0 + 1.0, 0.025, DADO); P(y0 + 1.0, y0 + 1.05, 0.045, GOLD); P(y0 + 1.05, y0 + 1.12, 0.06, MARB);
+    P(y1 - 1.5, y1 - 1.45, 0.035, GOLD); P(y1 - 1.45, y1 - 0.95, 0.025, FRIEZE); P(y1 - 0.95, y1 - 0.86, 0.07, GOLD);
+    if (v0 <= y0 + 0.01 && v1 >= y1 - 0.01) panels(b, ax, u0, u1, t0, t1, y0, y1);
+  }
+  /* pietra dura: marble panels inlaid with flowering plants under a cusped arch, framed in gilt, set along the room walls */
+  var PANELS = { P: [], N: [], U: [], n: 0 };
+  function panels(b, ax, u0, u1, t0, t1, y0, y1) {
+    var len = u1 - u0, lo = y0 + 1.36, hi = Math.min(y1 - 1.74, lo + 3.1), h = hi - lo; if (len < 1.5 || h < 1.5) return;
+    var w = Math.min(1.5, h * 0.5), n = Math.max(1, Math.floor((len - 0.3) / (w + 0.75))), st = len / n, i;
+    for (i = 0; i < n; i++) [-1, 1].forEach(function (k) {
+      var c = u0 + st * (i + 0.5), f = k < 0 ? t0 : t1, v = PANELS.n++ % 4, a = c - w / 2, d = c + w / 2, z = f + k * 0.03, q = [[a, lo], [d, lo], [d, hi], [a, hi]], uv = [[v / 4, 0], [(v + 1) / 4, 0], [(v + 1) / 4, 1], [v / 4, 1]], fwd = ax === 'x' ? k > 0 : k < 0;
+      (fwd ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach(function (m) { if (ax === 'x') { PANELS.P.push(q[m][0], q[m][1], z); PANELS.N.push(0, 0, k); } else { PANELS.P.push(z, q[m][1], q[m][0]); PANELS.N.push(k, 0, 0); } PANELS.U.push(uv[m][0], uv[m][1]); });
+      var bar = function (p0, p1, r0, r1, o, L) { var s0 = Math.min(f, f + k * o), s1 = Math.max(f, f + k * o); if (ax === 'x') box(b, L, p0, p1, r0, r1, s0, s1); else box(b, L, s0, s1, r0, r1, p0, p1); };
+      [[0.0, 0.05, 0.06, GOLD], [0.05, 0.14, 0.04, REDS], [0.14, 0.17, 0.055, GOLD]].forEach(function (e) { bar(a - e[1], a - e[0], lo - e[1], hi + e[1], e[2], e[3]); bar(d + e[0], d + e[1], lo - e[1], hi + e[1], e[2], e[3]); bar(a - e[0], d + e[0], lo - e[1], lo - e[0], e[2], e[3]); bar(a - e[0], d + e[0], hi + e[0], hi + e[1], e[2], e[3]); });
+    });
+  }
+  function inlayAtlas() {
+    var W = 384, H = 1024, cv = document.createElement('canvas'); cv.width = W * 4; cv.height = H; var g = cv.getContext('2d'), rnd = LG.rng(71), TAU = PI * 2;
+    var KINDS = [{ g: ['#e9e2d2', '#d8cdb8'], fl: ['#b02a2a', '#e07a4a', '#f2d49a'], t: 'lily' }, { g: ['#1e4a4a', '#143434'], fl: ['#f0e2c4', '#e8a83c', '#c8502a'], t: 'lotus' }, { g: ['#ece4d4', '#dacfba'], fl: ['#1f4f8a', '#4f94c0', '#f0d08a'], t: 'iris' }, { g: ['#6a1c22', '#4a1016'], fl: ['#f4e6c8', '#f0b84a', '#d8662a'], t: 'rose' }];
+    KINDS.forEach(function (K1, v) {
+      var X = v * W, dark = v % 2, GR = dark ? '#7fa06a' : '#3f6b47', GR2 = dark ? '#a9bf86' : '#6a955f', AU = '#c99a3e', LN = dark ? '#d8b45c' : '#7a5a2a', i, k; g.save(); g.beginPath(); g.rect(X, 0, W, H); g.clip();
+      var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, K1.g[0]); bg.addColorStop(1, K1.g[1]); g.fillStyle = bg; g.fillRect(X, 0, W, H);
+      // marble veins
+      for (i = 0; i < 16; i++) { g.strokeStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(110,96,84,0.13)'; g.lineWidth = 0.6 + rnd() * 2; g.beginPath(); var x = X + rnd() * W, y = rnd() * H; g.moveTo(x, y); for (k = 0; k < 9; k++) { x += (rnd() - 0.35) * 60; y += (rnd() - 0.3) * 70; g.lineTo(x, y); } g.stroke(); }
+      function gemfill(x, y, r, c, c2) { var q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); q.addColorStop(0, c2); q.addColorStop(1, c); return q; }
+      function leaf(x, y, l, t, c, w) { g.save(); g.translate(x, y); g.rotate(t); var q = g.createLinearGradient(0, 0, l, 0); q.addColorStop(0, GR); q.addColorStop(1, c || GR2); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.3, -l * (w || 0.26), l * 0.75, -l * (w || 0.26) * 0.7, l, 0); g.bezierCurveTo(l * 0.7, l * (w || 0.26) * 0.9, l * 0.3, l * (w || 0.26), 0, 0); g.fill(); g.strokeStyle = 'rgba(20,30,18,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * 0.92, 0); g.stroke(); g.restore(); }
+      function flower(x, y, r, t) {
+        var F = K1.fl, n, q; g.save(); g.translate(x, y); g.rotate(t);
+        function pet(a, l, w, c, c2) { g.save(); g.rotate(a); g.fillStyle = gemfill(0, -l * 0.6, l * 0.75, c, c2); g.strokeStyle = 'rgba(60,20,10,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-w, -l * 0.3, -w * 0.8, -l * 0.85, 0, -l); g.bezierCurveTo(w * 0.8, -l * 0.85, w, -l * 0.3, 0, 0); g.fill(); g.stroke(); g.restore(); }
+        if (K1.t === 'lotus') { for (n = -4; n <= 4; n++) pet(n * 0.3, r * (1.15 - Math.abs(n) * 0.05), r * 0.3, n % 2 ? F[0] : '#e8c8a8', '#fff6e4'); for (n = -2; n <= 2; n++) pet(n * 0.26, r * 0.8, r * 0.26, F[0], '#fffaf0'); }
+        else if (K1.t === 'lily') { for (n = 0; n < 6; n++) pet(n / 6 * TAU, r, r * 0.27, F[0], F[1]); for (n = 0; n < 6; n++) { g.strokeStyle = F[2]; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(n / 6 * TAU + 0.5) * r * 0.45, Math.sin(n / 6 * TAU + 0.5) * r * 0.45); g.stroke(); } }
+        else if (K1.t === 'iris') { for (n = 0; n < 5; n++) pet(n / 5 * TAU, r, r * 0.36, F[0], F[1]); for (n = 0; n < 5; n++) pet((n + 0.5) / 5 * TAU, r * 0.62, r * 0.2, F[1], '#cfe4f0'); }
+        else { for (q = 0; q < 3; q++) for (n = 0; n < 7; n++) pet((n + q * 0.5) / 7 * TAU, r * (1 - q * 0.27), r * (0.34 - q * 0.05), q ? F[1] : F[0], q === 2 ? F[2] : '#fff2dc'); }
+        if (K1.t !== 'lotus') { g.fillStyle = gemfill(0, 0, r * 0.2, AU, '#ffe9a8'); g.beginPath(); g.arc(0, 0, r * 0.18, 0, TAU); g.fill(); } g.restore();
+      }
+      function bud(x, y, r, t) { g.save(); g.translate(x, y); g.rotate(t); g.fillStyle = gemfill(0, -r * 0.4, r * 0.8, K1.fl[0], K1.fl[1]); g.beginPath(); g.moveTo(-r * 0.3, 0); g.quadraticCurveTo(-r * 0.4, -r * 0.7, 0, -r * 1.1); g.quadraticCurveTo(r * 0.4, -r * 0.7, r * 0.3, 0); g.fill(); g.restore(); leaf(x, y, r * 0.7, t - PI / 2 - 0.5); leaf(x, y, r * 0.7, t - PI / 2 + 0.5); }
+      function stem(P, w) { g.strokeStyle = GR; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(P[0][0], P[0][1]); g.bezierCurveTo(P[1][0], P[1][1], P[2][0], P[2][1], P[3][0], P[3][1]); g.stroke(); for (var q = 1; q < 7; q++) { var t = q / 7.2, m = 1 - t, bx = m * m * m * P[0][0] + 3 * m * m * t * P[1][0] + 3 * m * t * t * P[2][0] + t * t * t * P[3][0], by = m * m * m * P[0][1] + 3 * m * m * t * P[1][1] + 3 * m * t * t * P[2][1] + t * t * t * P[3][1], dx = P[3][0] - P[0][0], dy = P[3][1] - P[0][1], d = Math.atan2(dy, dx); leaf(bx, by, 40 - q * 2.4, d + (q % 2 ? 0.95 : -0.95)); } }
+      var cx = X + W / 2, by = H - 178;
+      // the plant, its stems leaning out from a footed vase
+      [[0, 262, 0, 46], [-86, 370, -0.35, 38], [86, 370, 0.35, 38], [-64, 520, -0.5, 34], [64, 520, 0.5, 34], [-104, 610, -0.9, 28], [104, 610, 0.9, 28]].forEach(function (q, n) { stem([[cx, by - 60], [cx + q[0] * 0.1, by - 160], [cx + q[0] * (n ? 0.5 : 0.2) + (n ? 0 : 16), q[1] + 130], [cx + q[0], q[1] + 10]], n ? 4 : 5.5); });
+      [[0, 262, 0, 46], [-86, 370, -0.35, 38], [86, 370, 0.35, 38], [-64, 520, -0.5, 34], [64, 520, 0.5, 34]].forEach(function (q) { flower(cx + q[0], q[1], q[3], q[2]); }); bud(cx - 104, 610, 30, -0.9); bud(cx + 104, 610, 30, 0.9); bud(cx - 44, 306, 22, -0.5); bud(cx + 44, 306, 22, 0.5);
+      g.fillStyle = gemfill(cx, by, 80, AU, '#f2d58c'); g.strokeStyle = '#6a4414'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 34, by - 66); g.bezierCurveTo(cx - 14, by - 48, cx - 60, by - 30, cx - 52, by + 12); g.bezierCurveTo(cx - 46, by + 44, cx - 16, by + 50, cx - 14, by + 62); g.lineTo(cx - 38, by + 78); g.lineTo(cx + 38, by + 78); g.lineTo(cx + 14, by + 62); g.bezierCurveTo(cx + 16, by + 50, cx + 46, by + 44, cx + 52, by + 12); g.bezierCurveTo(cx + 60, by - 30, cx + 14, by - 48, cx + 34, by - 66); g.closePath(); g.fill(); g.stroke();
+      for (i = -2; i <= 2; i++) { g.fillStyle = i % 2 ? '#a02a2a' : '#1f5a58'; g.beginPath(); g.ellipse(cx + i * 19, by - 2, 7, 12, 0, 0, TAU); g.fill(); }
+      // hills of leaves at the foot
+      for (i = -4; i <= 4; i++) if (Math.abs(i) > 1) leaf(cx + i * 26, by + 78, 46, -PI / 2 + i * 0.13);
+      // the cusped arch, with a flower scroll in the spandrels
+      g.fillStyle = dark ? '#d9ccb0' : '#8a2a26'; g.beginPath(); g.rect(X, 0, W, 232); var N = 7; g.moveTo(X + 24, 232); for (i = 0; i <= 168; i++) { var t = i / 168, aa = PI - t * PI, r = 1 - 0.07 * (1 - Math.abs(Math.sin(t * PI * N))), px = cx + Math.cos(aa) * (W / 2 - 24) * r, py = 232 - Math.pow(Math.sin(aa), 0.86) * 168 * r - 24 * Math.exp(-Math.pow((t - 0.5) / 0.05, 2)); g.lineTo(px, py); } g.lineTo(X + W - 24, 232); g.closePath(); g.fill('evenodd');
+      g.strokeStyle = AU; g.lineWidth = 6; g.beginPath(); for (i = 0; i <= 168; i++) { t = i / 168; aa = PI - t * PI; r = 1 - 0.07 * (1 - Math.abs(Math.sin(t * PI * N))); px = cx + Math.cos(aa) * (W / 2 - 24) * r; py = 232 - Math.pow(Math.sin(aa), 0.86) * 168 * r - 24 * Math.exp(-Math.pow((t - 0.5) / 0.05, 2)); if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke();
+      [-1, 1].forEach(function (s) { var sx = cx + s * 136, sy = 74; for (i = 0; i < 6; i++) leaf(sx, sy, 34, i / 6 * TAU + 0.3); K1.fl.reverse(); flower(sx, sy, 25, 0.2); K1.fl.reverse(); leaf(sx - s * 30, sy - 24, 40, s > 0 ? PI + 0.25 : -0.25); leaf(sx + s * 14, sy + 36, 44, PI / 2 + s * 0.2); });
+      // the inlaid border
+      g.fillStyle = dark ? '#2a1a14' : '#1f4644'; [[0, 0, W, 26], [0, H - 26, W, 26], [0, 0, 26, H], [W - 26, 0, 26, H]].forEach(function (q) { g.fillRect(X + q[0], q[1], q[2], q[3]); });
+      g.strokeStyle = AU; g.lineWidth = 3; g.strokeRect(X + 26, 26, W - 52, H - 52); g.strokeRect(X + 5, 5, W - 10, H - 10);
+      function bd(x, y, i) { g.fillStyle = i % 2 ? '#e8dcc0' : '#c8502a'; for (var n = 0; n < 4; n++) { var q = n * PI / 2 + PI / 4; g.beginPath(); g.ellipse(x + Math.cos(q) * 4.5, y + Math.sin(q) * 4.5, 5, 2.6, q, 0, TAU); g.fill(); } }
+      for (i = 0; i < 17; i++) { bd(X + 15.5 + i * (W - 31) / 16, 15.5, i); bd(X + 15.5 + i * (W - 31) / 16, H - 15.5, i); } for (i = 0; i < 45; i++) { bd(X + 15.5, 15.5 + i * (H - 31) / 44, i); bd(X + W - 15.5, 15.5 + i * (H - 31) / 44, i); }
+      g.restore();
+    });
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+  }
+  var DGATES = [{ a: -2.6, b: 2.6, y0: Y0, y1: Y0 + 5.4 }];
+  var DADO = { c: 0xc99a70, s: S.CARVED, r: 0.7 }, FRIEZE = { c: 0xb8674a, s: S.CARVED, r: 0.75 };
+
   /* ---------------------------------------------------------------- furniture */
-  function rug(b, x0, x1, z0, z1, y, c1, c2) {
-    box(b, { c: c1, s: S.PLASTER, r: 0.96 }, x0, x1, y, y + 0.025, z0, z1);
-    box(b, { c: c2, s: S.PLASTER, r: 0.96 }, x0 + 0.3, x1 - 0.3, y + 0.025, y + 0.03, z0 + 0.3, z1 - 0.3);
-    box(b, { c: c1, s: S.PLASTER, r: 0.96 }, x0 + 0.55, x1 - 0.55, y + 0.03, y + 0.035, z0 + 0.55, z1 - 0.55);
-    var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = Math.min(x1 - x0, z1 - z0) * 0.22;
-    b.add(LG.cyl(r, r, 0.012, 24), { c: 0xd8a040, s: S.PLASTER, r: 0.9 }, cx, y + 0.04, cz); b.add(LG.cyl(r * 0.7, r * 0.7, 0.014, 24), { c: c2, s: S.PLASTER, r: 0.9 }, cx, y + 0.042, cz);
-    for (var i = 0; i < 8; i++) { var a = i / 8 * PI * 2; b.add(new THREE.CircleGeometry(r * 0.22, 3).rotateX(-PI / 2), { c: 0xd8a040, s: S.PLASTER, r: 0.9 }, cx + Math.cos(a) * r * 1.25, y + 0.041, cz + Math.sin(a) * r * 1.25, 0, -a, 0); }
+  /* hand-knotted carpets: a medallion, a field of vines and flowers, corner pieces and a flowered border between guard
+     stripes. One quarter is painted and mirrored, so each knot is about half a centimetre across on the floor. */
+  var RUGS = {}, RW = 1024, RH = 768, RB = 150;
+  function carpet(P) {
+    var cv = document.createElement('canvas'); cv.width = RW; cv.height = RH; var g = cv.getContext('2d'), rnd = LG.rng(P.seed), TAU = PI * 2, i, j, k, a;
+    function dot(x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    function petals(x, y, r, n, w, c, ph) { g.fillStyle = c; for (var q = 0; q < n; q++) { var t = (ph || 0) + q / n * TAU; g.beginPath(); g.ellipse(x + Math.cos(t) * r * 0.55, y + Math.sin(t) * r * 0.55, r * 0.5, r * w, t, 0, TAU); g.fill(); } }
+    function rosette(x, y, r, c0, c1, c2) { dot(x, y, r * 1.06, P.line); petals(x, y, r, 8, 0.26, c0); petals(x, y, r * 0.68, 8, 0.24, c1, PI / 8); dot(x, y, r * 0.3, P.line); dot(x, y, r * 0.22, c2); }
+    function palmette(x, y, r, t, c0, c1, c2) {
+      g.save(); g.translate(x, y); g.rotate(t);
+      [[1.12, P.line], [1, c0], [0.7, c1], [0.4, c2]].forEach(function (q) { g.fillStyle = q[1]; for (var n = -3; n <= 3; n++) { g.save(); g.translate(0, r * 0.45); g.rotate(n * 0.36); g.beginPath(); g.ellipse(0, -r * 0.62 * q[0], r * 0.2 * q[0], r * 0.62 * q[0], 0, 0, TAU); g.fill(); g.restore(); } });
+      g.fillStyle = P.line; g.beginPath(); g.ellipse(0, r * 0.5, r * 0.2, r * 0.12, 0, 0, TAU); g.fill(); g.restore();
+    }
+    function leaf(x, y, l, t, c) { g.save(); g.translate(x, y); g.rotate(t); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, -l * 0.34, l, 0); g.quadraticCurveTo(l * 0.5, l * 0.34, 0, 0); g.fill(); g.restore(); }
+    function vine(f, n, c, w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); for (var q = 0; q <= n; q++) { var p = f(q / n); if (q) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); } g.stroke(); }
+    function lobed(R, sx, sy, n, d, c, cx, cy) { g.fillStyle = c; g.beginPath(); for (var q = 0; q <= 240; q++) { var t = q / 240 * TAU, r = R * (1 - d + d * Math.abs(Math.cos(t * n / 2))); g.lineTo((cx || 0) + Math.cos(t) * r * sx, (cy || 0) + Math.sin(t) * r * sy); } g.fill(); }
+    g.fillStyle = P.field; g.fillRect(0, 0, RW, RH);
+    // the field: a net of crossing vines with flowers where they meet
+    var st = 126; for (j = -1; j < 8; j++) [0, 1].forEach(function (h) { vine(function (t) { var x = t * RW; return [x, j * st + Math.sin(x / st * PI + h * PI) * st * 0.42]; }, 160, P.vine, 4); });
+    for (j = -1; j < 8; j++) for (i = 0; i < 10; i++) {
+      var x = i * st, y = j * st, o = (i + j) % 2;
+      for (k = 0; k < 4; k++) { a = PI / 4 + k * PI / 2; leaf(x + st / 2 + Math.cos(a) * 14, y + Math.sin(a) * 10 + (i % 2 ? -1 : 1) * st * 0.42, 27, a, k % 2 ? P.leaf : P.gold); }
+      if (o) rosette(x, y, 27, P.cream, P.accent, P.gold); else palmette(x, y, 30, i % 4 < 2 ? 0 : PI, P.accent, P.gold, P.ground);
+      dot(x + st / 2, y + st / 2, 6, P.gold); petals(x + st / 2, y + st / 2, 15, 5, 0.3, P.cream, 0.3);
+    }
+    // the medallion, its pendant and the corner pieces
+    function medallion(cx, cy, R, sx, sy, n) {
+      lobed(R * 1.05, sx, sy, n, 0.09, P.line, cx, cy); lobed(R * 1.03, sx, sy, n, 0.09, P.gold, cx, cy); lobed(R * 0.985, sx, sy, n, 0.09, P.line, cx, cy); lobed(R * 0.97, sx, sy, n, 0.09, P.ground, cx, cy);
+      for (var q = 0; q < n * 2; q++) { var t = (q + 0.5) / (n * 2) * TAU, r = R * 0.8; vine(function (e) { var tt = t + Math.sin(e * TAU) * 0.09, rr = R * (0.52 + e * 0.38); return [cx + Math.cos(tt) * rr * sx, cy + Math.sin(tt) * rr * sy]; }, 20, P.gold, 3); if (q % 2) rosette(cx + Math.cos(t) * r * sx, cy + Math.sin(t) * r * sy, R * 0.075, P.cream, P.accent, P.gold); else palmette(cx + Math.cos(t) * r * sx, cy + Math.sin(t) * r * sy, R * 0.09, t + PI / 2, P.accent, P.cream, P.field); leaf(cx + Math.cos(t + 0.1) * R * 0.66 * sx, cy + Math.sin(t + 0.1) * R * 0.66 * sy, R * 0.09, t + 0.8, P.leaf); }
+      lobed(R * 0.56, sx, sy, n, 0.14, P.line, cx, cy); lobed(R * 0.54, sx, sy, n, 0.14, P.cream, cx, cy); lobed(R * 0.5, sx, sy, n, 0.14, P.accent, cx, cy);
+      for (q = 0; q < n; q++) { t = (q + 0.5) / n * TAU; palmette(cx + Math.cos(t) * R * 0.33 * sx, cy + Math.sin(t) * R * 0.33 * sy, R * 0.09, t + PI / 2, P.gold, P.ground, P.cream); }
+      lobed(R * 0.2, sx, sy, n, 0.16, P.line, cx, cy); lobed(R * 0.185, sx, sy, n, 0.16, P.gold, cx, cy); rosette(cx, cy, R * 0.13, P.cream, P.ground, P.accent);
+    }
+    var IX = RW - RB, IY = RH - RB; g.save(); g.beginPath(); g.rect(0, 0, IX, IY); g.clip();
+    lobed(66, 1.5, 0.8, 8, 0.2, P.line, 432, 0); lobed(61, 1.5, 0.8, 8, 0.2, P.gold, 432, 0); lobed(54, 1.5, 0.8, 8, 0.2, P.ground, 432, 0); rosette(432, 0, 27, P.cream, P.accent, P.gold);
+    medallion(0, 0, 330, 1.12, 0.96, 16); medallion(IX, IY, 250, 1.12, 0.96, 16); g.restore();
+    // the border: guard stripes either side of a band of flowers on a running vine
+    function frame(d0, d1, c) { g.fillStyle = c; g.fillRect(RW - d1, 0, d1 - d0, RH - d0); g.fillRect(0, RH - d1, RW - d0, d1 - d0); }
+    frame(0, RB, P.line); frame(0, 9, P.edge); frame(12, 32, P.gold); frame(36, RB - 36, P.ground); frame(RB - 32, RB - 12, P.gold); frame(RB - 9, RB - 3, P.cream);
+    [22, RB - 22].forEach(function (d) { for (i = 0; i < RW - d; i += 22) { g.save(); g.translate(i, RH - d); g.rotate(PI / 4); g.fillStyle = i % 44 ? P.accent : P.ground; g.fillRect(-5, -5, 10, 10); g.restore(); } for (i = 0; i < RH - d; i += 22) { g.save(); g.translate(RW - d, i); g.rotate(PI / 4); g.fillStyle = i % 44 ? P.accent : P.ground; g.fillRect(-5, -5, 10, 10); g.restore(); } });
+    var mid = RB / 2, sp = 82;
+    vine(function (t) { var x = t * (RW - RB); return [x, RH - mid + Math.sin(x / sp * PI) * 20]; }, 200, P.vine, 4); vine(function (t) { var y = t * (RH - RB); return [RW - mid + Math.sin(y / sp * PI) * 20, y]; }, 160, P.vine, 4);
+    for (i = 0; i * sp < RW - RB * 0.8; i++) { x = i * sp; if (i % 2) palmette(x, RH - mid, 27, 0, P.accent, P.cream, P.gold); else rosette(x, RH - mid, 27, P.cream, P.accent, P.gold); [-1, 1].forEach(function (q) { leaf(x + sp / 2, RH - mid + q * 9, 24, q * 0.7 + (i % 2 ? PI : 0), P.leaf); }); }
+    for (i = 0; i * sp < RH - RB * 0.8; i++) { y = i * sp; if (i % 2) palmette(RW - mid, y, 27, -PI / 2, P.accent, P.cream, P.gold); else rosette(RW - mid, y, 27, P.cream, P.accent, P.gold); [-1, 1].forEach(function (q) { leaf(RW - mid + q * 9, y + sp / 2, 24, PI / 2 + q * 0.7 + (i % 2 ? PI : 0), P.leaf); }); }
+    g.fillStyle = P.ground; g.fillRect(RW - RB + 36, RH - RB + 36, RB - 72, RB - 72); rosette(RW - mid, RH - mid, 38, P.gold, P.accent, P.cream);
+    // wool: uneven dye across the rows, and the grain of the knots
+    var im = g.getImageData(0, 0, RW, RH), D = im.data, row = 1; for (y = 0; y < RH; y++) { if (y % 6 === 0) row = row * 0.8 + (0.94 + rnd() * 0.12) * 0.2; for (x = 0; x < RW; x++) { k = (y * RW + x) * 4; a = row * (0.86 + rnd() * 0.2) * (y % 3 === 2 ? 0.9 : 1); D[k] *= a; D[k + 1] *= a; D[k + 2] *= a; } }
+    g.putImageData(im, 0, 0);
+    var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; return t;
+  }
+  var DYE = {
+    red: { seed: 11, field: '#7c1a1c', ground: '#1b2748', accent: '#c2532f', cream: '#e6d6b2', gold: '#c0893a', leaf: '#4d6a4c', vine: '#c9a25e', line: '#1a100e', edge: '#3a1210' },
+    blue: { seed: 23, field: '#1d2f55', ground: '#7a1c22', accent: '#c98a3c', cream: '#e8dcc0', gold: '#c79a48', leaf: '#5f8478', vine: '#b89a62', line: '#0e1018', edge: '#141c34' },
+    green: { seed: 37, field: '#1f4a3a', ground: '#6a1a1e', accent: '#c46a34', cream: '#e6dab8', gold: '#c4964a', leaf: '#86a06a', vine: '#bfa368', line: '#0e1410', edge: '#12281f' },
+    plum: { seed: 53, field: '#5a1f46', ground: '#17353c', accent: '#c8763e', cream: '#ecdcc4', gold: '#c99c50', leaf: '#6f8a6a', vine: '#c8a56c', line: '#160c14', edge: '#2c1022' }
+  };
+  function rug(b, x0, x1, z0, z1, y, c1) {
+    var kind = { 0x1c2e6a: 'blue', 0x0e5a3a: 'green', 0x6a1a5a: 'plum' }[c1] || 'red', R = RUGS[kind] || (RUGS[kind] = { P: [], U: [] }), wx = x1 - x0, wz = z1 - z0, lx = wx >= wz, hx = wx / 2, hz = wz / 2, bw = Math.min(hx, hz) * 0.2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, i;
+    box(b, { c: 0x4a2a1c, s: S.PLASTER, r: 0.98 }, x0, x1, y, y + 0.022, z0, z1);
+    function cuts(h, full) { return [[-h, -1], [-h + bw, -1 + RB / full], [0, 0], [h - bw, 1 - RB / full], [h, 1]]; }
+    var X = cuts(hx, lx ? RW : RH), Z = cuts(hz, lx ? RH : RW), yy = y + 0.026;
+    for (i = 0; i < 4; i++) for (var j = 0; j < 4; j++) [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]].forEach(function (q) { var a = X[q[0]], c = Z[q[1]]; R.P.push(cx + a[0], yy, cz + c[0]); if (lx) R.U.push(a[1], c[1]); else R.U.push(c[1], a[1]); });
+    // knotted fringes at the two short ends
+    var n = Math.floor((lx ? wz : wx) / 0.045); for (i = 0; i < n; i++) { var u = (i + 0.5) / n, l = 0.13 + (i * 7 % 5) * 0.008; [-1, 1].forEach(function (k) { if (lx) fbox(b, FRINGE, k < 0 ? x0 - l : x1, k < 0 ? x0 : x1 + l, y + 0.002, y + 0.009, z0 + u * wz - 0.011, z0 + u * wz + 0.011); else fbox(b, FRINGE, x0 + u * wx - 0.011, x0 + u * wx + 0.011, y + 0.002, y + 0.009, k < 0 ? z0 - l : z1, k < 0 ? z0 : z1 + l); }); }
+  }
+  var FRINGE = { c: 0xd9c9a4, s: S.SILK, r: 0.95 };
+  /* painted surfaces: same material as the rooms, with a picture for its colour */
+  function painted(grp, name, P, N, U, tex, rough) {
+    var n = P.length / 3, g = new THREE.BufferGeometry(), fill = function (v, s) { var A = new Float32Array(n * s); for (var i = 0; i < A.length; i++) A[i] = v[i % s]; return new THREE.BufferAttribute(A, s); };
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', N ? new THREE.Float32BufferAttribute(N, 3) : fill([0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', fill([1, 1, 1], 3)); g.setAttribute('mr', fill([0, rough], 2)); g.setAttribute('surf', fill([0], 1)); g.setAttribute('emis', fill([0], 1)); g.setAttribute('sway', fill([0], 1));
+    var m = LG.surface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.25, map: tex }), { attr: true, photo: !LG.noPhoto, room: true, wear: 0, scale: 1, bump: 0.05, fade: 140 });
+    var mesh = new THREE.Mesh(g, m); mesh.name = 'palace.' + name; mesh.receiveShadow = true; grp.add(mesh); return mesh;
+  }
+  function layRugs(grp) {
+    Object.keys(RUGS).forEach(function (k) { painted(grp, 'rug.' + k, RUGS[k].P, null, RUGS[k].U, carpet(DYE[k]), 0.96); });
+    if (PANELS.P.length) painted(grp, 'panels', PANELS.P, PANELS.N, PANELS.U, inlayAtlas(), 0.3);
+    RUGS = {}; PANELS = { P: [], N: [], U: [], n: 0 };
   }
   /* a carved four-poster bed with a silk canopy, valance, drapes, bolsters and pillows (head at -z) */
   function bed(b, x, y, z, ry, o) {
@@ -296,7 +434,7 @@
       var len = Math.max(v[2], v[3]), n = Math.round(len / 0.32);
       for (var i = 0; i < n; i++) { var u = -len / 2 + (i + 0.5) * len / n; q.add(new THREE.SphereGeometry(0.06, 6, 4), GOLD, v[2] > v[3] ? u : v[0], cy - 0.36, v[2] > v[3] ? v[1] : u); }
     });
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { A.kalasha(q, c[0] * (hw + 0.05), cy + 0.16, c[1] * (hl + 0.05), 0.12); q.add(LG.lathe([[0.05, 0], [0.22, 0.4], [0.3, 1.2], [0.16, H - 1.4], [0.12, H - 0.9], [0.2, H - 0.4], [0.12, H - 0.05]], 10), o.drape || GAUZE, c[0] * (hw - 0.05), 0.6, c[1] * (hl - 0.05) + c[1] * 0.12); });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { A.kalasha(q, c[0] * (hw + 0.05), cy + 0.16, c[1] * (hl + 0.05), 0.12); q.add(LG.flute([[0.2, 0], [0.26, 0.4], [0.24, 1.0], [0.12, H - 1.7], [0.15, H - 1.3], [0.22, H - 0.5], [0.2, H - 0.05]], 8, 0.32, 48), o.drape || GAUZE, c[0] * (hw - 0.05), 0.6, c[1] * (hl - 0.05) + c[1] * 0.12); });
     A.kalasha(q, 0, cy + 0.85, 0, 0.18);
     // a step to climb in by, beside the bed
     box(q, wd, hw + 0.15, hw + 0.75, 0, 0.3, -0.6, 0.6); box(q, s1, hw + 0.17, hw + 0.73, 0.3, 0.34, -0.58, 0.58);
@@ -322,19 +460,25 @@
     [-1, 1].forEach(function (k) { box(q, ROSEW, k * w / 4 - w / 4 + 0.08 * k + (k < 0 ? 0 : 0), k * w / 4 + w / 4 - 0.08 * k, 0.3, 2.3, 0.35, 0.39); for (var i = 0; i < 3; i++) box(q, BRASS, k * w / 4 - 0.25, k * w / 4 + 0.25, 0.6 + i * 0.7, 0.64 + i * 0.7, 0.39, 0.41); q.add(new THREE.TorusGeometry(0.05, 0.012, 6, 10), BRASS, k * 0.08, 1.3, 0.42); });
   }
   /* a brass-bound chest */
-  function chest(b, x, y, z, ry, lk) { var q = xf(b, x, y, z, ry); box(q, lk || TEAK, -0.6, 0.6, 0, 0.55, -0.38, 0.38); q.add(new THREE.CylinderGeometry(0.38, 0.38, 1.2, 12, 1, false, 0, PI).rotateZ(PI / 2).rotateY(PI / 2).rotateX(0), lk || TEAK, 0, 0.55, 0, 0, PI / 2, 0, 1, 0.5, 1); [-0.45, 0, 0.45].forEach(function (u) { box(q, BRASS, u - 0.04, u + 0.04, 0, 0.6, -0.4, 0.4); }); box(q, BRASS, -0.08, 0.08, 0.38, 0.52, 0.38, 0.42); }
+  function chest(b, x, y, z, ry, lk) { LG.put(b, 'chest', { r: 0.6 }, x, y, z, ry, 0.72); }
   /* a brass oil-lamp stand (samai) with its flame */
   function samai(b, x, y, z, h) { h = h || 1.4; b.add(LG.lathe([[0.26, 0], [0.28, 0.05], [0.1, 0.15], [0.06, 0.2], [0.05, h * 0.85], [0.22, h * 0.88], [0.25, h * 0.92], [0.04, h * 0.95], [0.03, h], [0.09, h * 1.03]], 12), BRASS, x, y, z); lampIn(x, y + h * 1.03, z); }
   /* a hanging brass lamp (several tiers of wicks) on a chain */
   function chandelier(b, x, yTop, y, z, r, flames) {
     r = r || 0.6;
-    box(b, IRON, x - 0.02, x + 0.02, y, yTop, z - 0.02, z + 0.02);
+    // three rings of oil cups on curved arms, a turned stem, chain links, and hanging drops
     [[r, 0], [r * 0.62, 0.42], [r * 0.32, 0.78]].forEach(function (t, ti) {
-      b.add(new THREE.TorusGeometry(t[0], 0.035, 6, 24), BRASS, x, y + t[1], z, PI / 2);
-      var n = 8 - ti * 2; for (var k = 0; k < n; k++) { var a = k / n * PI * 2 + ti * 0.3; b.add(LG.lathe([[0.01, 0], [0.08, 0.02], [0.1, 0.06], [0.05, 0.07]], 8), BRASS, x + Math.cos(a) * t[0], y + t[1], z + Math.sin(a) * t[0]); box(b, BRASS, x + Math.cos(a) * t[0] * 0.5 - 0.01, x + Math.cos(a) * t[0] * 0.5 + 0.01, y + t[1], y + 1.1, z + Math.sin(a) * t[0] * 0.5 - 0.01, z + Math.sin(a) * t[0] * 0.5 + 0.01); }
+      b.add(new THREE.TorusGeometry(t[0], 0.026, 8, 48), BRASS, x, y + t[1], z, PI / 2); b.add(new THREE.TorusGeometry(t[0], 0.011, 6, 48), GOLD, x, y + t[1] + 0.03, z, PI / 2);
+      var n = 8 - ti * 2; for (var k = 0; k < n; k++) {
+        var a = k / n * PI * 2 + ti * 0.3, ca = Math.cos(a), sa = Math.sin(a), px = x + ca * t[0], pz = z + sa * t[0];
+        b.add(LG.lathe([[0.012, -0.03], [0.022, -0.012], [0.05, 0.012], [0.092, 0.045], [0.098, 0.062], [0.088, 0.056], [0.03, 0.03]], 16), BRASS, px, y + t[1], pz); b.add(LG.lathe([[0.001, -0.14], [0.018, -0.115], [0.026, -0.085], [0.012, -0.055], [0.006, -0.03]], 10), GOLD, px, y + t[1], pz);
+        b.add(LG.tube([[0.04, 0.3, 0], [0.45 * t[0], 0.33, 0], [0.86 * t[0], 0.16, 0], [t[0], 0.0, 0]], function (v) { return 0.015 - v * 0.004; }, 14, 6), BRASS, x, y + t[1] - 0.02, z, 0, -a, 0);
+      }
     });
-    b.add(LG.lathe([[0.02, 0], [0.2, 0.1], [0.26, 0.3], [0.06, 0.5]], 12), BRASS, x, y - 0.42, z, PI, 0, 0);
-    b.add(LG.lathe([[0.02, 0], [0.12, 0.08], [0.05, 0.3]], 10), BRASS, x, y + 1.0, z);
+    b.add(LG.lathe([[0.001, -0.62], [0.03, -0.57], [0.045, -0.51], [0.02, -0.45], [0.05, -0.41], [0.15, -0.33], [0.205, -0.21], [0.19, -0.12], [0.09, -0.06], [0.05, 0.0], [0.075, 0.06], [0.05, 0.13], [0.04, 0.28], [0.085, 0.36], [0.05, 0.44], [0.036, 0.6], [0.075, 0.7], [0.04, 0.78], [0.03, 0.95], [0.08, 1.02], [0.05, 1.1], [0.02, 1.16]], 28), BRASS, x, y, z);
+    for (var fl = 0; fl < 10; fl++) { var fa = fl / 10 * PI * 2; b.add(new THREE.SphereGeometry(0.026, 8, 6), GOLD, x + Math.cos(fa) * 0.2, y - 0.2, z + Math.sin(fa) * 0.2, 0, -fa, 0, 0.5, 1.7, 1); }
+    for (var ln = 0, L0 = y + 1.16; L0 < yTop - 0.05; ln++, L0 += 0.085) b.add(new THREE.TorusGeometry(0.03, 0.009, 5, 12), BRASS, x, L0 + 0.03, z, 0, ln % 2 ? PI / 2 : 0, 0, 0.8, 1.45, 1);
+    b.add(LG.lathe([[0.03, -0.1], [0.05, -0.07], [0.13, -0.03], [0.17, 0]], 20), BRASS, x, yTop, z);
     var n2 = flames || 3; for (var f = 0; f < n2; f++) { var a2 = f / n2 * PI * 2; lampIn(x + Math.cos(a2) * r, y + 0.07, z + Math.sin(a2) * r); }
   }
   /* a swing (jhoola) hung from the ceiling on brass chains */
@@ -385,8 +529,29 @@
   function mirror(b, x, y, z, ry) { var q = xf(b, x, y, z, ry); box(q, ROSEW, -0.5, 0.5, 0, 0.12, -0.25, 0.25); [-0.4, 0.4].forEach(function (u) { box(q, ROSEW, u - 0.05, u + 0.05, 0.12, 1.9, -0.05, 0.05); }); q.add(LG.cyl(0.42, 0.42, 0.04, 28), { c: 0xe8e4dc, m: 1, r: 0.05 }, 0, 1.35, 0, PI / 2, 0, 0, 1, 1, 1.3); q.add(new THREE.TorusGeometry(0.43, 0.04, 6, 28), GOLD, 0, 1.35, 0, 0, 0, 0, 1, 1.3, 1); }
   /* clothes draped over a stand */
   function clothStand(b, x, y, z, ry, c1, c2) { var q = xf(b, x, y, z, ry); [-0.7, 0.7].forEach(function (u) { box(q, TEAK, u - 0.04, u + 0.04, 0, 1.7, -0.04, 0.04); box(q, TEAK, u - 0.04, u + 0.04, 0, 0.05, -0.3, 0.3); }); box(q, TEAK, -0.75, 0.75, 1.66, 1.72, -0.04, 0.04); box(q, { c: c1, s: S.SILK, r: 0.75 }, -0.6, 0.6, 0.9, 1.7, -0.06, -0.02); box(q, { c: c2, s: S.SILK, r: 0.75 }, -0.55, 0.55, 1.2, 1.7, 0.02, 0.06); box(q, GOLD, -0.6, 0.6, 0.9, 0.96, -0.07, -0.01); }
+  /* a rangoli of fresh flowers: rings of marigold, jasmine and rose heads set on leaves, with a brass lamp in the middle */
+  function rangoli(b, x, y, z, R) {
+    var head = LG.flute([[0.001, 0], [0.034, 0.004], [0.046, 0.014], [0.036, 0.026], [0.016, 0.03], [0.001, 0.029]], 7, 0.16, 21), lf = new THREE.CircleGeometry(0.06, 6).rotateX(-PI / 2).scale(1, 1, 0.42), C = [{ c: 0xf08a10, r: 0.9 }, { c: 0xffc21a, r: 0.9 }, { c: 0xf6f0e2, r: 0.9 }, { c: 0xc8143c, r: 0.9 }, { c: 0xe0508a, r: 0.9 }], G = { c: 0x3f6a2a, r: 0.85 }, n, i, a, r;
+    for (r = 0.3, n = 0; r < R; r += 0.092, n++) { var k = Math.round(r * 2 * PI / 0.096), lobes = 8; for (i = 0; i < k; i++) { a = i / k * PI * 2; var w = Math.cos(a * lobes), ci = n % 5 === 4 ? 2 : n < 3 ? [0, 1, 3][n] : w > 0.25 ? (n % 2 ? 0 : 1) : w > -0.25 ? 2 : (n % 2 ? 3 : 4); if (r > R * 0.8 && w < -0.1) { if (i % 2 === 0) b.add(lf, G, x + Math.cos(a) * r, y + 0.008, z + Math.sin(a) * r, 0, -a, 0); continue; } b.add(head, C[ci], x + Math.cos(a) * r, y + 0.006, z + Math.sin(a) * r, 0, a * 3 + n, 0, 0.92 + (i * 7 % 5) * 0.03); } }
+    b.add(LG.lathe([[0.16, 0], [0.17, 0.015], [0.06, 0.03], [0.05, 0.07], [0.14, 0.12], [0.17, 0.15], [0.15, 0.145], [0.03, 0.11]], 26), BRASS, x, y + 0.004, z); lampIn(x, y + 0.19, z);
+  }
   /* a little wooden chowki with jewel caskets and kumkum boxes */
-  function jewelTable(b, x, y, z) { box(b, ROSEW, x - 0.6, x + 0.6, y + 0.4, y + 0.46, z - 0.4, z + 0.4); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { box(b, ROSEW, x + c[0] * 0.52 - 0.04, x + c[0] * 0.52 + 0.04, y, y + 0.4, z + c[1] * 0.32 - 0.04, z + c[1] * 0.32 + 0.04); }); box(b, SILVER, x - 0.45, x - 0.1, y + 0.46, y + 0.66, z - 0.2, z + 0.1); box(b, GOLD, x + 0.05, x + 0.35, y + 0.46, y + 0.6, z - 0.25, z); b.add(LG.lathe([[0.01, 0], [0.07, 0.02], [0.06, 0.08], [0.02, 0.12]], 10), { c: 0xc8102a, r: 0.6 }, x + 0.3, y + 0.46, z + 0.2); b.add(new THREE.OctahedronGeometry(0.05, 0), gem(0x10a050), x - 0.28, y + 0.7, z - 0.05); }
+  function jewelTable(b, x, y, z) {
+    box(b, ROSEW, x - 0.6, x + 0.6, y + 0.4, y + 0.46, z - 0.4, z + 0.4); box(b, BRASS, x - 0.61, x + 0.61, y + 0.415, y + 0.435, z - 0.41, z + 0.41);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { b.add(LG.lathe([[0.03, 0], [0.045, 0.03], [0.03, 0.08], [0.052, 0.17], [0.036, 0.27], [0.05, 0.36], [0.05, 0.4]], 14), ROSEW, x + c[0] * 0.52, y, z + c[1] * 0.32); });
+    // a domed casket: panelled sides, banded edges, a barrel lid on ball feet
+    function casket(cx, cz, w, h, d, ry, lk, tr, open) {
+      var q = xf(b, cx, y + 0.46, cz, ry), k; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { q.add(new THREE.SphereGeometry(0.016, 10, 8), tr, c[0] * (w / 2 - 0.02), 0.014, c[1] * (d / 2 - 0.02)); });
+      box(q, lk, -w / 2, w / 2, 0.026, h, -d / 2, d / 2); [0.03, h - 0.004].forEach(function (v) { box(q, tr, -w / 2 - 0.006, w / 2 + 0.006, v - 0.006, v + 0.008, -d / 2 - 0.006, d / 2 + 0.006); });
+      [-1, 1].forEach(function (e) { for (k = 0; k < 3; k++) q.add(LG.lathe([[0.022, 0], [0.018, 0.006], [0.007, 0.009], [0.001, 0.014]], 12), tr, -w / 3 + k * w / 3, h * 0.55, e * d / 2, e * PI / 2); [-1, 1].forEach(function (f) { box(q, tr, f * w / 2 - 0.007, f * w / 2 + 0.007, 0.026, h, e * d / 2 - 0.007, e * d / 2 + 0.007); }); });
+      var lid = open ? xf(q, 0, h, -d / 2, 0) : null, R = d / 2, g = new THREE.CylinderGeometry(R, R, w, 22, 1, false, 0, PI).rotateZ(PI / 2);
+      if (open) { q.add(g.clone().translate(0, 0, R), lk, 0, h, -d / 2, -1.9, 0, 0, 1, 0.7, 1); for (k = 0; k < 16; k++) q.add(new THREE.SphereGeometry(0.012 + (k % 3) * 0.004, 8, 6), [GOLD, gem(0xd0102a), gem(0x10a050), { c: 0xf4eee0, r: 0.25 }][k % 4], (k % 5 - 2) * w * 0.17, h + 0.006 + (k % 2) * 0.012, (Math.floor(k / 5) - 1) * d * 0.22); q.add(new THREE.TorusGeometry(0.035, 0.006, 6, 18), GOLD, w * 0.12, h + 0.03, 0.02, 1.2, 0.3, 0); }
+      else { q.add(g, lk, 0, h + 0.004, 0, 0, 0, 0, 1, 0.62, 1); [-0.36, 0, 0.36].forEach(function (v) { q.add(new THREE.TorusGeometry(R + 0.003, 0.006, 6, 18, PI).rotateY(PI / 2), tr, v * w, h + 0.004, 0, 0, 0, 0, 1, 0.62, 1); }); q.add(LG.lathe([[0.012, 0], [0.02, 0.012], [0.008, 0.026], [0.012, 0.036], [0.001, 0.05]], 12), tr, 0, h + 0.004 + R * 0.62, 0); }
+    }
+    casket(x - 0.27, z - 0.06, 0.34, 0.15, 0.24, 0.16, SILVER, GOLD, false); casket(x + 0.22, z - 0.12, 0.28, 0.12, 0.2, -0.2, ROSEW, BRASS, true);
+    b.add(LG.lathe([[0.03, 0], [0.05, 0.006], [0.02, 0.016], [0.066, 0.05], [0.074, 0.062], [0.066, 0.06], [0.02, 0.03]], 22), GOLD, x + 0.36, y + 0.46, z + 0.2); b.add(new THREE.SphereGeometry(0.055, 14, 8, 0, PI * 2, 0, PI / 2), { c: 0xc8102a, r: 0.95 }, x + 0.36, y + 0.505, z + 0.2, 0, 0, 0, 1, 0.55, 1);
+    b.add(LG.lathe([[0.02, 0], [0.034, 0.02], [0.03, 0.05], [0.01, 0.075], [0.008, 0.1], [0.016, 0.108]], 16), SILVER, x + 0.06, y + 0.46, z + 0.22);
+  }
   /* weapons on a rack: swords, spears, a bow, a round shield */
   function weaponRack(b, ax, c0, c1, at, side, y) {
     var W = function (u0, u1, v0, v1, w0, w1, L) { var a = at + side * w0, c = at + side * w1, lo = Math.min(a, c), hi = Math.max(a, c); if (ax === 'x') box(b, L, u0, u1, v0, v1, lo, hi); else box(b, L, lo, hi, v0, v1, u0, u1); };
@@ -416,12 +581,12 @@
   function bars(b, ax, a, bb, at, y0, y1) { var n = Math.round((bb - a) / 0.22); for (var i = 0; i <= n; i++) { var u = a + (bb - a) * i / n; if (ax === 'x') b.add(LG.cyl(0.03, 0.03, y1 - y0, 6), IRON, u, (y0 + y1) / 2, at); else b.add(LG.cyl(0.03, 0.03, y1 - y0, 6), IRON, at, (y0 + y1) / 2, u); } [y0 + 0.15, (y0 + y1) / 2, y1 - 0.12].forEach(function (v) { if (ax === 'x') box(b, IRON, a, bb, v - 0.04, v + 0.04, at - 0.04, at + 0.04); else box(b, IRON, at - 0.04, at + 0.04, v - 0.04, v + 0.04, a, bb); }); }
   /* a painted mural panel with a gilded frame (scenes in the old palette) */
   function mural(b, ax, a, bb, at, side, y0, y1, seed) {
-    var r = K.rng(seed || 7), C = [0x8a2418, 0x26346e, 0x2a7a78, 0xd89a4a, 0xe07a1e, 0x3a6a24];
+    // a painted bas-relief: tall carved panels between slim gilded posts, in a stepped frame
     var W = function (u0, u1, v0, v1, d, L) { var p = at + side * d; if (ax === 'x') box(b, L, u0, u1, v0, v1, Math.min(p, at), Math.max(p, at)); else box(b, L, Math.min(p, at), Math.max(p, at), v0, v1, u0, u1); };
-    W(a, bb, y0, y1, 0.02, { c: 0x6a1a10, s: S.PLASTER, r: 0.8 });
-    W(a - 0.08, bb + 0.08, y0 - 0.08, y0, 0.04, GOLD); W(a - 0.08, bb + 0.08, y1, y1 + 0.08, 0.04, GOLD); W(a - 0.08, a, y0, y1, 0.04, GOLD); W(bb, bb + 0.08, y0, y1, 0.04, GOLD);
-    for (var i = 0; i < 14; i++) { var u = a + 0.2 + r() * (bb - a - 0.6), v = y0 + 0.2 + r() * (y1 - y0 - 0.7), w = 0.2 + r() * 0.5, h = 0.3 + r() * 0.5; W(u, Math.min(bb - 0.1, u + w), v, Math.min(y1 - 0.1, v + h), 0.03, { c: C[Math.floor(r() * C.length)], s: S.PLASTER, r: 0.8 }); }
-    W(a, bb, y0 + 0.02, y0 + 0.25, 0.03, { c: 0x2a5a2a, s: S.PLASTER, r: 0.8 });
+    var C = [0xb87a48, 0x9c5a3c, 0x7f8a72, 0xc0924e], n = Math.max(1, Math.round((bb - a) / 1.6)), w = (bb - a) / n;
+    for (var i = 0; i < n; i++) W(a + i * w + 0.05, a + (i + 1) * w - 0.05, y0 + 0.05, y1 - 0.05, 0.05, { c: C[(i + (seed || 0)) % 4], s: S.CARVED, r: 0.72 });
+    for (i = 1; i < n; i++) W(a + i * w - 0.05, a + i * w + 0.05, y0, y1, 0.1, GOLD);
+    [[0.2, 0.08, ROSEW], [0.1, 0.13, GOLD]].forEach(function (f) { W(a - f[0], bb + f[0], y0 - f[0], y0, f[1], f[2]); W(a - f[0], bb + f[0], y1, y1 + f[0], f[1], f[2]); W(a - f[0], a, y0, y1, f[1], f[2]); W(bb, bb + f[0], y0, y1, f[1], f[2]); });
   }
   /* a painted coffered ceiling with gilded lotus rosettes */
   function coffers(b, x0, x1, z0, z1, y, nx, nz, beam) {
@@ -466,13 +631,9 @@
   }
   /* an elephant in relief for the plinth frieze (facing out along +z of its own frame) */
   function gajaRelief(b, x, y, z, ry, s, lk) {
-    var q = xf(b, x, y, z, ry, s); lk = lk || REDS;
-    q.add(new THREE.SphereGeometry(0.5, 10, 8), lk, 0, 0.55, -0.1, 0, 0, 0, 1.25, 0.85, 0.5);
-    q.add(new THREE.SphereGeometry(0.3, 10, 8), lk, 0.55, 0.68, 0.02, 0, 0, 0, 1, 1, 0.6);
-    q.add(LG.tube([[0.7, 0.62, 0.12], [0.82, 0.35, 0.16], [0.8, 0.08, 0.2]], function (t) { return 0.08 - t * 0.04; }, 6, 5), lk);
-    [-0.35, 0.3].forEach(function (u) { box(q, lk, u - 0.1, u + 0.1, 0, 0.35, -0.12, 0.12); });
-    q.add(new THREE.SphereGeometry(0.22, 8, 6), lk, 0.42, 0.7, 0.08, 0, 0, 0, 0.4, 1, 0.3);
-    box(q, GOLD, -0.3, 0.3, 0.88, 0.93, -0.05, 0.16);
+    lk = lk || REDS; var g = gajaRelief.g;
+    if (!g) { g = gajaRelief.g = LG.model('elephant_lo', true).clone(); var h = LG.model('elephant_lo', true).userData.h; g.rotateY(PI / 2); g.scale(1.02 / h, 1.02 / h, 0.8 / h); }
+    var q = xf(b, x, y, z, ry, s); q.add(g, { c: lk.c, s: S.SMOOTH, r: 0.85 }, 0, 0, 0);
   }
 
   /* ================================================================ THE BUILD */
@@ -493,11 +654,12 @@
     // meshes: the stone shell (flood-lit at night), the roofs and towers, the interiors (drawn only when near)
     A.place(scene, EX, x, GY, z, rot, LG.MAT.monument);
     A.place(scene, RF, x, GY, z, rot, LG.MAT.monument);
-    Object.keys(Z).forEach(function (k) { var m = Z[k].mesh(I.material(), false); m.name = 'palace.' + k; grp.add(m); });
+    Object.keys(Z).forEach(function (k) { var m = Z[k].mesh(I.material(), false); m.name = 'palace.' + k; m.userData.room = true; grp.add(m); });
+    layRugs(grp);
     ctx.water.forEach(function (w) { var wm = new THREE.Mesh(new THREE.PlaneGeometry(w[1] - w[0], w[3] - w[2]).rotateX(-PI / 2), LG.waterMat({ depth: w[5] || 0.8 })); var p = F.w((w[0] + w[1]) / 2, (w[2] + w[3]) / 2); wm.position.set(p[0], GY + w[4], p[1]); wm.rotation.y = rot; scene.add(wm); if (LG.Env) LG.Env.addWater(wm, true); });
     lawn(ctx, scene);
     var c = F.w(-12, -10);
-    (I.lod = I.lod || []).push(function (cam) { grp.visible = Math.hypot(cam.x - c[0], cam.z - c[1]) < 190; });
+    (I.lod = I.lod || []).push(function (cam) { grp.visible = Math.hypot(cam.x - c[0], cam.z - c[1]) < 420; });
     I.reserve(c[0], c[1], 82);
     return grp;
   };
@@ -548,8 +710,6 @@
     var EX = ctx.EX, r = ctx.r;
     box(EX, PAVE, -65.4, 39.4, -1.2, 0.3, Z1F, 36.4);
     flo(-65.4, 39.4, Z1F, 36.4, 0.3);
-    for (var gx = -64; gx < 39; gx += 3) box(EX, SAND, gx - 0.04, gx + 0.04, 0.3, 0.312, Z1F, 36.4);
-    for (var gz = 4; gz < 36; gz += 3) box(EX, SAND, -65.4, 39.4, 0.3, 0.312, gz - 0.04, gz + 0.04);
     // the processional way: granite with a lotus inlay every few metres
     box(EX, GRAN, -4.5, 4.5, 0.3, 0.33, 7.8, 30.4);
     for (var pz = 9; pz < 30; pz += 3) { EX.add(LG.cyl(0.9, 0.9, 0.02, 24), MARB, 0, 0.335, pz); for (var k = 0; k < 8; k++) { var a = k / 8 * PI * 2; EX.add(new THREE.SphereGeometry(0.3, 8, 4), MARBR, Math.cos(a) * 0.55, 0.335, pz + Math.sin(a) * 0.55, 0, -a, 0, 1, 0.05, 0.45); } }
@@ -585,8 +745,7 @@
     for (k = 0; k < 10; k++) lampOut(KX0 - 0.3 + k * (KX1 - KX0 + 0.6) / 9, 0.82, KZ1 + 0.3);
     // flowering shrubs round the lawns (none on the royal lawn's open middle, where the royal pair stands)
     [[-37, 10], [-37, 29.5], [-7.5, 29.5], [-7.5, 10], [7.5, 10], [37, 10], [37, 29.5], [7.5, 29.5]].forEach(function (q, qi) {
-      for (var j = 0; j < 6; j++) EX.add(new THREE.IcosahedronGeometry(0.45 + r() * 0.2, 1), { c: 0x2e5222, s: S.LEAF, r: 0.8, w: 0.3 }, q[0] + (r() - 0.5) * 1.2, 0.8 + r() * 0.4, q[1] + (r() - 0.5) * 1.2);
-      for (j = 0; j < 16; j++) EX.add(new THREE.IcosahedronGeometry(0.07, 0), { c: [0xff4a8a, 0xffd040, 0xffffff, 0xff7a2a][qi % 4], r: 0.6, e: 0.08 }, q[0] + (r() - 0.5) * 1.6, 0.9 + r() * 0.6, q[1] + (r() - 0.5) * 1.6);
+      [[0, 0, 0.85], [0.9, 0.5, 0.6], [-0.7, 0.7, 0.65]].forEach(function (o) { bush(EX, q[0] + o[0] * (q[0] < 0 ? 1 : -1) * 0.6, 0.42, q[1] + o[1] * (q[1] > 20 ? -1 : 1) * 0.6, o[2], [0xff5a94, 0xffc83a, 0xfff6ee, 0xff8a3a][qi % 4], 18); });
       circ(q[0], q[1], 0.9, null);
     });
     spot('palace.terrace', -16, 0.44, 18, 0);
@@ -631,7 +790,7 @@
     // the passage: a coffered ceiling, the great doors standing open, lamps
     box(EX, CARV, -2.5, 2.5, 6.0, H0, GZ0 + 0.2, GZ1 - 0.2); coffers(EX, -2.5, 2.5, GZ0 + 0.2, GZ1 - 0.2, 5.95, 2, 3);
     doorway(EX, 'x', -2.5, 2.5, GZ1 - 0.4, 0.3, 5.6, 0.4, CARV);
-    [-1, 1].forEach(function (k) { var q = xf(EX, k * 2.45, 0.3, GZ1 - 1.2, k < 0 ? -PI / 2 + 0.1 : PI / 2 - 0.1); box(q, TEAK, 0, k * 2.3 < 0 ? 2.3 : 2.3, 0, 5.5, -0.08, 0.08); for (var i = 0; i < 5; i++) for (var j = 0; j < 4; j++) q.add(new THREE.SphereGeometry(0.06, 6, 4), BRASS, 0.3 + j * 0.55, 0.5 + i * 1.1, 0.09); });
+    [-1, 1].forEach(function (k) { LG.doorLeaf(xf(EX, k * 2.37, 0.3, GZ1 - 0.45, PI / 2 + k * 0.05), 2.3, 5.45, {}); });
     lampOut(-2.2, 3.0, GZ0 + 1); lampOut(2.2, 3.0, GZ0 + 1); lampOut(-2.2, 3.0, GZ1 + 0.3); lampOut(2.2, 3.0, GZ1 + 0.3);
     // six storeys of shrines diminishing upward, then the wagon-vault crown with its kalashas
     var h = H0, w = 2 * X, d = GZ1 - GZ0, zc = (GZ0 + GZ1) / 2;
@@ -748,7 +907,7 @@
     eave(EX, -40, 40, -6, 2.0, Y1 - 0.5, 1.6, CARV, 's');
     for (var lx = -38; lx <= 38; lx += 2.5) lampOut(lx, Y1 + 1.2, 1.75);
     // planters and a pair of swings under carved canopies on the terrace
-    [-30, -10, 10, 30].forEach(function (px) { EX.add(LG.lathe([[0.3, 0], [0.5, 0.2], [0.55, 0.6], [0.45, 0.75], [0.5, 0.8]], 14), TERRA, px, Y1, 0.8); for (var j = 0; j < 5; j++) EX.add(new THREE.IcosahedronGeometry(0.28, 1), { c: 0x3a6a24, s: S.LEAF, r: 0.8, w: 0.3 }, px + (j - 2) * 0.12, Y1 + 1.0 + (j % 2) * 0.2, 0.8); circ(px, 0.8, 0.6, BU); });
+    [-30, -10, 10, 30].forEach(function (px) { EX.add(LG.lathe([[0.3, 0], [0.5, 0.2], [0.55, 0.6], [0.45, 0.75], [0.5, 0.8]], 14), TERRA, px, Y1, 0.8); bush(EX, px, Y1 + 0.7, 0.8, 0.5, 0xff5a94, 12); });
     [-20, 20].forEach(function (px) { [-1.6, 1.6].forEach(function (u) { pil(EX, px + u, Y1, -1.2, 3.4, 0.16, CARV, false); pil(EX, px + u, Y1, 0.9, 3.4, 0.16, CARV, false); circ(px + u, -1.2, 0.25, BU); circ(px + u, 0.9, 0.25, BU); }); phamsana(RF, px, Y1 + 3.4, -0.15, 4.0, 3.0, 3, CARV); jhoola(EX, px, Y1, -0.15, Y1 + 3.3, 0); });
     // the stair pavilions (lx -40..-34 and 34..40): a stair up to a landing that opens into the wing's upper front room
     [-1, 1].forEach(function (k) {
@@ -808,13 +967,14 @@
     b.add(LG.cyl(2.6, 2.6, 0.03, 40), MARBY, 0, Y0 + 0.03, -16.5); for (var i = 0; i < 16; i++) { var a = i / 16 * PI * 2; b.add(new THREE.SphereGeometry(0.75, 10, 4), MARBR, Math.cos(a) * 1.6, Y0 + 0.04, -16.5 + Math.sin(a) * 1.6, 0, -a, 0, 1, 0.04, 0.4); }
     box(b, { c: 0x8a1018, s: S.PLASTER, r: 0.96 }, -1.4, 1.4, Y0 + 0.03, Y0 + 0.05, -26.0, -6.6); [-1.4, 1.28].forEach(function (x) { box(b, GOLD, x, x + 0.12, Y0 + 0.05, Y0 + 0.055, -26.0, -6.6); });
     // the walls: a red dado, a band of murals, a gilded frieze, high jali clerestories
-    [[-11.68, 1], [11.68, -1]].forEach(function (q) {
-      box(b, CREAM, q[0] - 0.02, q[0] + 0.02, Y0, CY, -31.4, -6.6);
-      box(b, PRED, q[0] - 0.03 * q[1] - 0.02, q[0] - 0.03 * q[1] + 0.02, Y0, Y0 + 1.2, -31.4, -6.6);
-      [[-30.6, -24.2], [-23.0, -16.6], [-11.6, -9.4]].forEach(function (m, mi) { mural(b, 'z', m[0], m[1], q[0], q[1], Y0 + 2.2, Y0 + 5.6, 11 + mi + (q[1] > 0 ? 0 : 5)); });
-      box(b, GOLD, q[0] - 0.05, q[0] + 0.05, Y0 + 6.2, Y0 + 6.35, -31.4, -6.6);
+    // (the lining stands proud of the partition's own mouldings, and opens for the curtained doorway and the gallery door)
+    [[-11.67, 1], [11.67, -1]].forEach(function (q) {
+      wall(b, CREAM, 'z', -31.4, -6.6, q[0] - 0.05, q[0] + 0.05, Y0, CY + 0.42, [{ a: -15.4, b: -13.0, y0: Y0, y1: Y0 + 3.6 }, { a: -8.8, b: -7.0, y0: Y1, y1: Y1 + 3.2 }], false);
+      [[-31.4, -9.5]].forEach(function (m) { panels(b, 'z', m[0], m[1], q[0] - 0.05, q[0] + 0.05, Y1, CY + 0.42); });
+      [[-30.6, -24.2], [-23.0, -16.6], [-11.6, -9.4]].forEach(function (m, mi) { mural(b, 'z', m[0], m[1], q[0] + q[1] * 0.05, q[1], Y0 + 4.86, Y0 + 5.92, 11 + mi + (q[1] > 0 ? 0 : 5)); });
+      box(b, GOLD, q[0] - 0.1, q[0] + 0.1, Y0 + 6.2, Y0 + 6.35, -31.4, -6.6);
     });
-    box(b, CREAM, -11.7, 11.7, Y0, CY, -31.37, -31.33); box(b, CREAM, -11.7, 11.7, Y0, CY, -6.67, -6.63);
+    wall(b, CREAM, 'x', -11.7, 11.7, -31.37, -31.28, Y0, CY + 0.42, [], false); wall(b, CREAM, 'x', -11.7, 11.7, -6.72, -6.63, Y0, CY + 0.42, DGATES, false);
     // two rows of tall pillars carry the coffered ceiling; between them the nave, outside them the aisles
     var PZ = [-11.0, -14.6, -18.2, -21.8, -25.4];
     [-6.6, 6.6].forEach(function (px) { PZ.forEach(function (pz) { pil(b, px, Y0, pz, CY - Y0, 0.5, MARB); circ(px, pz, 0.72); var ph = CY - Y0; [0.13, 0.22, 0.28, 0.62].forEach(function (f) { b.add(LG.cyl(0.62, 0.62, 0.08, 8), GOLD, px, Y0 + ph * f, pz, 0, PI / 8, 0); }); b.add(new THREE.TorusGeometry(0.5, 0.07, 6, 18), MARI, px, Y0 + ph * 0.58, pz, PI / 2, 0, 0, 1, 1, 0.55); }); box(b, CARV, px - 0.4, px + 0.4, CY - 0.9, CY, -26.2, -9.0); });
@@ -840,7 +1000,7 @@
     [-4.4, 4.4].forEach(function (x) { b.add(LG.lathe([[0.42, 0], [0.44, 0.1], [0.12, 0.3], [0.1, 1.8], [0.34, 1.9], [0.1, 2.0], [0.09, 2.6], [0.28, 2.7], [0.06, 2.8]], 12), BRASS, x, Y0 + 0.75, -28.4); lampIn(x, Y0 + 0.75 + 2.82, -28.4); circ(x, -28.4, 0.45); });
     // the courtiers' seats in the aisles and urns of lotus at the pillars
     [-1, 1].forEach(function (k) { gaddi(b, Math.min(k * 8.2, k * 10.6), Math.max(k * 8.2, k * 10.6), -26.2, -17.0, Y0, k < 0 ? SILKR : SILKB, k < 0 ? 'w' : 'e'); col(Math.min(k * 8.2, k * 10.6), Math.max(k * 8.2, k * 10.6), -26.2, -17.0); });
-    PZ.forEach(function (pz) { [-5.4, 5.4].forEach(function (x) { b.add(LG.lathe([[0.2, 0], [0.34, 0.15], [0.38, 0.45], [0.22, 0.7], [0.3, 0.78]], 14), BRASS, x, Y0, pz); for (var f = 0; f < 7; f++) b.add(new THREE.IcosahedronGeometry(0.09, 0), f % 2 ? MARI : { c: 0xff4a8a, r: 0.6 }, x + (r() - 0.5) * 0.4, Y0 + 0.85 + r() * 0.2, pz + (r() - 0.5) * 0.4); }); });
+    PZ.forEach(function (pz) { [-5.4, 5.4].forEach(function (x) { b.add(LG.lathe([[0.2, 0], [0.34, 0.15], [0.38, 0.45], [0.22, 0.7], [0.3, 0.78]], 14), BRASS, x, Y0, pz); for (var f = 0; f < 7; f++) b.add(f % 2 ? LG.marigold() : LG.bloom(), f % 2 ? { c: 0xff8a10, r: 0.8 } : { c: 0xff6a9a, r: 0.7 }, x + Math.cos(f * 0.9) * 0.17 * (f ? 1 : 0), Y0 + 0.8 + (f ? r() * 0.05 : 0.1), pz + Math.sin(f * 0.9) * 0.17 * (f ? 1 : 0), Math.sin(f * 0.9) * 0.5, 0, -Math.cos(f * 0.9) * 0.5, 0.12, 0.12, 0.12); }); });
     // the musicians' gallery: instruments laid out above the door
     b.add(LG.cyl(0.24, 0.24, 0.8, 14), TEAK, -6, Y1 + 0.3, -7.6, 0, 0, PI / 2); b.add(LG.cyl(0.05, 0.06, 1.6, 8), TEAK, 4.5, Y1 + 0.4, -7.6, 0, 0, PI / 2); b.add(new THREE.SphereGeometry(0.28, 12, 8), TEAK, 3.7, Y1 + 0.3, -7.6); gaddi(b, -9, 9, -8.6, -7.0, Y1, SILKR, 's');
     lampIn(-10.5, Y1 + 1.3, -7.6); lampIn(10.5, Y1 + 1.3, -7.6);
@@ -882,12 +1042,11 @@
     var b = ctx.Z.west, CY = Y1 - 0.42, r = ctx.r;
     box(b, CREAM, -33.4, -12.3, CY, Y1 - 0.4, -31.4, -6.6);
     // dining hall lx -33.4..-12.3, lz -19.7..-6.6: red-oxide floor, two rows of places at low tables, the king's seat at the head
-    slabs(b, -33.4, -12.3, -19.7, -6.6, Y0, { c: 0x8a3a24, s: S.TERRACOTTA, r: 0.5 }, { c: 0x6a2a1a, s: S.TERRACOTTA, r: 0.5 }, 1.4);
+    slabs(b, -33.4, -12.3, -19.7, -6.6, Y0, { c: 0xa85a40, s: S.SANDSTONE, r: 0.34 }, { c: 0x7e3a2a, s: S.SANDSTONE, r: 0.34 }, 1.4);
     for (var i = 0; i < 7; i++) { var px = -29.2 + i * 2.1; placeSetting(b, px, Y0, -17.6, 0); placeSetting(b, px, Y0, -8.8, PI); }
     col(-30.0, -15.6, -18.0, -15.9); col(-30.0, -15.6, -10.5, -8.4);
     box(b, GOLD, -33.0, -32.0, Y0, Y0 + 0.24, -13.8, -12.6); box(b, SILKR, -32.95, -32.05, Y0 + 0.24, Y0 + 0.28, -13.75, -12.65); placeSetting(b, -31.4, Y0, -13.2, PI / 2);
-    for (i = 0; i < 9; i++) { var ra = i / 9 * PI * 2; b.add(new THREE.CircleGeometry(0.4, 6).rotateX(-PI / 2), [MARI, { c: 0xffffff, r: 0.8 }, { c: 0xd8104a, r: 0.8 }][i % 3], -22 + Math.cos(ra) * 1.1, Y0 + 0.03, -13.2 + Math.sin(ra) * 1.1); }
-    b.add(LG.cyl(0.5, 0.5, 0.02, 20), { c: 0xffd040, r: 0.8 }, -22, Y0 + 0.031, -13.2);
+    rangoli(b, -22, Y0, -13.2, 1.55);
     // a serving sideboard with copper and brass vessels
     box(b, TEAK, -33.3, -32.6, Y0, Y0 + 0.9, -19.0, -15.0); for (i = 0; i < 5; i++) b.add(LG.lathe([[0.05, 0], [0.2, 0.08], [0.22, 0.25], [0.12, 0.4], [0.14, 0.45]], 12), i % 2 ? COPPER : BRASS, -32.95, Y0 + 0.9, -18.6 + i * 0.8); col(-33.4, -32.5, -19.0, -15.0);
     chandelier(b, -26.5, CY, Y0 + 3.6, -13.2, 0.6, 2); chandelier(b, -18.5, CY, Y0 + 3.6, -13.2, 0.6, 2);
@@ -934,7 +1093,7 @@
     box(b, GOLD, 21.0, 23.0, Y0, Y0 + 0.5, -19.2, -17.8); box(b, SILKR, 21.1, 22.9, Y0 + 0.5, Y0 + 0.6, -19.1, -17.9); box(b, GOLD, 21.0, 23.0, Y0 + 0.5, Y0 + 1.8, -19.25, -19.05); col(21.0, 23.0, -19.4, -17.8);
     box(b, { c: 0xe8d8a8, s: S.SILK, r: 0.9 }, 33.33, 33.36, Y0 + 1.6, Y0 + 4.6, -17.0, -10.0);
     for (var i = 0; i < 9; i++) box(b, { c: [0x3a7a3a, 0x2a6a8a, 0x8a6a3a][i % 3], s: S.SILK, r: 0.9 }, 33.32, 33.33, Y0 + 2.0 + r() * 2.2, Y0 + 2.4 + r() * 2.2, -16.5 + r() * 5.5, -15.8 + r() * 5.5);
-    weaponRack(b, 'z', -18.6, -12.6, -12.33, -1, Y0);
+    weaponRack(b, 'z', -12.2, -7.7, 12.36, 1, Y0); // on the council's own wall, clear of the curtained doorway
     chandelier(b, 22, CY, Y0 + 3.6, -13.2, 0.7, 3);
     coffers(b, 12.3, 33.4, -19.7, -6.6, CY - 0.02, 6, 4);
     room(12.3, 33.4, -19.7, -6.6, Y0 - 0.3, CY, 'council chamber');
@@ -1053,7 +1212,7 @@
     rug(b, -34, -23, -55.8, -47.4, Y0, 0x0e5a3a, 0xd8a040);
     bed(b, -36.0, Y0, -54.2, PI / 2, { w: 2.2, l: 3.0, h: 3.0, silk: SILKG, silk2: SILKY }); col(-37.6, -34.4, -55.4, -53.0);
     bed(b, -36.0, Y0, -49.2, PI / 2, { w: 2.2, l: 3.0, h: 3.0, silk: SILKB, silk2: SILKY }); col(-37.6, -34.4, -50.4, -48.0);
-    var eb = xf(b, -27.0, Y0, -51.6, 0.6, 0.28); LG.elephantStatue(eb, 0, 0, 0, 1.0); circ(-27.0, -51.6, 0.9);
+    LG.put(b, 'horse', { c: 0xe8d8c0, r: 0.5, s: S.MARBLE, plain: true }, -27.0, Y0 + 0.5, -51.6, 0.6, 1.5); box(b, MARB, -27.45, -26.55, Y0, Y0 + 0.5, -52.05, -51.15); circ(-27.0, -51.6, 0.9);
     box(b, TEAK, -25.0, -23.4, Y0, Y0 + 0.3, -55.0, -53.4); box(b, { c: 0x8a1a14, s: S.SILK, r: 0.8 }, -24.95, -23.45, Y0 + 0.3, Y0 + 0.32, -54.95, -53.45); box(b, { c: 0xf0d060, s: S.SILK, r: 0.8 }, -24.95, -23.45, Y0 + 0.32, Y0 + 0.33, -54.28, -54.12); box(b, { c: 0xf0d060, s: S.SILK, r: 0.8 }, -24.28, -24.12, Y0 + 0.32, Y0 + 0.33, -54.95, -53.45); col(-25.0, -23.4, -55.0, -53.4);
     weaponRack(b, 'x', -31.5, -27.5, -56.83, 1, Y0);
     box(b, TEAK, -22.0, -19.4, Y0, Y0 + 0.4, -48.4, -47.2); rehal(b, -20.8, Y0 + 0.4, -47.8, 0); col(-22.0, -19.4, -48.4, -47.2);
@@ -1116,7 +1275,7 @@
     var tl = new THREE.PointLight(0xffb060, 1.4, 12, 2); var tlp = F2.w(0, 0.8); tl.position.set(tlp[0], GY + py + 2.2, tlp[1]); ctx.scene.add(tl);
     // the tulsi vrindavan: the sacred basil in its carved planter
     EX.add(LG.lathe([[0.9, 0], [0.9, 0.3], [0.7, 0.4], [0.7, 1.2], [0.85, 1.3], [0.85, 1.45]], 4), CARV, 9.6, Y0, -46.0, 0, PI / 4, 0);
-    for (i = 0; i < 9; i++) EX.add(new THREE.IcosahedronGeometry(0.18, 1), { c: 0x2e6a22, s: S.LEAF, r: 0.8, w: 0.4 }, 9.6 + (r() - 0.5) * 0.6, Y0 + 1.6 + r() * 0.5, -46.0 + (r() - 0.5) * 0.6);
+    bush(EX, 9.6, Y0 + 1.45, -46.0, 0.5, null, 0);
     circ(9.6, -46.0, 1.0); lampOut(9.6 + 0.6, Y0 + 1.5, -46.0 + 0.6);
     // the pushkarini: a stepped tank with a stone lotus at its heart
     var PX0 = -7, PX1 = 7, PZ0 = -39.4, PZ1 = -34.6, PZC = (PZ0 + PZ1) / 2;
@@ -1152,9 +1311,9 @@
     [-1, 1].forEach(function (k) { RF.add(LG.box(sl, 0.25, 57.4), TILE, (X0 + X1) / 2 + k * hw / 2, YD + rise / 2, -29.7, 0, 0, -k * ang); for (var t = 0; t < 14; t++) RF.add(LG.box(sl, 0.06, 0.12), { c: 0x7a3a22, s: S.TERRACOTTA, r: 0.8 }, (X0 + X1) / 2 + k * hw / 2, YD + rise / 2 + 0.15, -56.4 + t * 4.1, 0, 0, -k * ang); });
     RF.add(LG.cyl(0.22, 0.22, 57.6, 10), TILE, (X0 + X1) / 2, YD + rise + 0.05, -29.7, PI / 2, 0, 0);
     [-55.5, -29.7, -4].forEach(function (z) { A.kalasha(RF, (X0 + X1) / 2, YD + rise + 0.2, z, 0.4); });
-    [-57.6, -1.8].forEach(function (z) { RF.add(new THREE.ConeGeometry(hw + 0.2, rise, 3, 1).rotateX(PI / 2).rotateZ(PI), SANDL, (X0 + X1) / 2, YD + rise * 0.33, z, 0, 0, 0, 1, 1, 0.02); });
+    [-57.6, -1.8].forEach(function (z) { var gs = new THREE.Shape(); gs.moveTo(-hw + 0.9, 0); gs.lineTo(hw - 0.9, 0); gs.lineTo(0, rise - 0.25); gs.closePath(); RF.add(new THREE.ExtrudeGeometry(gs, { depth: 0.36, bevelEnabled: false }).translate(0, 0, -0.18), SANDL, (X0 + X1) / 2, YD, z); RF.add(new THREE.TorusGeometry(0.7, 0.12, 8, 28), CARV, (X0 + X1) / 2, YD + 1.25, z + (z < -30 ? -0.2 : 0.2)); RF.add(LG.cyl(0.66, 0.66, 0.06, 28).rotateX(PI / 2), SHADE, (X0 + X1) / 2, YD + 1.25, z + (z < -30 ? -0.18 : 0.18)); });
     // barracks (lz -15.7..-2.6): rope cots, spear racks, a water pot, the stair down to the dungeon
-    slabs(b, X0 + 0.6, X1 - 0.6, -15.7, -2.6, Y0, TILE, { c: 0x7a3a22, s: S.TERRACOTTA, r: 0.8 }, 1.6);
+    slabs(b, X0 + 0.6, X1 - 0.6, -15.7, -2.6, Y0, { c: 0xa0603f, s: S.SANDSTONE, r: 0.6 }, { c: 0x8a4c32, s: S.SANDSTONE, r: 0.6 }, 1.6);
     for (var i = 0; i < 4; i++) { charpai(b, -58.6 + i * 3.0, Y0, -13.0, 0); col(-59.2 + i * 3.0, -58.0 + i * 3.0, -14.1, -11.9); }
     for (i = 0; i < 3; i++) { charpai(b, -56.6 + i * 3.0, Y0, -4.6, 0); col(-57.2 + i * 3.0, -56.0 + i * 3.0, -5.7, -3.5); }
     weaponRack(b, 'z', -15.0, -10.6, X1 - 0.63, -1, Y0);
@@ -1172,7 +1331,7 @@
     samai(b, -46.0, Y0, -17.0); chandelier(b, -55.0, CY - 0.3, Y0 + 3.2, -22.0, 0.5, 2);
     room(X0 + 0.6, X1 - 0.6, -27.7, -16.3, Y0 - 0.3, CY, 'armoury');
     // the royal kitchen (lz -41.7..-28.3): hearths against the west wall, cauldrons, grinding stones, spice shelves, firewood
-    slabs(b, X0 + 0.6, X1 - 0.6, -41.7, -28.3, Y0, { c: 0x6a4a34, s: S.TERRACOTTA, r: 0.8 }, { c: 0x5a3a28, s: S.TERRACOTTA, r: 0.8 }, 1.4);
+    slabs(b, X0 + 0.6, X1 - 0.6, -41.7, -28.3, Y0, { c: 0x6a4a34, s: S.SANDSTONE, r: 0.8 }, { c: 0x5a3a28, s: S.SANDSTONE, r: 0.8 }, 1.4);
     hearth(b, -64.6, Y0, -37.0, PI / 2); hearth(b, -64.6, Y0, -32.2, PI / 2); col(X0 + 0.6, -64.0, -38.8, -30.4);
     lampIn(-63.8, Y0 + 0.4, -37.0); lampIn(-63.8, Y0 + 0.4, -32.2);
     b.add(LG.lathe([[0.1, 0], [0.7, 0.1], [0.8, 0.6], [0.7, 0.9], [0.75, 0.95]], 18), COPPER, -58.0, Y0, -36.0); circ(-58.0, -36.0, 0.85);
@@ -1189,7 +1348,7 @@
     samai(b, -46.0, Y0, -43.0);
     room(X0 + 0.6, X1 - 0.6, -49.7, -42.3, Y0 - 0.3, CY, 'storerooms');
     // the servants' quarters (lz -56.8..-50.3): mats, little chests, a clothes line
-    slabs(b, X0 + 0.6, X1 - 0.6, -56.8, -50.3, Y0, { c: 0x8a6a4a, s: S.TERRACOTTA, r: 0.85 }, { c: 0x7a5a3a, s: S.TERRACOTTA, r: 0.85 }, 1.6);
+    slabs(b, X0 + 0.6, X1 - 0.6, -56.8, -50.3, Y0, { c: 0x8a6a4a, s: S.SANDSTONE, r: 0.85 }, { c: 0x7a5a3a, s: S.SANDSTONE, r: 0.85 }, 1.6);
     for (i = 0; i < 4; i++) { box(b, STRAW, -64.6 + i * 3.2, -62.6 + i * 3.2, Y0, Y0 + 0.05, -56.4, -54.6); box(b, COTTON, -64.4 + i * 3.2, -63.6 + i * 3.2, Y0 + 0.05, Y0 + 0.18, -56.3, -55.9); chest(b, -63.6 + i * 3.2, Y0, -53.6, 0, SANDW); col(-64.2 + i * 3.2, -63.0 + i * 3.2, -54.0, -53.2); }
     box(b, { c: 0x6a5a3a, r: 0.9 }, X0 + 0.8, X1 - 1.0, Y0 + 2.4, Y0 + 2.42, -51.5, -51.48); for (i = 0; i < 6; i++) box(b, { c: [0xf0e6cc, 0xe8761a, 0x1c6a8a][i % 3], s: S.SILK, r: 0.9 }, -63 + i * 3, -62 + i * 3, Y0 + 1.5, Y0 + 2.4, -51.53, -51.45);
     samai(b, -46.0, Y0, -51.0);
@@ -1276,13 +1435,11 @@
   /* ---------------------------------------------------------------- the lawn tufts on the forecourt lawns */
   function lawn(ctx, scene) {
     var gr = K.rng(77), pts = [];
-    ctx.lawns.forEach(function (l) { var n = Math.round((l[1] - l[0]) * (l[3] - l[2]) * 3.2); for (var i = 0; i < n; i++) { var lx = l[0] + 0.3 + gr() * (l[1] - l[0] - 0.6), lz = l[2] + 0.3 + gr() * (l[3] - l[2] - 0.6); if (lx > -32.8 && lx < -21.2 && lz > 10.2 && lz < 19.8) continue; if (lx > 14.2 && lx < 33.8 && lz > 11.2 && lz < 27.8) continue; pts.push([lx, 0.44, lz, gr()]); } });
-    var tb = LG.Builder(), blade = new THREE.PlaneGeometry(0.04, 0.16, 1, 3); blade.translate(0, 0.08, 0);
-    var bp = blade.attributes.position; for (var i = 0; i < bp.count; i++) { var by = bp.getY(i); bp.setX(i, bp.getX(i) * (1 - by / 0.17)); bp.setZ(i, by * by * 1.4); }
-    for (i = 0; i < 9; i++) { var ba = gr() * 6.28, bd = gr() * 0.18; tb.add(blade, { c: 0xffffff, r: 0.8, w: 0.5 }, Math.cos(ba) * bd, 0, Math.sin(ba) * bd, (gr() - 0.5) * 0.5, ba, (gr() - 0.5) * 0.5, 1, 0.6 + gr() * 0.6, 1); }
-    var im = new THREE.InstancedMesh(tb.build(), LG.mat({ wind: true, side: THREE.DoubleSide, bump: 0, fade: 40 }), pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+    ctx.lawns.forEach(function (l) { var n = Math.round((l[1] - l[0]) * (l[3] - l[2]) * 5); for (var i = 0; i < n; i++) { var lx = l[0] + 0.3 + gr() * (l[1] - l[0] - 0.6), lz = l[2] + 0.3 + gr() * (l[3] - l[2] - 0.6); if (lx > -32.8 && lx < -21.2 && lz > 10.2 && lz < 19.8) continue; if (lx > 14.2 && lx < 33.8 && lz > 11.2 && lz < 27.8) continue; pts.push([lx, 0.44, lz, gr()]); } });
+    // short photo turf: the same grass as the open land, cut low
+    var t = LG.grassClump(), im = new THREE.InstancedMesh(t.g, t.mat, pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(pts.length * 3), 3);
-    pts.forEach(function (p, i) { var s = 0.8 + p[3] * 0.5; q.setFromAxisAngle(new V3(0, 1, 0), p[3] * 40); m4.compose(new V3(p[0], p[1], p[2]), q, new V3(s, s, s)); im.setMatrixAt(i, m4); c.setRGB(0.13 + p[3] * 0.06, 0.27 + p[3] * 0.08, 0.07); im.setColorAt(i, c); });
+    pts.forEach(function (p, i) { var s = 0.42 + p[3] * 0.2; q.setFromAxisAngle(new V3(0, 1, 0), p[3] * 40); m4.compose(new V3(p[0], p[1] - 0.03, p[2]), q, new V3(s * 0.8, s * 0.55, s * 0.8)); im.setMatrixAt(i, m4); c.setRGB(0.46 + p[3] * 0.14, 0.66 + p[3] * 0.12, 0.26); im.setColorAt(i, c); });
     im.position.set(F.x, GY, F.z); im.rotation.y = F.rot; im.receiveShadow = true; im.name = 'lawn'; scene.add(im);
   }
 
@@ -1291,19 +1448,20 @@
     if (!LG.buildPerson) return;
     var guard = { gender: 'm', hero: false, armour: true, crown: 'turban', palette: { skin: 0x9a6440, silk: 0xf0e6cc, silk2: 0xc8801a, armour: 0xb8945a, gold: 0xd8a040 } };
     I.npc(scene, F, -3.4, -25.0, Y0, 0, guard, 'idle', 'bhala');
-    I.npc(scene, F, 3.4, -25.0, Y0, 0, guard, 'idle', 'bhala');
-    I.npc(scene, F, -6.2, 1.2, Y0, 0, guard, 'idle', 'bhala');
+    var guardF = Object.assign({}, guard, { gender: 'f', crown: 'none' });
+    I.npc(scene, F, 3.4, -25.0, Y0, 0, guardF, 'idle', 'bhala');
+    I.npc(scene, F, -6.2, 1.2, Y0, 0, guardF, 'idle', 'bhala');
     I.npc(scene, F, 6.2, 1.2, Y0, 0, guard, 'idle', 'bhala');
-    I.npc(scene, F, 2.6, -22.0, Y0, -0.5, { gender: 'm', hero: false, crown: 'turban', palette: { skin: 0xa06a42, silk: 0xf4ecd8, silk2: 0x8a1a1a, gold: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'Mahamantri Vidura', lines: ['The treasury is full and the granaries are open, my sovereign.', 'The envoys of the eastern kingdoms wait for your word.', 'Dharma is the root of a kingdom. Rule well.'] });
-    I.npc(scene, F, -8.4, -15.6, Y0, PI / 2, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xb07a52, silk: 0x1c2e6a, silk2: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'A courtier', lines: ['The bards sing of your victories, Maharaja.', 'The painters have finished the new murals of the Ramayana in the hall.'] });
-    I.npc(scene, F, 16.4, -16.8, Y0, PI * 0.25, { gender: 'm', hero: false, armour: true, crown: 'turban', palette: { skin: 0x8a5a3a, silk: 0x8a1a14, silk2: 0xd8a040, armour: 0x9a8a6a, gold: 0xd8a040 } }, 'talk', null, { name: 'Senapati Bhima', lines: ['The army is ready. Say the word and we march.', 'The rakshasas grow bold in the south. We should strike first.'] });
-    I.npc(scene, F, 23.0, -27.6, YC, -PI * 0.7, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xa06a42, silk: 0xf0e6cc, silk2: 0x6a3a1a }, cloth: 'long' }, 'idle', null, { name: 'Kosadhyaksha, keeper of the treasury', lines: ['Every coin is counted, Maharaja. Twice.', 'The tribute of the provinces arrives each year.'] });
-    I.npc(scene, F, -14.8, -23.2, Y1, -PI / 2 - 0.4, { gender: 'f', hero: false, crown: 'none', palette: { skin: 0xb07a52, silk: 0xff8a1a, silk2: 0xd8a040 } }, 'idle', null, { name: 'Sakhi, a lady of the chamber', lines: ['The chamber is ready, whenever you wish to rest.', 'The lamps are filled with ghee tonight.'] });
-    I.npc(scene, F, -16.4, -22.2, Y0, PI * 0.8, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0x9a6a48, silk: 0xf4ecd8, silk2: 0x2a5a2a }, cloth: 'long' }, 'idle', null, { name: 'Granthapala, keeper of the library', lines: ['Ten thousand palm leaves, and every one of them copied by hand.', 'The old builders were fond of secrets. Some say these shelves hide more than manuscripts.', 'The red-bound volume? Leave it be, Maharaja. It is heavier than it looks.'] });
-    I.npc(scene, F, -55.0, -34.4, Y0, PI / 2, { gender: 'f', hero: false, crown: 'none', palette: { skin: 0x8a5a3a, silk: 0xe8761a, silk2: 0xc8102e } }, 'talk', null, { name: 'The royal cook', lines: ['Kheer for the court tonight, with saffron from Kashmira.', 'Mind the hearths. They have not gone cold in a hundred years.'] });
-    I.npc(scene, F, -49.0, -9.0, Y0, PI / 2, { gender: 'm', hero: false, armour: true, crown: 'turban', palette: { skin: 0x8a5a3a, silk: 0x8a1a14, silk2: 0xd8a040, armour: 0x8a7a5a, gold: 0xd8a040 } }, 'idle', 'bhala', { name: 'Captain of the palace guard', lines: ['The night watch is posted on every gate.', 'The dungeon stair is behind me. Only the keyholders go down.'] });
-    I.npc(scene, F, -48.0, -29.0, YC, PI, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0x7a4a30, silk: 0x3a3028, silk2: 0x6a3a1a } }, 'idle', null, { name: 'The jailer', lines: ['Quiet tonight. The cells hold only rats.', 'A tunnel? That old passage runs up to the library. Nobody uses it now.'] });
-    I.npc(scene, F, 0, -43.6 + 1.0, Y0, PI, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xa06a42, silk: 0xff8a1a, silk2: 0xff7a10 }, cloth: 'long' }, 'pray', null, { name: 'The palace priest', lines: ['Om Namah Shivaya. The family deity watches over this house.', 'Light a lamp before the Lingam before every journey.'] });
-    I.npc(scene, F, 26.0, -40.0, Y0, -PI / 2, { gender: 'm', hero: false, crown: 'turban', palette: { skin: 0xb07a52, silk: 0x0e5a3a, silk2: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'An envoy from Kalinga', lines: ['Your hospitality is spoken of in every court, Maharaja.', 'My king sends elephants and pearls, and asks for your friendship.'] });
+    I.npc(scene, F, 2.6, -22.0, Y0, -0.5, { gender: 'm', hero: false, crown: 'turban', palette: { skin: 0xa06a42, silk: 0xf4ecd8, silk2: 0x8a1a1a, gold: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'Mahamantri Vidura', lines: ['The treasury is full.', 'Guests from the east are waiting for you.', 'Rule well, and all will be well.'] });
+    I.npc(scene, F, -8.4, -15.6, Y0, PI / 2, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xb07a52, silk: 0x1c2e6a, silk2: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'A courtier', lines: ['Everyone sings of your victories.', 'Have you seen the new paintings in the hall?'] });
+    I.npc(scene, F, 16.4, -16.8, Y0, PI * 0.25, { gender: 'm', hero: false, armour: true, crown: 'turban', palette: { skin: 0x8a5a3a, silk: 0x8a1a14, silk2: 0xd8a040, armour: 0x9a8a6a, gold: 0xd8a040 } }, 'talk', null, { name: 'Senapati Bhima', lines: ['The army is ready.', 'The rakshasas are getting bold. We should attack first.'] });
+    I.npc(scene, F, 23.0, -27.6, YC, -PI * 0.7, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xa06a42, silk: 0xf0e6cc, silk2: 0x6a3a1a }, cloth: 'long' }, 'idle', null, { name: 'Kosadhyaksha, keeper of the treasury', lines: ['I count every coin. Twice.', 'New gold comes every year.'] });
+    I.npc(scene, F, -14.8, -23.2, Y1, -PI / 2 - 0.4, { gender: 'f', hero: false, crown: 'none', palette: { skin: 0xb07a52, silk: 0xff8a1a, silk2: 0xd8a040 } }, 'idle', null, { name: 'Sakhi, a lady of the chamber', lines: ['Your room is ready.', 'The lamps are lit for the night.'] });
+    I.npc(scene, F, -16.4, -22.2, Y0, PI * 0.8, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0x9a6a48, silk: 0xf4ecd8, silk2: 0x2a5a2a }, cloth: 'long' }, 'idle', null, { name: 'Granthapala, keeper of the library', lines: ['Ten thousand books, all written by hand.', 'They say this library hides a secret.', 'The red book? Please do not pull it.'] });
+    I.npc(scene, F, -55.0, -34.4, Y0, PI / 2, { gender: 'f', hero: false, crown: 'none', palette: { skin: 0x8a5a3a, silk: 0xe8761a, silk2: 0xc8102e } }, 'talk', null, { name: 'The royal cook', lines: ['Sweet kheer tonight!', 'Careful, the fire is hot.'] });
+    I.npc(scene, F, -49.0, -9.0, Y0, PI / 2, { gender: 'm', hero: false, armour: true, crown: 'turban', palette: { skin: 0x8a5a3a, silk: 0x8a1a14, silk2: 0xd8a040, armour: 0x8a7a5a, gold: 0xd8a040 } }, 'idle', 'bhala', { name: 'Captain of the palace guard', lines: ['Every gate is guarded.', 'The dungeon stairs are behind me.'] });
+    I.npc(scene, F, -48.0, -29.0, YC, PI, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0x7a4a30, silk: 0x3a3028, silk2: 0x6a3a1a } }, 'idle', null, { name: 'The jailer', lines: ['Quiet tonight. Only rats.', 'That old tunnel goes up to the library.'] });
+    I.npc(scene, F, 0, -43.6 + 1.0, Y0, PI, { gender: 'm', hero: false, crown: 'none', palette: { skin: 0xa06a42, silk: 0xff8a1a, silk2: 0xff7a10 }, cloth: 'long' }, 'pray', null, { name: 'The palace priest', lines: ['Om Namah Shivaya.', 'Light a lamp before every journey.'] });
+    I.npc(scene, F, 26.0, -40.0, Y0, -PI / 2, { gender: 'm', hero: false, crown: 'turban', palette: { skin: 0xb07a52, silk: 0x0e5a3a, silk2: 0xd8a040 }, cloth: 'long' }, 'talk', null, { name: 'An envoy from Kalinga', lines: ['Thank you for the warm welcome.', 'My king sends elephants and pearls.'] });
   }
 })();

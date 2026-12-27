@@ -100,7 +100,7 @@
         for (var j = 0; j <= n; j++) {
           var x = a[0] + (b[0] - a[0]) * j / n, z = a[1] + (b[1] - a[1]) * j / n, ci = Math.floor((x - C0) / CC), cj = Math.floor((z - C0) / CC);
           if (ci < 0 || cj < 0 || ci >= CN || cj >= CN) continue;
-          var q = cj * CN + ci; if (coarse[q]) coarse[q] = Math.min(coarse[q], 0.5);
+          var q = cj * CN + ci; if (coarse[q]) coarse[q] = Math.min(coarse[q], 0.72);
         }
       }
     });
@@ -109,7 +109,7 @@
       var r = c.r || Math.max(c.hw, c.hd), ci = Math.floor((c.x - C0) / CC), cj = Math.floor((c.z - C0) / CC), R = Math.ceil(r / CC);
       for (var dj = -R; dj <= R; dj++) for (var di = -R; di <= R; di++) {
         var x = ci + di, z = cj + dj; if (x < 0 || z < 0 || x >= CN || z >= CN) continue;
-        var q = z * CN + x; if (coarse[q] && coarse[q] > 0.5) coarse[q] = Math.min(30, coarse[q] + 1.5);
+        var q = z * CN + x; if (coarse[q] && coarse[q] > 0.72) coarse[q] = Math.min(30, coarse[q] + 1.5);
       }
     });
     coarseReady = true; return true;
@@ -149,7 +149,7 @@
           if (rx < fx - 6 || rx > x1 + 6 || rz < fz - 6 || rz > z1 + 6) continue;
           for (var dj = -2; dj <= 2; dj++) for (var di = -2; di <= 2; di++) {
             var ci = Math.floor((rx - fx) / FC) + di, cj = Math.floor((rz - fz) / FC) + dj; if (ci < 0 || cj < 0 || ci >= FN || cj >= FN) continue;
-            var ex = fx + (ci + 0.5) * FC - rx, ez = fz + (cj + 0.5) * FC - rz; if (ex * ex + ez * ez < 16 && buf[cj * FN + ci] === 1) buf[cj * FN + ci] = 0.6;
+            var ex = fx + (ci + 0.5) * FC - rx, ez = fz + (cj + 0.5) * FC - rz; if (ex * ex + ez * ez < 16 && buf[cj * FN + ci] === 1) buf[cj * FN + ci] = 0.8;
           }
         }
       }
@@ -159,6 +159,7 @@
     for (var k = 0; k < cols.length; k++) {
       var c = cols[k], r = c.r ? c.r : Math.hypot(c.hw, c.hd);
       if (c.door && !c.door.locked) continue;                 // doors open as you walk up
+      if (c.deck) continue;                                   // temple platforms: the steps lead up
       if (c.lvl) continue;                                    // upper storeys and cellars: the route runs on the main level
       if (c.x + r < fx || c.x - r > x1 || c.z + r < fz || c.z - r > z1) continue;
       var i0 = Math.max(0, Math.floor((c.x - r - PAD - fx) / FC)), i1 = Math.min(FN - 1, Math.floor((c.x + r + PAD - fx) / FC));
