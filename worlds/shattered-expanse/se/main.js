@@ -15,7 +15,7 @@
   'use strict';
   var K = OASIS.Kit, SE = window.SE, S = OASIS.settings, U = OASIS.util, PI = Math.PI, P = SE.PLACES;
   var V3 = THREE.Vector3, tmp = new V3(), tmp2 = new V3();
-  var land, towns, sky, look, hero, skiff, folk, caravans, glass, wyrm, sentinel, shimmer, save, ctxRef, fx, rain = null;
+  var land, towns, sky, look, hero, skiff, folk, caravans, glass, wyrm, sentinel, shimmer, doors, lamps, indoors = null, save, ctxRef, fx, rain = null;
   var bars = {}, ui = {}, cam = { yaw: 0, pitch: 0.22, dist: 5, zoom: 1, shake: 0 };
   var hitstop = 0, deadT = 0, near = null, ambushT = 120, regenBlock = 0, discoverT = 0;
 
@@ -67,13 +67,15 @@
       ways: ['ashwell'], rep: { well: 0, saffir: 0, vey: -30 }, upg: { sail: 0, hull: 0, blade: 0, coat: 0, canteen: 0 }, kills: { vey: 0, glass: 0 }, contract: null, contractsDone: 0, poi: {},
       t: 0.3, pos: null, skiff: null, riding: false, profit: 0, trades: 0, keshFree: false, gullyFree: false, rainDone: false, hasValve: false, hasKey: false, relicTaken: {}, glassTaken: {}, day: 0, playT: 0, intro: false, ending: false };
     save = K.save.get('se', null) || d; Object.keys(d).forEach(function (k) { if (save[k] === undefined) save[k] = JSON.parse(JSON.stringify(d[k])); });
+    SE.Scan.start(c.stage.renderer);
     land = SE.buildLand(c);
-    look = K.Look ? K.Look(c.stage, { sky: { turbidity: 3.5, clouds: 0.12, zenith: 0x3a78c8, horizon: 0xe8d4b0, glow: 0xffa060 }, sun: { dir: [0.4, 0.7, 0.3], intensity: 3.2, color: 0xfff0d8, range: 70, ambient: 0.42 }, ao: true, godrays: true, autoExposure: 0.55, aoRadius: 1.1, aoStrength: 0.75, godrayStrength: 0.25, fog: { color: 0xe0c8a0, density: 0.0012, height: 0, falloff: 0.012 } }) : null;
-    towns = SE.buildTowns(c, look);
+    look = K.Look ? K.Look(c.stage, { sky: { turbidity: 3.5, clouds: 0.12, zenith: 0x3a78c8, horizon: 0xe8d4b0, glow: 0xffa060 }, sun: { dir: [0.4, 0.7, 0.3], intensity: 3.2, color: 0xfff0d8, range: 70, ambient: 0.42 }, ao: true, godrays: true, autoExposure: 0.5, exposureKey: 0.2, aoRadius: 1.1, aoStrength: 0.75, godrayStrength: 0.25, fog: { color: 0xe0c8a0, density: 0.0012, height: 0, falloff: 0.012 } }) : null;
+    c.land = land; towns = SE.buildTowns(c, look);
+    SE.indexColliders(); (function () { var v = new V3(), blocked = function (x, z, r) { v.set(x, 0, z); return SE.collide(v, r); }; land.plantPalms(blocked); land.plantGreen(blocked); SE.indexColliders(); land.field.sweep(SE.builtOver); SE.placeProps(land.field, SE.propMat); land.field.build(); })(); doors = SE.Doors(c.scene, towns.mat); lamps = SE.LampLights(c.scene);
     sky = SE.Sky(c, look, land); sky.t = save.t;
     sky.onWeather = function (w) { if (w === 'haze') c.hud.toast('The horizon is turning brown. <b>A sandstorm may be coming.</b>'); if (w === 'storm') { c.hud.toast('<b>Sandstorm!</b> Get under a roof or behind rock.', 'bad'); } if (w === 'clear') c.hud.toast('The storm has passed.'); };
     shimmer = SE.Shimmer(c.stage);
-    hero = SE.Hero(c.scene); applyGear();
+    SE.cast = SE.Cast(c.scene, { max: 190, drawDistance: 170 }); hero = SE.Hero(c.scene); applyGear();
     skiff = SE.Skiff(c.scene); skiff.setUpgrades(save.upg.sail, save.upg.hull);
     folk = SE.Folk(c);
     buildPeople();
@@ -98,6 +100,13 @@
     folk.onBark = bark; SE.onBeastAggro = function (e) { regenBlock = 6; if (!save.poi.firstGlass) { save.poi.firstGlass = 1; c.hud.toast('A <b>Glassback</b> bursts from the sand!', 'bad'); } };
     relicCaches(c.scene);
     // spawn
+    // a saved place may lie inside something that was built later: step to the nearest free ground
+    function free(p) {
+      var v = new V3(), k, n, a, x, z;
+      for (k = 0; k < 40; k++) for (n = k ? 12 : 1, a = 0; a < n; a++) { x = p[0] + Math.cos(a / n * PI * 2) * k * 0.7; z = p[1] + Math.sin(a / n * PI * 2) * k * 0.7; v.set(x, SE.ground(x, z), z); if (!SE.collide(v, 0.45, v.y + 0.5)) return [x, z]; }
+      return p;
+    }
+    if (save.pos) save.pos = free(save.pos); if (save.skiff) save.skiff = free(save.skiff);
     if (save.pos) { hero.pos.set(save.pos[0], 0, save.pos[1]); } else { var A = P.ashwell; hero.pos.set(A.x + 6, 0, A.z - 32); hero.yaw = PI * 0.8; }
     hero.pos.y = SE.ground(hero.pos.x, hero.pos.z); hero.hp = save.hp; hero.water = save.water;
     if (save.skiff) skiff.pos.set(save.skiff[0], 0, save.skiff[1]); else { skiff.pos.set(P.ashwell.x + 22, 0, P.ashwell.z - 46); skiff.yaw = 1.2; }
@@ -106,7 +115,8 @@
     land.warmLOD(hero.pos.x, hero.pos.z);
     if (save.rainDone) SE.rainDone = true;
     buildHud(c);
-    window.SEDBG = { hero: hero, skiff: skiff, sky: sky, save: save, folk: folk, ctx: c, glass: glass, wyrm: wyrm, sentinel: sentinel, land: land, cam: cam, quest: questTick, finishQuest: finishQuest };
+    window.SEDBG = { towns: towns, caravans: caravans, hero: hero, skiff: skiff, sky: sky, save: save, folk: folk, ctx: c, glass: glass, wyrm: wyrm, sentinel: sentinel, land: land, cam: cam, quest: questTick, finishQuest: finishQuest };
+    SE.quicken(c.stage, land);
     setInterval(persist, 5000); window.addEventListener('beforeunload', persist);
     window.addEventListener('keydown', function (e) {
       if (e.repeat || c.paused || c.hud.choicesOpen() || ui.intro || (e.target && e.target.tagName === 'INPUT')) return;
@@ -126,10 +136,10 @@
   var NPC = {};
   function buildPeople() {
     var A = P.ashwell, M = P.meridan, C = P.kettle, wh = towns.ashwell.wellhouse, pal = towns.meridan.palace;
-    NPC.imra = folk.named.add('imra', 'Elder Imra', wh.x, wh.z, 0.35, 'wellkeeper', 1, { coat: '#2a8a98', top: '#e8dcc4', hatColor: '#f0e8d8', height: 0.94, prop: true, propColor: '#8a6a4a' }, 'Wellkeeper Elder');
-    NPC.talun = folk.named.add('talun', 'Talun Saffir', pal.x, pal.z, -0.2, 'saffir', 2, { coat: '#d89a2a', top: '#f0e0c0', hatColor: '#d8a040', glow: '#ffcc66', height: 1.04 }, 'Merchant-Prince of House Saffir');
+    NPC.imra = folk.named.add('imra', 'Elder Imra', wh.x, wh.z, 0.35, 'wellkeeper', 1, { coat: '#3d6f74', top: '#e8dcc4', hatColor: '#f0e8d8', height: 0.94, prop: true, propColor: '#8a6a4a' }, 'Wellkeeper Elder');
+    NPC.talun = folk.named.add('talun', 'Talun Saffir', pal.x, pal.z, -0.2, 'saffir', 2, { coat: '#8a5a34', top: '#f0e0c0', hatColor: '#c09a58', glow: '#ffcc66', height: 1.04 }, 'Merchant-Prince of House Saffir');
     var cs = { x: C.x - 3, z: C.z + 2 };
-    NPC.ysolde = folk.named.add('ysolde', 'Scholar Ysolde', cs.x, cs.z, 2.6, 'traveller', 3, { coat: '#4a5a8a', top: '#c8c0a8', hatColor: '#3a4a7a', height: 0.98 }, 'Scholar of the old cities');
+    NPC.ysolde = folk.named.add('ysolde', 'Scholar Ysolde', cs.x, cs.z, 2.6, 'traveller', 3, { mould: 'keeperF', face: 'f2', coat: '#46506a', top: '#c8c0a8', hatColor: '#5a6480', height: 0.98 }, 'Scholar of the old cities');
     var gw = towns.meridan.gateW; var sw = { x: M.x + (gw.x - M.x) * 0.78 + 6, z: M.z + (gw.z - M.z) * 0.78 + 8 };
     NPC.bako = folk.named.add('bako', 'Bako the Shipwright', sw.x, sw.z, 1, 'saffir', 5, { coat: '#6a4a2a', top: '#c8a070', hatColor: '#8a6a3a', height: 1.08, prop: true, propColor: '#7a5a3e' }, 'Shipwright');
     NPC.orrin = folk.named.add('orrin', 'Orrin the Outfitter', C.x + 6, C.z + 4, -2, 'traveller', 6, { coat: '#5a3a2a', top: '#a89a7a', hatColor: '#4a3a2a', height: 1.0 }, 'Outfitter');
@@ -141,7 +151,7 @@
     [-1, 1].forEach(function (s) { f.add(SE.geo.cyl(0.08, 0.1, 2.8, 6), s * 1.1, 0, 0, 0, 0, 0, 0x6a4a2e, SE.S.WOOD); });
     var mesh = new THREE.Mesh(SE.surfMerge(items), towns.mat); mesh.castShadow = true; mesh.receiveShadow = true; ctxRef.scene.add(mesh);
     SE.addBox(NPC.board.x, NPC.board.z, 2.4, 0.4, 0.1, 3); SE.indexColliders();
-    if (save.keshFree) { NPC.mara = folk.named.add('mara', 'Mara of the Free Vey', P.kesh.x - 8, P.kesh.z + 8, 0.5, 'vey', 7, { coat: '#8a3a2a', height: 1.0 }, 'Black-market dealer'); }
+    if (save.keshFree) { NPC.mara = folk.named.add('mara', 'Mara of the Free Vey', P.kesh.x - 8, P.kesh.z + 8, 0.5, 'vey', 7, { mould: 'lieutenant', face: 'f1', coat: '#8a3a2a', height: 1.0 }, 'Black-market dealer'); }
   }
 
   /* ---------------------------------------------------------------- relic caches + glass */
@@ -228,6 +238,7 @@
     if (shadeT > 0) return shadeCache; shadeT = 0.5;
     // under a roof or awning, or with stone between you and the sun
     var L = sky.sunDir; if (L.y < 0.05) { shadeCache = false; return false; }
+    if (indoors) { shadeCache = true; return true; }
     var p = hero.pos, blocked = false;
     for (var s = 1.5; s < 14 && !blocked; s += 1.5) { tmp.set(p.x + L.x / L.y * 0 + L.x * s, 0, p.z + L.z * s); var y = p.y + 1.2 + L.y * s; if (SE.ground(tmp.x, tmp.z) > y) blocked = true; else { tmp2.copy(tmp); if (SE.collide(tmp2, 0.1, y)) blocked = true; } }
     shadeCache = blocked || (inTown() && sky.storm < 0.5 && Math.random() < 0); return shadeCache;
@@ -258,14 +269,15 @@
   }
 
   /* ---------------------------------------------------------------- camera */
-  var camPos = new V3(), camLook = new V3();
+  var camPos = new V3(), camLook = new V3(), camFree = 1, talkTo = null, talkK = 0, tkP = new V3(), tkL = new V3();
   function updateCamera(dt, c) {
     var lk = c.input.look(dt);
     cam.yaw -= lk.x; cam.pitch = U.clamp(cam.pitch + lk.y, -0.55, 1.1);
-    var riding = hero.riding, base = riding ? 8.5 + Math.min(4, Math.abs(skiff.speed) * 0.12) : 4.6;
+    var riding = hero.riding, base = riding ? 8.5 + Math.min(4, Math.abs(skiff.speed) * 0.12) : 3.7 + Math.min(0.7, Math.max(0, hero.speedNow - 3) * 0.2) + (hero.alert > 0 ? 0.9 : 0);
     cam.dist += (base * cam.zoom - cam.dist) * Math.min(1, dt * 3);
     var focus = riding ? skiff.pos : hero.pos;
-    camLook.set(focus.x, focus.y + (riding ? 2.4 : 1.6), focus.z);
+    var sh = riding ? 0 : 0.42 * Math.min(1, camFree * 1.4); camLook.set(focus.x + Math.cos(cam.yaw) * sh, focus.y + (riding ? 2.5 : 1.52), focus.z - Math.sin(cam.yaw) * sh);   // over the right shoulder on foot
+    if (cam.fy == null || Math.abs(cam.fy - camLook.y) > 3) cam.fy = camLook.y; cam.fy += (camLook.y - cam.fy) * Math.min(1, dt * (riding ? 7 : 11)); camLook.y = cam.fy;
     // gentle auto-follow behind the Sandreed
     if (riding && Math.abs(skiff.speed) > 6 && Math.abs(lk.x) < 1e-4) cam.yaw = K.dampAngle(cam.yaw, skiff.yaw + PI, 1.2, dt);
     var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -273,11 +285,26 @@
     // stay above the sand and out of walls
     var gy = SE.ground(camPos.x, camPos.z) + 0.5; if (camPos.y < gy) camPos.y = gy;
     for (var s = 0.25; s <= 1.0; s += 0.25) { tmp.lerpVectors(camLook, camPos, s); var g2 = SE.ground(tmp.x, tmp.z) + 0.3; if (tmp.y < g2) { camPos.y += (g2 - tmp.y); } }
-    var col = camPos.clone(); if (SE.collide(col, 0.3, camPos.y)) { camPos.x = camPos.x * 0.3 + col.x * 0.7; camPos.z = camPos.z * 0.3 + col.z * 0.7; }
+    if (indoors) { camPos.y = Math.min(camPos.y, indoors.y1 - 0.25); camLook.y = Math.min(camLook.y, indoors.y1 - 0.5); }
+    var free = 1, n = Math.ceil(camLook.distanceTo(camPos) / 0.22); for (var q = 1; q <= n; q++) { tmp.lerpVectors(camLook, camPos, q / n); var ty = tmp.y; if (SE.collide(tmp, 0.22, ty)) { free = Math.max(0.12, (q - 1.4) / n); break; } }
+    camFree = free < camFree ? free : camFree + (free - camFree) * Math.min(1, dt * 3.5); if (camFree < 0.999) camPos.lerpVectors(camLook, camPos, camFree);
+    // in conversation the camera moves in beside the Wanderer's shoulder and frames the speaker
+    if (talkTo && !c.uiMode) talkTo = null;
+    talkK += ((talkTo ? 1 : 0) - talkK) * Math.min(1, dt * 5);
+    if (talkTo) {
+      var hx = hero.pos.x - talkTo.pos.x, hz = hero.pos.z - talkTo.pos.z, hd = Math.max(1.1, Math.hypot(hx, hz)), ta = Math.atan2(hx, hz) - 0.42, td = hd + 1.35, eye = talkTo.pos.y + 1.50 * (talkTo.h || 1);
+      hero.yaw = K.dampAngle(hero.yaw, Math.atan2(-hx, -hz), 6, dt); hero.root.rotation.y = hero.yaw;
+      tkL.set(talkTo.pos.x + hx * 0.16, eye - 0.10, talkTo.pos.z + hz * 0.16); tkP.set(talkTo.pos.x + Math.sin(ta) * td, eye + 0.16, talkTo.pos.z + Math.cos(ta) * td);
+      for (var ts = 0; ts < 4; ts++) {                    // the first side from which nothing stands between the camera and the face
+        var clear = SE.ground(tkP.x, tkP.z) + 0.3 < tkP.y; for (var tq = 0.25; tq <= 1 && clear; tq += 0.125) { tmp.lerpVectors(tkL, tkP, tq); clear = !SE.collide(tmp, 0.12, tmp.y); }
+        if (clear) break; var tb = Math.atan2(hx, hz) + [0.42, -0.75, 0.75, 0.2][ts]; tkP.set(talkTo.pos.x + Math.sin(tb) * td, eye + 0.16, talkTo.pos.z + Math.cos(tb) * td);
+      }
+    }
+    if (talkK > 0.002) { var tk = talkK * talkK * (3 - 2 * talkK); camPos.lerp(tkP, tk); camLook.lerp(tkL, tk); }
     c.camera.position.copy(camPos);
     if (cam.shake > 0 && S.get('cameraShake') !== false) { cam.shake = Math.max(0, cam.shake - dt * 1.5); c.camera.position.x += (Math.random() - 0.5) * cam.shake * 0.5; c.camera.position.y += (Math.random() - 0.5) * cam.shake * 0.5; }
     c.camera.lookAt(camLook);
-    var fov = (S.get('fov') || 68) + (riding ? Math.min(14, Math.abs(skiff.speed) * 0.35) : 0) + (hero.speedNow > 6 ? 3 : 0);
+    var fov = (S.get('fov') || 68) + (riding ? Math.min(14, Math.abs(skiff.speed) * 0.35) : 0) + (hero.speedNow > 6 ? 3 : 0) - talkK * 22;
     if (Math.abs(c.camera.fov - fov) > 0.05) { c.camera.fov += (fov - c.camera.fov) * Math.min(1, dt * 3); c.camera.updateProjectionMatrix(); }
     // horizon line for the heat shimmer
     tmp.set(c.camera.position.x - Math.sin(cam.yaw) * 1000, c.camera.position.y, c.camera.position.z - Math.cos(cam.yaw) * 1000).project(c.camera);
@@ -313,7 +340,7 @@
       survival(dt);
     } else deathTick(dt);
     // the world
-    land.updateLOD(hero.pos.x, hero.pos.z); land.updateScrub(hero.pos.x, hero.pos.z);
+    land.updateLOD(hero.pos.x, hero.pos.z, 3); land.field.update(ctxRef.camera); towns.cull(ctxRef.camera.position); doors.update(dt, hero.pos); indoors = SE.roofOver(hero.pos.x, hero.pos.z, hero.pos.y); lamps.update(dt, hero.pos, sky.night, !!indoors); sky.indoors = !!indoors;
     folk.update(dt, hero, sky); caravans.update(dt, t, hero); glass.update(dt, t, hero); wyrm.update(dt, hero); sentinel.update(dt, hero, t);
     if (rain) rainTick(dt);
     fires(dt);
@@ -444,7 +471,7 @@
 
   /* ---------------------------------------------------------------- dialogue + quests */
   function talk(k) {
-    var n = NPC[k], h = ctxRef.hud; if (n.p) { n.talk = 4; }
+    var n = NPC[k], h = ctxRef.hud; if (n.p) { n.talk = 4; if (k !== 'bako' && k !== 'orrin' && k !== 'mara') talkTo = n.p; }
     var Q = QUESTS[save.q], opts = [], acts = [], text = '';
     function opt(label, fn) { opts.push(label); acts.push(fn); }
     if (k === 'imra') {
@@ -492,9 +519,11 @@
   function questTick() {
     if (!save) return;
     var Q = QUESTS[save.q]; if (!Q || save.qs !== 'active') return;
+    if (Q.id === 'vault' && save.ending && !questTick.wait) { finishQuest(); return; }
+    if (Q.id === 'gully' && save.gullyFree && !questTick.wait) { finishQuest(); return; }     // saved between the last blow and the reward
     if (Q.id === 'gully' && !save.gullyFree) {
       var left = folk.vey.filter(function (e) { return e.tag === 'gully' && e.alive; }).length;
-      if (left === 0) { save.gullyFree = true; ctxRef.hud.center('red gully', 'THE TOLL IS BROKEN', 3000); K.audio.success(); setTimeout(finishQuest, 1500); }
+      if (left === 0) { save.gullyFree = questTick.wait = true; ctxRef.hud.center('red gully', 'THE TOLL IS BROKEN', 3000); K.audio.success(); setTimeout(function () { questTick.wait = false; if (save && QUESTS[save.q] === Q && save.qs === 'active') finishQuest(); }, 1500); }
     }
     if (Q.id === 'kesh' && !save.hasKey) { var wl = folk.vey.filter(function (e) { return e.kind === 'warlord'; })[0]; if (wl && !wl.alive) { save.hasKey = true; save.keshFree = true; ctxRef.hud.center('you took', 'THE RAIN KEY', 3200); K.audio.success(); setObjective(); folk.vey.forEach(function (e) { if (e.tag === 'kesh' && e.alive) { e.aggro = false; e.hp = 0; e.alive = false; e.p.pose = 'cower'; e.p.visible = false; } }); ctxRef.hud.toast('The last corsairs throw down their blades and flee into the dunes.', 'good'); } }
     if (Q.id === 'vault' && !sentinel.awake && sentinel.alive) { var V = SE.vault; if (Math.hypot(hero.pos.x - V.x, hero.pos.z - (V.z + 10.5)) < 14) { sentinel.wake(); ctxRef.hud.center('the guardian wakes', 'THE HOLLOW SENTINEL', 3200); K.audio.tone(55, 3, { type: 'sawtooth', vol: 0.14, slide: 110 }); ctxRef.hud.hint('Its stone body shrugs off your blade. Strike the <b>violet core</b> when it is exposed after a slam or a throw.'); setTimeout(function () { ctxRef.hud.hint(null); }, 8000); } }
@@ -578,7 +607,7 @@
   function applyGear() {
     if (!hero) return;
     hero.armour = save.upg.coat * 0.1;
-    hero.setCoat(['#3a4a6a', '#2a7a88', '#b8862a'][save.upg.coat]);
+    hero.setCoat(['#3b4556', '#2f5f64', '#7f6438'][save.upg.coat]);
     hero.setBladeGlow([0, 0, 0x2a6a7a, 0x8a4a10][save.upg.blade]);
     if (skiff) skiff.setUpgrades(save.upg.sail, save.upg.hull);
     if (save.sips > maxSips()) save.sips = maxSips();
@@ -701,10 +730,10 @@
     if (!save.hasKey || echoesHeard() < 6) { ctxRef.hud.toast('The seal needs the Rain Key and six songs of stone (' + echoesHeard() + '/6).', 'bad'); return; }
     ctxRef.setUI(true);
     ctxRef.hud.choices('THE VAULT OF RAIN', 'You set the brass key in the seal and the six sockets light, one for each song you carry. Behind the door, something vast and cold breathes out. "Whoever opens the Vault must give the water away."', ['Give it to the sky'], function () {
-      ctxRef.setUI(false); save.ending = true; save.rainDone = true; SE.rainDone = true;
+      ctxRef.setUI(false); questTick.wait = true; save.ending = true; save.rainDone = true; SE.rainDone = true;
       ctxRef.hud.center('the vault is open', 'RAIN RETURNS', 4200); K.audio.success();
       startRain(160);
-      setTimeout(function () { finishQuest(); ctxRef.hud.toast('Elder Imra will want to hear about this.', 'good'); }, 4300);
+      setTimeout(function () { questTick.wait = false; if (save.q === 4 && save.qs === 'active') finishQuest(); ctxRef.hud.toast('Elder Imra will want to hear about this.', 'good'); }, 4300);
     });
   }
   function startRain(dur) {
@@ -765,6 +794,8 @@
     if (K.Ambient) {
       motes = K.Ambient({ type: 'dust', color: 0xffe2b0, count: 700, size: 0.05, box: [36, 10, 36], opacity: 0.3, scene: c.scene });
       grit = K.Ambient({ type: 'dust', color: 0xd8b088, count: 1400, size: 0.035, box: [30, 4, 30], speed: [0, -0.05, 0], turb: 0.15, opacity: 0.45, wind: 9, add: false, scene: c.scene });
+      // a mote right in front of the eye would be a ball as big as a hand: it fades out there
+      [motes, grit].forEach(function (q) { var sm = q.material; sm.vertexShader = sm.vertexShader.replace('vS = aSeed;', 'vS = aSeed; vA *= smoothstep(1.2, 5.0, -mv.z);'); sm.needsUpdate = true; });
     }
   }
   function fxUpdate(dt, t, c) {
@@ -776,10 +807,8 @@
   /* start last, so every module-level variable above is initialised before build() runs */
   K.start({
     id: 'shattered-expanse', name: 'SHATTERED EXPANSE', root: '../../',
-    stage: { fov: S.get('fov') || 68, near: 0.15, far: 3000, clear: 0xd8b890, shadows: true, bloom: { strength: 0.28, radius: 0.5, threshold: 1.25 }, grade: { uExposure: 0.94, uSat: 1.06, uContrast: 1.05, uLift: [0.012, 0.008, 0.0], uTint: [1.02, 1.0, 0.97], uVignette: 0.26, uCA: 0.0008, uGrain: 0.016 } },
+    stage: { fov: S.get('fov') || 68, near: 0.15, far: 3000, clear: 0xd8b890, shadows: true, bloom: { strength: 0.28, radius: 0.5, threshold: 1.25 }, cull: false, grade: { uExposure: 0.5, uGamma: 2.2, uSat: 1.08, uContrast: 1.06, uLift: [0, 0, 0], uTint: [1.02, 1.0, 0.98], uVignette: 0.2, uCA: 0.0005, uGrain: 0.012 } },
     controls: CONTROLS, build: fxBuild, update: fxUpdate, ready: ready,
-    // kit surface detail only where SE's own surface shader isn't already on the material (SE.surface wins)
-    surface: { guess: true, rules: [[function (m) { return m.metalness > 0.6; }, { kind: 'metal', scale: 1.4, normal: 0.5 }], [function (m) { return m.color && m.color.r > 0.6 && m.color.g > 0.5 && m.color.b < 0.6; }, { kind: 'sand', scale: 0.35, normal: 0.6 }]], defaults: { scale: 0.6 } },
     onEscape: function () { if (ui.panel) { closePanel(); return true; } if (ui.mapOpen) { map(false); return true; } if (ui.journalOpen) { journal(false); return true; } return false; }
   });
 })();

@@ -11,10 +11,10 @@
 
   var SKINS = ['#c89670', '#a8744e', '#8a5a3a', '#e0b896', '#6a4428', '#b8845e', '#d8a880'];
   var LOOKS = {
-    wellkeeper: { tops: ['#e8dcc4', '#d8ccb0', '#c8d8d0'], coats: ['#2a8a98', '#3a9aa0', '#e8dcc4'], hat: '#e8e0cc' },
-    saffir: { tops: ['#d89a2a', '#e8c070', '#c87a2a', '#f0e0c0'], coats: ['#d89a2a', '#8a3a2a', '#e8d0a0'], hat: '#d8a040' },
-    traveller: { tops: ['#8a7a5a', '#6a5a4a', '#a89a7a'], coats: ['#5a4a3a', '#7a6a50', '#4a5a6a'], hat: '#c8b898' },
-    vey: { tops: ['#3a2622', '#4a2a24', '#2a2020'], coats: ['#6a1a18', '#5a2420', '#3a1a18'], hat: '#2a1a18' }
+    wellkeeper: { tops: ['#d9ceb6', '#c9bda2', '#b9c0b4', '#cdb898'], coats: ['#3d6f74', '#4f7c78', '#8a9688', '#5d6f7a'], hats: ['#ddd3bd', '#c6b792', '#6f8f8c', '#b9a88a'] },
+    saffir: { tops: ['#cdb68a', '#d8c7a4', '#a8683f', '#b99a72', '#8f5f4a'], coats: ['#7d4a33', '#8a6a3c', '#5b4a4e', '#6d3f36', '#9a7a52'], hats: ['#b58d4e', '#c9b48c', '#8a4f38', '#a8763c', '#d2c4a4'] },
+    traveller: { tops: ['#8f8062', '#766a58', '#a0906f', '#6e705f'], coats: ['#55483a', '#6d604a', '#4d5560', '#5e4a3e'], hats: ['#c9b996', '#9a8a6c', '#7a6a58', '#b0a08a'] },
+    vey: { tops: ['#4a2f2a', '#40302a', '#54382e'], coats: ['#3a201c', '#2e2420', '#46302a'], hats: ['#67302a', '#5a3a2c', '#3c3230'] }
   };
   var NAMES = ['Amar', 'Sefa', 'Idris', 'Noor', 'Tamsin', 'Kael', 'Rahi', 'Yusra', 'Oren', 'Lisane', 'Hadi', 'Zeren', 'Imani', 'Teo', 'Calla', 'Rumi', 'Daro', 'Nashe', 'Ibb', 'Sorrel', 'Fenna', 'Mirza', 'Joram', 'Asha'];
   var CHATTER = {
@@ -27,11 +27,11 @@
 
   SE.Folk = function (c) {
     var scene = c.scene;
-    var crowd = K.Crowd(scene, 170, { shadows: true, drawDistance: 130 });
+    var crowd = SE.cast;
     var F = { crowd: crowd, towns: [], named: {}, vey: [] };
     var r = K.rng(808);
     function dress(fac, i, extra) {
-      var L = LOOKS[fac], o = { skin: SKINS[i % SKINS.length], top: L.tops[i % L.tops.length], bottom: L.coats[(i + 1) % L.coats.length], hair: '#1a1410', shoes: '#3a2a1a', coat: L.coats[i % L.coats.length], hat: true, hatColor: L.hat, height: 0.92 + (i * 37 % 17) / 100 };
+      var L = LOOKS[fac], o = { skin: SKINS[i % SKINS.length], top: L.tops[i % L.tops.length], bottom: L.coats[(i + 1) % L.coats.length], hair: '#1a1410', shoes: '#3a2a1a', coat: L.coats[i % L.coats.length], hat: true, hatColor: L.hats[(i * 5 + 1) % L.hats.length], height: 0.94 + (i * 37 % 13) / 100 }, W = SE.wear(fac, i); o.mould = W.mould; o.face = W.face;
       if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
       return o;
     }
@@ -41,7 +41,7 @@
       for (var i = 0; i < n; i++) {
         var p = crowd.add(dress(fac, i + key.length * 3, { prop: r() < 0.15, propColor: '#8a7a5a' }));
         if (!p) return;
-        var a = r() * PI * 2, d = 6 + r() * radius, x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d;
+        var a = r() * PI * 2, d = 6 + r() * radius, x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d; for (var tr = 0; tr < 20 && (SE.water(x, z) || SE.collide(new V3(x, 0, z), 0.6)); tr++) { a = r() * PI * 2; d = 6 + r() * radius; x = T.x + Math.cos(a) * d; z = T.z + Math.sin(a) * d; }
         var v = new V3(x, 0, z); SE.collide(v, 0.4); p.pos.set(v.x, SE.ground(v.x, v.z), v.z); p.yaw = r() * 6.28;
         F.towns.push({ p: p, town: key, fac: fac, r: radius, goal: null, wait: r() * 6, name: NAMES[(i + key.length) % NAMES.length], seed: i * 13 + key.length, stuck: 0 });
       }
@@ -49,7 +49,7 @@
     town('ashwell', 'wellkeeper', 18, 48); town('meridan', 'saffir', 42, 95); town('kettle', 'traveller', 12, 16);
     // named people
     function named(key, name, x, z, yaw, fac, i, extra, role) {
-      var p = crowd.add(dress(fac, i, extra)); var y = SE.ground(x, z); p.pos.set(x, y, z); p.yaw = yaw;
+      var p = crowd.add(dress(fac, i, extra)); var y = SE.stand(x, z, SE.ground(x, z) + 1.4); p.pos.set(x, y, z); p.yaw = yaw;
       F.named[key] = { p: p, name: name, seed: 200 + i, role: role || '', x: x, z: z, yaw: yaw };
       return F.named[key];
     }
@@ -68,10 +68,9 @@
     var proj = [];
     F.spawnVey = function (kind, x, z, home, tag) {
       var K0 = KINDS[kind], i = F.vey.length;
-      var look = dress('vey', i, { prop: kind !== 'slinger', propColor: kind === 'warlord' ? '#c8b070' : '#9a9a9a', glow: kind === 'warlord' || kind === 'lieutenant' ? '#ff4a2a' : null, height: K0.h });
-      if (kind === 'brute') look.coat = '#2a1a18';
+      var look = dress('vey', i, { prop: kind !== 'slinger', propColor: kind === 'warlord' ? '#c8b070' : '#9a9a9a', height: K0.h }), W = SE.wear('vey', i, kind); look.mould = W.mould; look.face = W.face; if (kind !== 'cutter' && kind !== 'slinger') look.hatColor = look.coat = null; if (kind !== 'cutter' && kind !== 'slinger') look.top = null;
       var p = crowd.add(look); if (!p) return null;
-      p.pos.set(x, SE.ground(x, z), z);
+      p.pos.set(x, SE.ground(x, z), z); for (var tr = 0; tr < 6 && SE.collide(p.pos, 0.45, p.pos.y + 0.5); tr++); p.pos.y = SE.stand(p.pos.x, p.pos.z, p.pos.y + 1.2); x = p.pos.x; z = p.pos.z;
       var e = { p: p, pos: p.pos, kind: kind, K: K0, hp: K0.hp, maxHp: K0.hp, alive: true, r: 0.5 * K0.h, name: K0.name, boss: !!K0.boss, home: new V3(home ? home.x : x, 0, home ? home.z : z),
         st: 'idle', t: Math.random() * 3, cd: 1 + Math.random(), wind: 0, aggro: false, stagger: 0, tag: tag || '', faction: 'vey', yaw: 0, dead: 0, leash: kind === 'warlord' ? 60 : 45 };
       e.hit = function (dmg, from, heavy) {
@@ -86,7 +85,7 @@
     F.camp = function (center, list, tag) { list.forEach(function (k, i) { var a = i / list.length * PI * 2 + 0.4, d = 6 + (i % 3) * 6; F.spawnVey(k, center.x + Math.cos(a) * d, center.z + Math.sin(a) * d, center, tag); }); };
 
     /* ------------------------------------------------ update */
-    var tmp = new V3();
+    var tmp = new V3(), REST = ['idle', 'talk', 'folded', 'idle', 'floor', 'talk', 'folded', 'work'];
     F.update = function (dt, hero, sky) {
       var hp = hero.pos, night = sky.night, storm = sky.storm;
       // townsfolk
@@ -99,11 +98,11 @@
         p.visible = !home || f.goal;
         if (f.talking > 0) { f.talking -= dt; p.speed = 0; p.pose = 'talk'; p.yaw = K.dampAngle(p.yaw, Math.atan2(hp.x - p.pos.x, hp.z - p.pos.z), 6, dt); continue; }
         if (!f.goal) {
-          f.wait -= dt; p.speed = 0; p.pose = (i % 5 === 0) ? 'talk' : 'idle';
+          f.wait -= dt; p.speed = 0; p.pose = REST[(f.rest == null ? (f.rest = i * 7 % REST.length) : f.rest)];
           if (f.wait <= 0) { var a = Math.random() * PI * 2, d = 4 + Math.random() * f.r; f.goal = new V3(T.x + Math.cos(a) * d, 0, T.z + Math.sin(a) * d); f.stuck = 0; }
         } else {
           tmp.set(f.goal.x - p.pos.x, 0, f.goal.z - p.pos.z); var dist = tmp.length();
-          if (dist < 1.2 || f.stuck > 3) { f.goal = null; f.wait = 2 + Math.random() * 8; continue; }
+          if (dist < 1.2 || f.stuck > 3) { f.goal = null; f.rest = Math.floor(Math.random() * REST.length); f.wait = REST[f.rest] === 'floor' ? 25 + Math.random() * 30 : 3 + Math.random() * 9; continue; }
           var want = Math.atan2(tmp.x, tmp.z); p.yaw = K.dampAngle(p.yaw, want, 5, dt);
           var spd = 1.25 + (i % 4) * 0.12; p.speed = spd; p.pose = 'walk';
           var ox = p.pos.x, oz = p.pos.z;
@@ -112,7 +111,7 @@
           if (SE.water(p.pos.x, p.pos.z)) { p.pos.x = ox; p.pos.z = oz; f.goal = null; f.wait = 1; }
           // give the player room
           var dx = p.pos.x - hp.x, dz = p.pos.z - hp.z, dd = dx * dx + dz * dz; if (dd < 0.8) { var k = (0.9 - Math.sqrt(dd)) / Math.max(0.1, Math.sqrt(dd)); p.pos.x += dx * k; p.pos.z += dz * k; }
-          p.pos.y = SE.ground(p.pos.x, p.pos.z);
+          p.pos.y = SE.stand(p.pos.x, p.pos.z, p.pos.y);
         }
         // glance at the player when near
         p.lookYaw = d2h < 25 ? Math.max(-0.8, Math.min(0.8, ((Math.atan2(hp.x - p.pos.x, hp.z - p.pos.z) - p.yaw + PI * 3) % (PI * 2)) - PI)) : 0;
@@ -129,7 +128,7 @@
         if (s.p.y < SE.ground(s.p.x, s.p.z) || s.t > 4) { proj.splice(q, 1); }
       }
       stones.update(dt, c.stage.height * 0.9);
-      crowd.update(dt, c.camera.position);
+      crowd.update(dt, c.camera);
     };
     function updateVey(e, dt, hero) {
       var p = e.p;
@@ -141,16 +140,17 @@
       if (!e.aggro && dist < (e.kind === 'slinger' ? 26 : 20) && !hero.dead && !hero.hidden) { e.aggro = true; if (F.onAggro) F.onAggro(e); }
       if (e.aggro && (homeD > e.leash || hero.dead)) { e.aggro = false; e.st = 'return'; }
       var want = Math.atan2(dx, dz);
-      if (e.stagger > 0) { p.speed = 0; p.pose = 'idle'; p.lean = -0.25; }
+      p.k = null;
+      if (e.stagger > 0) { p.speed = 0; p.pose = 'hurt'; p.k = 1 - e.stagger / 0.6; }
       else if (!e.aggro) {
-        p.lean = 0;
+       
         if (homeD > 3) { var hw = Math.atan2(e.home.x - e.pos.x, e.home.z - e.pos.z); p.yaw = K.dampAngle(p.yaw, hw, 4, dt); move(e, 2.2, dt); p.pose = 'walk'; }
         else { p.speed = 0; p.pose = Math.sin(e.t * 0.3 + e.home.x) > 0.6 ? 'talk' : 'idle'; if (e.st === 'return') { e.st = 'idle'; e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.5); } }
       } else if (e.st === 'wind') {
         p.speed = 0; p.yaw = K.dampAngle(p.yaw, want, 3, dt); e.wind -= dt;
-        p.pose = e.K.ranged ? 'aim' : 'attack'; if (!e.K.ranged) { p.poseT = Math.min(p.poseT, 0.02); p.arm = -2.7; }
+        p.pose = e.K.ranged ? 'aim' : 'attack'; p.swing = e.K.ranged ? null : e.swing; if (!e.K.ranged) { var wk = 1 - Math.max(0, e.wind) / e.K.wind; p.k = 0.34 * wk * (2 - wk); }
         if (e.wind <= 0) {
-          p.arm = 0; p.poseT = 0;
+          p.poseT = 0;
           if (e.K.ranged) { var lead = hp.clone(); lead.y += 1.1; var from = e.pos.clone(); from.y += 1.6; var flight = Math.max(0.5, dist / 16); var v = lead.sub(from).divideScalar(flight); v.y += 4.9 * flight; proj.push({ p: from, v: v, t: 0, dmg: e.K.dmg }); K.audio.noise(0.2, { vol: 0.05, type: 'bandpass', freq: 2200, slide: 900 }); }
           else if (dist < e.K.reach + 0.6 && Math.abs(((want - p.yaw + PI * 3) % (PI * 2)) - PI) < 1.0) { if (hero.hurt(e.K.dmg, e.pos)) { if (F.onPlayerHit) F.onPlayerHit(e.K.dmg, e); } }
           else K.audio.noise(0.15, { vol: 0.04, type: 'bandpass', freq: 1400, slide: 500 });
@@ -162,20 +162,20 @@
         if (dist < 1.8) { if (hero.hurt(e.K.dmg * 1.2, e.pos)) { if (F.onPlayerHit) F.onPlayerHit(e.K.dmg, e); } e.chargeT = 0; }
         if (e.chargeT <= 0) { e.st = 'recover'; e.rec = 1.2; }
       } else if (e.st === 'recover') {
-        e.rec -= dt; p.speed = 0; p.pose = (!e.K.ranged && e.rec > 0.2) ? 'attack' : 'idle'; if (e.rec <= 0) e.st = 'chase';
+        e.rec -= dt; p.speed = 0; p.pose = e.rec > 0.08 ? 'attack' : 'guard'; p.swing = e.K.ranged ? 'hurl' : e.swing; p.k = e.K.ranged ? 0.3 + 0.7 * Math.min(1, (0.55 - e.rec) / 0.3) : 0.34 + 0.66 * Math.min(1, (0.55 - e.rec) / 0.32); if (e.rec <= 0) e.st = 'chase';
       } else {
-        p.lean = 0.1; p.yaw = K.dampAngle(p.yaw, want, 7, dt);
+        p.yaw = K.dampAngle(p.yaw, want, 7, dt);
         var keep = e.K.ranged ? 12 : e.K.reach * 0.85;
         if (dist > keep) { move(e, e.K.speed, dt); p.pose = 'walk'; }
         else if (e.K.ranged && dist < 6) { p.yaw = want + PI; move(e, 3, dt); p.pose = 'walk'; }
-        else { p.speed = 0; p.pose = 'idle'; }
+        else { p.speed = 0; p.pose = 'guard'; }
         // circle a little so packs don't stack
         if (!e.K.ranged && dist < 5) { var side = (e.p.idx % 2 ? 1 : -1); e.pos.x += Math.cos(want) * side * 0.8 * dt; e.pos.z -= Math.sin(want) * side * 0.8 * dt; }
-        if (e.cd <= 0 && dist < (e.K.ranged ? e.K.reach : e.K.reach + 0.8)) { e.st = 'wind'; e.wind = e.K.wind; p.poseT = 0; if (!e.K.ranged) K.audio.tone(220, 0.12, { type: 'triangle', vol: 0.04, slide: 330 }); }
+        if (e.cd <= 0 && dist < (e.K.ranged ? e.K.reach : e.K.reach + 0.8)) { e.st = 'wind'; e.wind = e.K.wind; p.poseT = 0; e.swing = e.kind === 'brute' ? 'smash' : ['cut', 'back', e.kind === 'warlord' ? 'smash' : 'thrust'][Math.floor(Math.random() * 3)]; if (!e.K.ranged) K.audio.tone(220, 0.12, { type: 'triangle', vol: 0.04, slide: 330 }); }
       }
       // separation from other corsairs
       for (var k = 0; k < F.vey.length; k++) { var o = F.vey[k]; if (o === e || !o.alive) continue; var ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, od = ox * ox + oz * oz; if (od < 1.0 && od > 1e-4) { var s = (1 - Math.sqrt(od)) * 0.5 / Math.sqrt(od); e.pos.x += ox * s; e.pos.z += oz * s; } }
-      e.pos.y = SE.ground(e.pos.x, e.pos.z);
+      e.pos.y = SE.stand(e.pos.x, e.pos.z, e.pos.y);
       e.telegraph = e.st === 'wind' ? 1 - e.wind / e.K.wind : 0;
     }
     function move(e, spd, dt) { e.p.speed = spd; e.pos.x += Math.sin(e.p.yaw) * spd * dt; e.pos.z += Math.cos(e.p.yaw) * spd * dt; SE.collide(e.pos, 0.4, e.pos.y + 0.5); }

@@ -116,3 +116,7 @@ table.mk em.cheap { background: rgba(90,208,160,.15); color: #8af0c0; } table.mk
 .ibox .go { margin: 16px auto 0; display: inline-flex; align-items: center; gap: 10px; padding: 12px 32px; font: 700 14px var(--px); letter-spacing: .3em; border-radius: 12px; }
 .ibox .go kbd { margin: 0; background: rgba(0,0,0,.12); border-color: rgba(0,0,0,.3); color: #2a1a0c; }
 @media (max-width: 640px) { .ibox .ctl { grid-template-columns: auto 1fr; } .jbox .cols { grid-template-columns: 1fr; } }
+
+/* conversations: a dark band along the foot of the picture, so that words never sit on bright sand */
+.k-choices { bottom: 4.5%; width: min(720px, 86vw); padding: 18px 26px 16px; border-radius: 14px; background: linear-gradient(180deg, rgba(24,15,9,.72), rgba(16,10,6,.90)); border: 1px solid rgba(232,190,120,.20); box-shadow: 0 18px 60px rgba(0,0,0,.45); }
+.k-choices.on ~ .k-hint { opacity: 0 !important; }
