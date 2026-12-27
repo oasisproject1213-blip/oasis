@@ -8,7 +8,7 @@
 (function (OASIS) {
   'use strict';
   var me = document.currentScript, SRC = (me ? me.src : 'os/universe/atlas-flat.js').replace(/atlas-flat\.js.*$/, 'globes.webp');
-  var SIZE = { 'neon-city': .52, 'digital-wilds': .5, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5, 'balemarch': .44 };
+  var SIZE = { 'neon-city': .52, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5, 'balemarch': .44 };
 
   OASIS.AtlasFlat = function (canvas) {
     var U = OASIS.universe, T = OASIS.traveller, W = U.WORLDS, IDS = U.IDS, esc = OASIS.util.esc, doc = document, S = OASIS.settings, g = canvas.getContext('2d');

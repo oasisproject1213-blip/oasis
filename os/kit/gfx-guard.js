@@ -13,7 +13,7 @@
    And it remembers how large a picture this computer could draw smoothly in this world (kit worlds, render resolution on Auto),
    and starts there next time, instead of starting full size and stepping down through several slow seconds on every visit.
    The first visit on graphics built into the processor starts at 75%. The kit goes on adjusting from there, up as well as down.
-     pace: false   leaves the size alone. DIGITAL WILDS drives its own size, so it is left out
+     pace: false   leaves the size alone (for a world that drives its own size)
    ===================================================================================== */
 (function () {
   'use strict';
@@ -98,7 +98,7 @@
     calm = st.fps > 44 ? calm + 1 : 0;
     if (calm >= 5) { calm = 0; try { localStorage.setItem(PACE, JSON.stringify({ k: Math.round(st.scale * 100) / 100, gpu: K.gpuName, px: innerWidth * innerHeight })); } catch (e) {} }
   }
-  if (cfg.pace !== false && !/\/digital-wilds\//.test(location.pathname)) setInterval(pace, 1000);
+  if (cfg.pace !== false) setInterval(pace, 1000);
   // came back with the browser's Back button to a frozen copy of the page, whose graphics are gone
   window.addEventListener('pageshow', function (e) { if (e.persisted) restart(); });
 })();

@@ -7,7 +7,7 @@
   'use strict';
   var C = window.OC, U = C.U, PI2 = Math.PI * 2, PX = C.PLAZA = { x: 120, z: 40, r: 20.5 };
   var WORLDS = [ // clockwise from north
-    ['land-of-the-gods', 'LAND OF THE GODS', '#ffab3d', 'land-of-the-gods/index.html'], ['digital-wilds', 'DIGITAL WILDS', '#6dff9c', 'digital-wilds/index.html'],
+    ['land-of-the-gods', 'LAND OF THE GODS', '#ffab3d', 'land-of-the-gods/index.html'],
     ['pelagic-frontier', 'PELAGIC FRONTIER', '#35d8ff', 'pelagic-frontier/index.html'], ['farpoint', 'FARPOINT', '#b79bff', 'farpoint/index.html'],
     ['crownlands', 'CROWNLANDS', '#ffcf6a', 'crownlands/index.html'], ['neon-city', 'NEON DRIVE CLASSIC', '#ff4fd0', 'neon-city/cyber-city.html'],
     ['shattered-expanse', 'SHATTERED EXPANSE', '#ff8a4a', 'shattered-expanse/index.html'], ['balemarch', 'BATTLE WORLD', '#ff5148', 'balemarch/index.html'], ['aetherreach', 'AETHERREACH', '#9ed4ff', 'aetherreach/index.html']], NW = WORLDS.length;

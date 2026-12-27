@@ -14,7 +14,7 @@
      K.save       per-O-Account save slot for this world
      K.start()    the frame loop (clamped dt, pause aware) and the loading-screen hand-off
 
-   A world page = this kit + its own js files. See worlds/digital-wilds/ for a compact example.
+   A world page = this kit + its own js files. See worlds/farpoint/ for a compact example.
    ===================================================================================== */
 (function (OASIS) {
   'use strict';

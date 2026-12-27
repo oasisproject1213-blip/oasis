@@ -3,7 +3,7 @@
 Original ocean exploration world for OASIS. Original names and designs throughout. Plain classic scripts, no npm, runs from file://.
 
 ## Files
-- `index.html` world page (same script order as DIGITAL WILDS)
+- `index.html` world page (same script order as the other kit worlds)
 - `pf/ocean.js` seabed + islands heightfield, sky, FFT ocean (os/kit/waves.js; shader and CPU agree via `PF.waveH`), underwater look (caustics, light absorption, fog, god rays, marine snow, screen wobble), time of day, `PF.mat()` (the shared underwater-aware material)
 - `pf/model.js` loft, fin and sculpt tools and every hero model (diver, Wren, animals)
 - `pf/garden.js` coral and kelp shapes, coral heads, the two wreck hulls, bait balls

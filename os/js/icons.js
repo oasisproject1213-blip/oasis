@@ -60,47 +60,6 @@
     ctx.restore();
   };
 
-  /* DIGITAL WILDS: monster-hunting wilderness, storm on one side, plenty on the other */
-  art.digitalWilds = function (ctx, w, h) {
-    ctx.fillStyle = grad(ctx, 0, 0, w, h, [[0, '#2a1f3a'], [0.5, '#b0623a'], [1, '#f0b660']]); ctx.fillRect(0, 0, w, h);
-    // storm wall on the left
-    ctx.fillStyle = grad(ctx, 0, 0, w * 0.7, 0, [[0, 'rgba(30,18,40,0.95)'], [1, 'rgba(30,18,40,0)']]); ctx.fillRect(0, 0, w, h);
-    // lightning
-    ctx.save(); ctx.strokeStyle = '#d9ecff'; ctx.shadowColor = '#9fd0ff'; ctx.shadowBlur = 24; ctx.lineWidth = 3;
-    var r = rng(11), x = w * 0.2, y = 0; ctx.beginPath(); ctx.moveTo(x, y);
-    while (y < h * 0.55) { x += (r() - 0.5) * 40; y += 18 + r() * 22; ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
-    glow(ctx, w * 0.78, h * 0.3, w * 0.5, 'rgba(255,220,140,0.6)');
-    ridge(ctx, w, h, h * 0.62, 40, 30, 5, '#5a3326');
-    ridge(ctx, w, h, h * 0.74, 20, 22, 9, '#3a2219');
-    // the beast (original design): horned crested wyvern on the ridge, wings half-raised
-    ctx.save(); ctx.translate(w * 0.55, h * 0.5); ctx.fillStyle = '#120a10';
-    ctx.beginPath();
-    ctx.moveTo(-150, 40); ctx.quadraticCurveTo(-90, 10, -40, 12);           // tail to body
-    ctx.quadraticCurveTo(-10, -30, 30, -20);                                 // back
-    ctx.lineTo(40, -70); ctx.lineTo(55, -28);                                // dorsal horn
-    ctx.quadraticCurveTo(80, -40, 95, -70); ctx.lineTo(110, -92); ctx.lineTo(108, -62); // neck + horn
-    ctx.lineTo(140, -58); ctx.lineTo(118, -44); ctx.quadraticCurveTo(100, -10, 70, 10); // jaw
-    ctx.lineTo(80, 60); ctx.lineTo(62, 60); ctx.lineTo(50, 20);              // front leg
-    ctx.lineTo(-10, 25); ctx.lineTo(-20, 62); ctx.lineTo(-38, 62); ctx.lineTo(-40, 28); // hind leg
-    ctx.quadraticCurveTo(-100, 40, -150, 40); ctx.fill();
-    // wing
-    ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(-60, -140); ctx.lineTo(-40, -70); ctx.lineTo(-100, -118); ctx.lineTo(-60, -40); ctx.lineTo(-120, -70); ctx.lineTo(-30, -14); ctx.fill();
-    // glowing eye + wound marks
-    glow(ctx, 112, -56, 16, 'rgba(255,80,40,1)'); ctx.fillStyle = '#ffb08a'; ctx.fillRect(110, -58, 5, 3);
-    ctx.restore();
-    // hunter + mount silhouette in foreground
-    ctx.save(); ctx.translate(w * 0.18, h * 0.82); ctx.fillStyle = '#0a0608';
-    ctx.beginPath(); ctx.ellipse(0, 0, 26, 12, -0.1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-4, -34, 8, 30); ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(40, -34); ctx.lineTo(46, -30); ctx.lineTo(28, -2); ctx.fill();
-    ctx.fillRect(-18, 8, 5, 26); ctx.fillRect(10, 8, 5, 26);
-    ctx.strokeStyle = '#0a0608'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(2, -30); ctx.lineTo(-20, -70); ctx.stroke(); // great sword
-    ctx.restore();
-    // drifting embers / sand
-    r = rng(21); ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(255,' + (150 + r() * 80 | 0) + ',90,' + (0.2 + r() * 0.5) + ')'; ctx.fillRect(r() * w, r() * h, 2, 2); }
-    ctx.restore();
-  };
-
   /* SHATTERED EXPANSE: desert civilisation under twin suns */
   art.shatteredExpanse = function (ctx, w, h) {
     ctx.fillStyle = grad(ctx, 0, 0, 0, h, [[0, '#3b1d4a'], [0.45, '#e2734a'], [0.7, '#f7c27a'], [1, '#c8834b']]); ctx.fillRect(0, 0, w, h);

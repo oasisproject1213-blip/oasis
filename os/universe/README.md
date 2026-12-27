@@ -45,7 +45,7 @@ Never call `K.start` with a world id other than your own registered id.
 ## Worlds that are not open yet
 `U.open(id)` is false while a world has `soon: true` in universe.js. Every world is open today. For a world that is not built yet, its news,
 goods and Underside are live, but gates, letters and the Atlas do not send anyone there. `U.gates()` skips it by itself: pass it in the list
-now and its gate appears the day the flag is removed. Ids: neon-city, digital-wilds, shattered-expanse, crownlands,
+now and its gate appears the day the flag is removed. Ids: neon-city, shattered-expanse, crownlands,
 pelagic-frontier, aetherreach, farpoint, land-of-the-gods (gift), balemarch.
 
 ## The opening

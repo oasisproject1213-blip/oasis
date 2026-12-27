@@ -24,7 +24,19 @@
   function skey() { return A ? A.key('save.' + KEY) : 'save.' + KEY; }       // under save.*, so a guest's progress moves into their first O-Account
   function blank() { return { v: 1, xp: 0, seen: 0, seenIds: [], count: {}, deeds: {}, visits: {}, gates: 0, here: null, cargo: {}, paid: {}, traded: 0, profit: 0, moved: {}, over: {}, bond: {}, letters: [], done: 0, ch: 0, log: [], lvl: 1, rung: 0, trials: 0, calling: null, keep: [], worn: [], holds: {}, bestTrial: 0, born: Date.now() }; }
   var T = null;
-  function load() { T = Object.assign(blank(), OASIS.store.get(skey(), {})); }
+  function load() { T = Object.assign(blank(), OASIS.store.get(skey(), {})); tidy(); }
+  /* a world that has been taken out of OASIS (DIGITAL WILDS, Dec 2026) leaves nothing broken behind: goods from it are
+     bought back at what you paid, a hold there is bought back, letters about it are dropped, and a calling it gave you is chosen again on your next crossing */
+  function tidy() {
+    var refund = 0, ch = false;
+    Object.keys(T.cargo).forEach(function (g) { if (U.GOODS[g]) return; refund += Math.round(T.paid[g] || 0); delete T.cargo[g]; delete T.paid[g]; ch = true; });
+    var n = T.letters.length; T.letters = T.letters.filter(function (l) { return (!l.w || W[l.w]) && (!l.g || U.GOODS[l.g]); }); if (T.letters.length !== n) ch = true;
+    if (T.calling && CALLINGS && !CALLINGS[T.calling]) { T.calling = null; ch = true; }
+    Object.keys(T.holds || {}).forEach(function (h) { if (W[h]) return; refund += 300; delete T.holds[h]; ch = true; });
+    if (T.here && !W[T.here]) { T.here = null; ch = true; }
+    if (!ch) return; save();
+    if (refund > 0) setTimeout(function () { if (OASIS.wallet && OASIS.wallet.earn) OASIS.wallet.earn(refund, 'Goods bought back from a closed world', 'oasis'); }, 0);
+  }
   function save() { OASIS.store.set(skey(), T); }
   load();
   window.addEventListener('storage', function (e) { if (e.key === 'oasis.' + skey()) load(); });
@@ -72,10 +84,10 @@
   }
 
   /* ---------------------------------------------------------------- attunement and boons */
-  var FULL = { 'neon-city': 34, 'digital-wilds': 80, 'shattered-expanse': 42, 'crownlands': 24, 'pelagic-frontier': 52, 'aetherreach': 60, 'farpoint': 36, 'land-of-the-gods': 44, 'balemarch': 30 };
+  var FULL = { 'neon-city': 34, 'shattered-expanse': 42, 'crownlands': 24, 'pelagic-frontier': 52, 'aetherreach': 60, 'farpoint': 36, 'land-of-the-gods': 44, 'balemarch': 30 };
   var RANKS = [[0, 'Unknown'], [0.02, 'Newcomer'], [0.15, 'Familiar face'], [0.35, 'Trusted'], [0.6, 'One of us'], [0.85, 'Legend']];
   var BOON = {   // which world teaches what
-    might:   { t: 'Might',   x: 'hit harder',                  from: { 'crownlands': 1, 'digital-wilds': 0.6, 'balemarch': 0.8 } },
+    might:   { t: 'Might',   x: 'hit harder',                  from: { 'crownlands': 1, 'balemarch': 0.8 } },
     guard:   { t: 'Guard',   x: 'shrug off more',              from: { 'shattered-expanse': 1, 'land-of-the-gods': 0.6, 'balemarch': 0.6 } },
     haste:   { t: 'Haste',   x: 'move and fly faster',         from: { 'aetherreach': 1, 'neon-city': 0.6 } },
     breath:  { t: 'Breath',  x: 'last longer, dive deeper',    from: { 'pelagic-frontier': 1, 'aetherreach': 0.4 } },
@@ -98,7 +110,6 @@
      Chosen by how you have actually lived: the world that knows you best names it. p = the power on the Underside */
   var CALLINGS = {
     'neon-city':         { t: 'The Afterimage',  p: 'afterimage', x: 'Step out of yourself. What you leave behind draws every eye, then burns.', y: 'You are never quite sure which one of you slept.', m: { haste: 0.06, guard: -0.02 } },
-    'digital-wilds':     { t: 'The Packheart',   p: 'pack',       x: 'A pale beast runs beside you when you call, and it is always hungry.', y: 'Dogs follow you home. So do other things.', m: { might: 0.05, haste: 0.03, insight: -0.02 } },
     'shattered-expanse': { t: 'The Glasswalker', p: 'glass',      x: 'Raise a ring of storm-glass that turns blows and cuts what comes close.', y: 'You are always a little thirsty.', m: { guard: 0.07, breath: -0.02 } },
     'crownlands':        { t: 'The Oathbearer',  p: 'oath',       x: 'Drive your blade into the ground and the ground takes your side.', y: 'You cannot break a promise. It has been tried.', m: { might: 0.07, haste: -0.02 } },
     'pelagic-frontier':  { t: 'The Undertow',    p: 'undertow',   x: 'Open a depth in the air that pulls everything toward it.', y: 'Your footprints are wet. Nobody can explain it.', m: { breath: 0.08, haste: -0.02 } },
@@ -111,7 +122,7 @@
   /* ---------------------------------------------------------------- keepsakes: bound to you, felt everywhere */
   var KIND = [['blade', 'might'], ['mantle', 'guard'], ['boots', 'haste'], ['vial', 'breath'], ['coin', 'fortune'], ['lens', 'insight'], ['bell', 'might']];
   var FROM = {
-    'neon-city': ['Skyline', 'Rain-lit', 'Last-train'], 'digital-wilds': ['Stormhide', 'Glasswood', 'Long-track'], 'shattered-expanse': ['Sunken', 'Duneborn', 'Nine-well'], 'crownlands': ['Hearthmoor', 'Oathworn', 'Winter-forged'],
+    'neon-city': ['Skyline', 'Rain-lit', 'Last-train'], 'shattered-expanse': ['Sunken', 'Duneborn', 'Nine-well'], 'crownlands': ['Hearthmoor', 'Oathworn', 'Winter-forged'],
     'pelagic-frontier': ['Drowned', 'Trench-sung', 'Saltmere'], 'aetherreach': ['Kith-wound', 'Skyfallen', 'Thornrest'], 'farpoint': ['Quiet', 'Scatter-burnt', 'Lantern'], 'land-of-the-gods': ['Lamplit', 'Pilgrim\'s', 'Thunder-touched'], 'balemarch': ['Kiln-scarred', 'Company', 'Last-trench']
   };
   var GRADE = [['plain', '#c9ced8'], ['fine', '#7dd8a8'], ['rare', '#6fb6ff'], ['storied', '#c79bff'], ['singular', '#ffce6b']];
@@ -127,12 +138,13 @@
 
   /* ---------------------------------------------------------------- holds: somewhere to come back to */
   var HOLDS = {
-    'neon-city': ['The Dry Rooftop', 'Forty floors up, one of the few places in the city the rain has never found.'], 'digital-wilds': ['Lowfire Camp', 'A ring of stones at the edge of the steppe. The herds have learned to go round it.'],
+    'neon-city': ['The Dry Rooftop', 'Forty floors up, one of the few places in the city the rain has never found.'],
     'shattered-expanse': ['The Ninth Well', 'Eight are dry. People will sit in your shade and call you by your first name.'], 'crownlands': ['Candlewick Keep', 'Three towers, one roof between them, and a view of everyone who might be coming.'],
     'pelagic-frontier': ['Lantern Rock', 'A light, a jetty and a kettle. Boats steer by all three.'], 'aetherreach': ['The Tethered Garden', 'A small isle on a long rope. It would like to leave. It hasn\'t yet.'], 'farpoint': ['Berth Eleven', 'A room with one round window. The view changes every ninety minutes.'],
     'land-of-the-gods': ['The Pilgrims\' Rest', 'Twelve cots and a lamp in the window, one day below the snow line. Nobody is asked to pay. Somehow there is always enough.'],
     'balemarch': ['The Quiet Dugout', 'Four bunks, a stove and a door that shuts. Nobody has ever been hit in it. Nobody says so out loud.']
   };
+  tidy();   // again, now that the callings table above exists
   function holdCost(id) { return 300 + Object.keys(T.holds).length * 250; }
   function hold(id) {
     var d = HOLDS[id]; if (!d) return null; var h = T.holds[id], o = { world: id, name: d[0], text: d[1], owned: !!h, cost: holdCost(id), can: T.rung >= 1 && attune(id) >= 0.15 };

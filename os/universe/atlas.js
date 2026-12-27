@@ -79,7 +79,7 @@
       fragmentShader: 'uniform float uT,uW; varying vec3 vN; varying vec3 vE; varying vec2 vU; vec3 sp(float x){ return .5+.5*cos(6.28318*(x+vec3(0.,.33,.67))); } void main(){ float f = pow(1.-abs(dot(normalize(vN),normalize(vE))),1.6); float ed = smoothstep(.06,.0,min(vU.y,1.-vU.y)); float run = pow(.5+.5*sin(vU.x*25.13-uT*.5),12.)*.5; vec3 c = mix(vec3(.62,.70,.86), sp(vU.x+f*.6+uT*.01), .22+.4*uW); gl_FragColor = vec4(c, .03 + f*.17 + ed*(.22+run) ); }' }));
     band.rotation.x = 0.1; group.add(band);
     var cur = [], objs = {}, picks = [];
-    var geo = new THREE.SphereGeometry(1, 96, 64), SZ = { 'neon-city': .52, 'digital-wilds': .5, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5, 'balemarch': .44 };
+    var geo = new THREE.SphereGeometry(1, 96, 64), SZ = { 'neon-city': .52, 'shattered-expanse': .46, 'crownlands': .47, 'pelagic-frontier': .52, 'aetherreach': .47, 'farpoint': .42, 'land-of-the-gods': .5, 'balemarch': .44 };
     IDS.forEach(function (id, k) {
       var w = W[id], A = new THREE.Color(w.hue), B = new THREE.Color(w.hue2), g = new THREE.Group(), u = { uT: un.uT, uStorm: { value: 0 }, uPick: { value: 0 }, uA: { value: A }, uB: { value: B }, uSun: { value: sun } };
       g.position.set(w.pos[0], w.pos[1] * 0.62, w.pos[2]).multiplyScalar(1.12);

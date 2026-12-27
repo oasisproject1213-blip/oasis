@@ -16,7 +16,7 @@
     /* the best picture we have of a world: what you last saw there, else its card art. cb(canvasOrImage) */
     art: function (id, w, h) {
       var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d');
-      var W = U.WORLDS[id] || {}, k = { 'neon-city': 'neonCity', 'digital-wilds': 'digitalWilds', 'shattered-expanse': 'shatteredExpanse', 'crownlands': 'crownlands', 'pelagic-frontier': 'pelagicFrontier', 'aetherreach': 'aetherreach', 'farpoint': 'farpoint' }[id];
+      var W = U.WORLDS[id] || {}, k = { 'neon-city': 'neonCity', 'shattered-expanse': 'shatteredExpanse', 'crownlands': 'crownlands', 'pelagic-frontier': 'pelagicFrontier', 'aetherreach': 'aetherreach', 'farpoint': 'farpoint' }[id];
       var m = OASIS.worlds && OASIS.worlds.get(id), f = (m && m.art) || (OASIS.art && OASIS.art[k]);
       if (f) { var t = document.createElement('canvas'); t.width = 560; t.height = 760; try { f(t.getContext('2d'), 560, 760, 0); var s = Math.max(w / 560, h / 700); g.drawImage(t, (w - 560 * s) / 2, (h - 700 * s) * 0.45, 560 * s, 760 * s); return c; } catch (e) {} }
       var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1020'); gr.addColorStop(0.62, W.hue || '#8cb8ff'); gr.addColorStop(0.64, W.hue2 || '#445'); gr.addColorStop(1, '#05060a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); return c;

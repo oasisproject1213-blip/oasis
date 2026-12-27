@@ -32,7 +32,6 @@ window.US = window.US || {};
      k: floor pattern · sky low/high/glow · accent colours come from the universe table */
   US.THEMES = {
     'neon-city':         { k: 0, lo: '#2a0f3c', hi: '#04040c', glow: '#ff4fc8', warden: 'The Last Tenant',  line: 'The rain falls upward here. Every window is lit and nobody is home.' },
-    'digital-wilds':     { k: 1, lo: '#4d3a24', hi: '#0b1410', glow: '#ff9a4c', warden: 'Old Hunger',       line: 'The grass leans toward you. The herds left no tracks, only the sound.' },
     'shattered-expanse': { k: 2, lo: '#5a2414', hi: '#0c0508', glow: '#ffb45e', warden: 'The Dry King',     line: 'This is where the water went. It did not go willingly.' },
     'crownlands':        { k: 3, lo: '#2c3f6b', hi: '#070b18', glow: '#ffc98a', warden: 'Grief-in-Armour',  line: 'The banners hang downward into a sky full of snow. Someone is still on watch.' },
     'pelagic-frontier':  { k: 4, lo: '#06363f', hi: '#02060c', glow: '#54f0dc', warden: 'The Drowned Bell', line: 'You can breathe. Do not think about why.' },
