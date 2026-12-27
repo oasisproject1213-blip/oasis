@@ -28,6 +28,9 @@
   var loader = doc.getElementById('oasis-loader');
   if (loader && from && !quiet) { loader.classList.add('uni-arriving'); loader.insertBefore(tunnel(from.to), loader.firstChild); }
 
+  /* your progress goes to your O-Account while you play (os/js/account-sync.js). Quiet worlds are left alone: theirs goes from the home screen */
+  if (!quiet && !OASIS.sync) { var sy = doc.createElement('script'); sy.src = doc.currentScript.src.replace(/universe\/link\.js.*$/, 'js/account-sync.js'); doc.head.appendChild(sy); }
+
   /* ---------------------------------------------------------------- notes */
   var box = null, queue = [], showing = 0, later = 0;
   function asleep() { return !!(host.asleep && host.asleep()); }

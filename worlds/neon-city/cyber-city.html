@@ -11,6 +11,7 @@
 </head><body>
 <!-- OASIS loading screen (removed by js/oasis-bridge.js once the city is built) -->
 <div id="oasis-loader"><img src="../../assets/brand/mobius-logo.webp" alt=""><div class="l1">entering</div><div class="l2">neon drive classic</div><div class="bar"><i></i></div><div class="tip"></div></div>
+<script src="../../os/js/store-guard.js"></script>
 <script src="../../os/js/core.js"></script><script src="../../os/js/world-loader.js"></script>
 <script>
 window.OASIS_GUARD = { lighter: function () { localStorage.setItem('nd_gfx', JSON.stringify({ q: 'low' })); } };
@@ -42,6 +43,7 @@ window.OASIS_GUARD = { lighter: function () { localStorage.setItem('nd_gfx', JSO
 <script src="../../lib/three-r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="../../os/js/account.js"></script>
 <script src="../../os/js/wallet.js"></script>
+<script src="../../os/js/account-sync.js"></script>
 <!-- the game itself: split from the original single file, code unchanged -->
 <script src="../oasis-city/oasis/one-city.js"></script>
 <script src="js/game.js"></script>

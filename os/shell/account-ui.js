@@ -1,7 +1,7 @@
 /* =====================================================================================
    O-ACCOUNT screens: first-run "create your O-Account", the profile card (switch, add, edit,
    PIN, sign out, delete) and the PIN lock screen. Data and rules live in os/js/account.js.
-   Accounts are local to this computer for now; the PIN is a profile lock for a shared PC.
+   Signing in, making an online account and Saved data are in account-gate.js; the PIN is a lock for a shared PC.
    ===================================================================================== */
 (function (OASIS) {
   'use strict';
@@ -74,8 +74,8 @@
   /* the online half of an O-Account (Huddle, friends). Its sign-in lives inside Huddle; this only shows where you stand */
   function onlineRow(c) {
     var cl = OASIS.cloud; if (!cl || !OASIS.huddle) return '';
-    var link = cl.link(), t = !cl.configured() ? ['Not switched on yet', 'Huddle needs the OASIS server'] : link ? ['Online as @' + esc(link.handle), 'Friends reach you in Huddle'] : ['Only on this computer', 'Add a password to use Huddle with friends'];
-    return '<div class="o-card" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:12px"><span><b style="font-weight:600">' + t[0] + '</b><br><span class="o-muted">' + t[1] + '</span></span>' + (cl.configured() ? '<button class="o-btn" data-a="online">' + (link ? 'Open Huddle' : 'Take it online') + '</button>' : '') + '</div>';
+    var link = cl.link(), t = !cl.configured() ? ['Not switched on yet', 'Huddle needs the OASIS server'] : link ? ['Online as @' + esc(link.handle), '<span data-sync-line>' + (OASIS.gate ? OASIS.gate.line() : 'Friends reach you in Huddle') + '</span>'] : ['Only on this computer', 'Add a password to use Huddle with friends'];
+    return '<div class="o-card" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:12px"><span><b style="font-weight:600">' + t[0] + '</b><br><span class="o-muted">' + t[1] + '</span></span>' + (cl.configured() ? (link && OASIS.gate ? '<button class="o-btn" data-a="saved">Saved data</button>' : '<button class="o-btn" data-a="online">' + (link ? 'Open Huddle' : 'Take it online') + '</button>') : '') + '</div>';
   }
 
   /* ---------------------------------------------------------------- profile card */
@@ -85,23 +85,24 @@
     open('<div style="display:flex;align-items:center;gap:16px">' + av(c, 72) + '<div><div style="font:600 22px var(--o-font)">' + esc(c.name) + '</div><div class="o-muted">@' + esc(c.handle) + '</div><div class="o-muted" style="font-size:12px">' + (c.guest ? 'Guest profile · progress is saved on this computer' : 'O-Account since ' + new Date(c.created).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) + (c.pin ? ' · PIN lock on' : '')) + '</div></div></div>' +
       '<div class="o-card" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center"><span class="o-muted">OASIS Credits</span><b style="font:600 22px var(--o-font)">' + bal + ' OC</b></div>' + onlineRow(c) +
       (c.guest ? '<div class="oa-btns"><button class="o-btn holo big" data-a="create">Create your O-Account</button></div>' :
-        '<div class="oa-grid"><button class="o-btn" data-a="edit">Edit profile</button><button class="o-btn" data-a="pin">' + (c.pin ? 'Change or remove PIN' : 'Add a PIN lock') + '</button><button class="o-btn" data-a="signout">Sign out</button><button class="o-btn warn" data-a="delete">Delete account</button></div>') +
+        '<div class="oa-grid"><button class="o-btn" data-a="edit">Edit profile</button><button class="o-btn" data-a="pin">' + (c.pin ? 'Change or remove PIN' : 'Add a PIN lock') + '</button><button class="o-btn" data-a="signout">Sign out</button><button class="o-btn warn" data-a="delete">' + (OASIS.cloud && OASIS.cloud.link() ? 'Remove from this computer' : 'Delete account') + '</button></div>') +
       '<h3 style="margin:20px 0 4px;font-size:12px;font-weight:600;color:var(--o-ink3)">Switch account</h3><div class="oa-list">' +
       others.map(function (a) { return '<button class="oa-row" data-sw="' + a.id + '">' + av(a, 38) + '<div><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + '</small></div><span class="r">' + (a.pin ? '🔒' : '') + '</span></button>'; }).join('') +
-      (c.guest ? '' : '<button class="oa-row" data-sw="guest">' + av({ name: 'G', hue: 7 }, 38) + '<div><b>Guest</b><small>No account</small></div></button>') +
+      (c.guest || (OASIS.gate && c.id && OASIS.cloud && OASIS.cloud.link()) ? '' : '<button class="oa-row" data-sw="guest">' + av({ name: 'G', hue: 7 }, 38) + '<div><b>Guest</b><small>No account</small></div></button>') +
       '<button class="oa-row" data-a="add"><div class="oa-av" style="--c:rgba(255,255,255,.2);--z:38px">+</div><div><b>Add another O-Account</b><small>For family or friends on this computer</small></div></button></div>');
     card.onclick = function (e) {
       var s = e.target.closest('[data-sw]'); if (s) return switchTo(s.dataset.sw);
       var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a;
-      if (a === 'create' || a === 'add') createScreen(a === 'create');
+      if (a === 'create' || a === 'add') { if (OASIS.gate && !/(^|\.)claude(usercontent)?\.(ai|com)$/i.test(location.hostname)) { close(); OASIS.gate.open({ up: a === 'create', add: true }); } else createScreen(a === 'create'); }
+      if (a === 'saved') { close(); OASIS.gate.saved(); }
       if (a === 'online') { close(); OASIS.huddle.open(); }
       if (a === 'edit') edit();
       if (a === 'pin') pinSetup();
       if (a === 'signout') {
         b.disabled = true; b.textContent = 'Signing out…';          // end the online session too, and clear Huddle's copy of your chats
-        (OASIS.cloud && OASIS.cloud.link() ? OASIS.cloud.signOut() : Promise.resolve()).then(function () { A.signOut(); card.innerHTML = '<h2 class="oa-h">Signed out</h2><p class="oa-sub">See you soon.</p>'; reloadTo(); });
+        (OASIS.sync ? Promise.race([OASIS.sync.now(), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve()).then(function () { return OASIS.cloud && OASIS.cloud.link() ? OASIS.cloud.signOut() : null; }).then(function () { A.signOut(); card.innerHTML = '<h2 class="oa-h">Signed out</h2><p class="oa-sub">See you soon.</p>'; reloadTo(); });
       }
-      if (a === 'delete') { if (b.dataset.armed) { b.disabled = true; (OASIS.cloud && OASIS.cloud.link() ? OASIS.cloud.signOut() : Promise.resolve()).then(function () { A.remove(c.id); card.innerHTML = '<h2 class="oa-h">account deleted</h2>'; reloadTo(); }); } else { b.dataset.armed = 1; b.textContent = 'Click again: deletes credits & saves'; if (OASIS.cloud && OASIS.cloud.link()) sh.toast('Your online account and chats stay. To remove those too, use Huddle, Settings, Delete online account first.', { life: 8 }); } }
+      if (a === 'delete') { if (b.dataset.armed) { b.disabled = true; (OASIS.cloud && OASIS.cloud.link() ? OASIS.cloud.signOut() : Promise.resolve()).then(function () { A.remove(c.id); card.innerHTML = '<h2 class="oa-h">done</h2>'; reloadTo(); }); } else { b.dataset.armed = 1; b.textContent = OASIS.cloud && OASIS.cloud.link() ? 'Click again to remove it here' : 'Click again: deletes credits & saves'; if (OASIS.cloud && OASIS.cloud.link()) sh.toast('Your online account and everything saved in it stay. To delete those too, use Huddle, Settings, Delete online account first.', { life: 8 }); } }
     };
   }
   function edit() {

@@ -10,6 +10,7 @@
 <div class="op-title"><img src="../../assets/brand/mobius-logo.webp" alt=""><b>oasis</b></div>
 <div class="op-go"></div><button class="op-skip" type="button">Skip</button>
 <div class="op-fade"></div>
+<script src="../../os/js/store-guard.js"></script>
 <script>
 /* if anything stops the opening from starting (no 3D graphics, a missing file), go home instead of showing black */
 window.addEventListener('error', function () { if (window.OPENING && OPENING.g && OPENING.g.t > 0) return; try { localStorage.setItem('oasis.opening.seen', '1'); sessionStorage.setItem('oasis.returning', '1'); } catch (e) {} location.replace('../../OASIS.html'); });
