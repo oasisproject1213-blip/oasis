@@ -87,7 +87,7 @@
         '  vec3 st3 = vec3(0.); for (int k = 0; k < 2; k++) { float sc = k == 0 ? 95. : 210.; vec3 p = s*sc, i = floor(p); float h = h3(i+float(k)*31.); if (h > (k == 0 ? .972 : .955-band*.05)) { vec3 o = i+.3+.4*vec3(h3(i+1.7),h3(i+5.1),h3(i+9.3)); float r2 = length(p-o); float b = pow(h3(i+3.3), 5.)*2.6+.12; float tw = .75+.25*sin(uTime*(2.+h*5.)+h*90.); st3 += mix(vec3(1.,.82,.62), vec3(.7,.84,1.), h3(i+8.8))*smoothstep(k == 0 ? .16 : .22, 0., r2)*b*tw*(k == 0 ? 1.25 : .4); } }',
         '  col += (st3 + vec3(.55,.62,.85)*mw*.022)*uNight*c.a*c.a*smoothstep(.0,.16,d.y); }',
         ' gl_FragColor = vec4(col, 1.); }'].join('\n') }));
-    dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
+    dome.frustumCulled = false; dome.renderOrder = -10; dome.name = 'sky'; scene.add(dome);
     // a small copy of the sky with ground below it feeds the image-based light
     var es = new THREE.Scene(), ed = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), dome.material.clone()); ed.material.uniforms = Object.assign({}, S, { uEnv: { value: 1 } }); es.add(ed);
     var pm = new THREE.PMREMGenerator(renderer), env = null, envKey = null, envAt = -99;

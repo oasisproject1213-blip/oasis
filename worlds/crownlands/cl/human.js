@@ -163,7 +163,7 @@
       if (H.crouch) { legIK(13, H.crouch); legIK(17, H.crouch); }
       if (H.ik && ground && H.lod === 0) {            // plant both feet on the slope
         var y = root.position.y, sc = H.scale, ry = root.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry), T2 = [[13, 0], [17, 0]];
-        T2.forEach(function (T) { var li = T[0], hB = bones[li]; tv.copy(bones[li + 2].position).applyQuaternion(bones[li + 1].quaternion).add(bones[li + 1].position).applyQuaternion(hB.quaternion).add(hB.position).applyQuaternion(bones[0].quaternion).add(bones[0].position).multiplyScalar(sc); var wx = root.position.x + tv.x * cs + tv.z * sn, wz = root.position.z - tv.x * sn + tv.z * cs; T[1] = Math.max(-.32, Math.min(.38, (ground(wx, wz) - y) / sc)); });
+        T2.forEach(function (T) { var li = T[0], hB = bones[li]; tv.copy(bones[li + 2].position).applyQuaternion(bones[li + 1].quaternion).add(bones[li + 1].position).applyQuaternion(hB.quaternion).add(hB.position).applyQuaternion(bones[0].quaternion).add(bones[0].position).multiplyScalar(sc); var wx = root.position.x + tv.x * cs + tv.z * sn, wz = root.position.z - tv.x * sn + tv.z * cs; T[1] = Math.max(-.32, Math.min(.38, (ground(wx, wz, y) - y) / sc)); });
         footL += (T2[0][1] - footL) * Math.min(1, dt * 14); footR += (T2[1][1] - footR) * Math.min(1, dt * 14); var lo = Math.min(0, footL, footR); pelv += (lo - pelv) * Math.min(1, dt * 10);
         bones[0].position.y += pelv; legIK(13, footL - pelv); legIK(17, footR - pelv);
       }

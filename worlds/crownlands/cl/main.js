@@ -21,7 +21,7 @@
 
   var CONTROLS = '<b>W A S D</b><span>move</span><b>Mouse</b><span>camera</span><b>Shift</b><span>sprint</span><b>Space</b><span>dodge roll</span>' +
     '<b>Left mouse</b><span>sword combo · hold for a heavy blow</span><b>Right mouse</b><span>raise shield · just before a hit = parry</span>' +
-    '<b>1 2 3</b><span>Whirlwind · Fireball · War Cry</span><b>Q</b><span>lock on to a foe</span><b>R</b><span>drink a potion</span>' +
+    '<b>1 2 3</b><span>Whirlwind · Fireball · War Cry</span><b>4 5 6</b><span>magic you are taught: Mending Light · Storm Call · Frost Lance</span><b>Q</b><span>lock on to a foe</span><b>R</b><span>drink a potion</span>' +
     '<b>B</b><span>bow in hand / sword in hand. Hold right mouse to aim, left mouse to loose</span><b>G</b><span>whistle for your horse</span>' +
     '<b>E</b><span>talk · use · mount</span><b>C K I J</b><span>hero · talents · satchel · journal</span><b>M</b><span>map</span><b>Mouse wheel</b><span>camera distance</span><b>Esc / P</b><span>pause</span>';
 
@@ -38,7 +38,7 @@
     { id: 'crypt', title: 'Lights in the Crypt', place: 'crypt', text: 'Purple lights burn in the old crypt to the north-west and the dead walk again. Lay six Hollows to rest, then face whatever wakes.', obj: '', reward: { crowns: 280, xp: 600, oc: 35 } },
     { id: 'warden', title: 'The Ashen Warden', place: 'castle', text: 'Greywatch fell when its last lord swore an oath to the ash. Something still kneels in the courtyard. End it, and the hill fort is yours.', obj: 'Defeat the Ashen Warden in the courtyard of Greywatch, on the north-east hill.', reward: { crowns: 650, xp: 1600, oc: 100 } },
     { id: 'greymane', title: 'The Thornwood Howl', place: 'thorn', text: 'Hunters who went west to Thornwood Lodge never came back, and every night the howling comes closer. An old alpha the trappers called Greymane leads the packs. Hunt it down in its den.', obj: 'Slay Old Greymane at Thornwood Lodge, far to the west. Dodge its pounce.', reward: { crowns: 420, xp: 1500, oc: 50 } },
-    { id: 'salt', title: 'Saltcliff Watch', place: 'salt', text: 'The Redfang were never only one camp. Their captain, Hask, holds the old watchtower on the south-east cliffs and taxes every cart on the coast road. Take the tower back.', obj: 'Defeat Captain Hask at Saltcliff Watch, beyond Greywatch to the south-east.', reward: { crowns: 900, xp: 2600, oc: 80 } },
+    { id: 'salt', title: 'Saltcliff Watch', place: 'salt', text: 'The Redfang were never only one camp. Their captain, Hask, holds the old watchtower on the north-east cliffs and taxes every cart on the coast road. Take the tower back.', obj: 'Defeat Captain Hask at Saltcliff Watch, beyond Greywatch to the north-east.', reward: { crowns: 900, xp: 2600, oc: 80 } },
     { id: 'dragon', title: 'The Cinder Queen', place: 'eyrie', text: 'It was never the ash that broke Greywatch. It was what the ash fell from. Vharax, the Cinder Queen, sleeps on the burnt ridge north of the crypt, and every knight before you only woke her. Bring a bow, bring draughts, and bring yourself home.', obj: 'Climb to the Cinder Eyrie, north of the crypt, and slay Vharax. Arrows hurt her most while she flies.', reward: { crowns: 2000, xp: 6000, oc: 150 } }
   ];
   /* a quest whose foe already fell counts as done the moment it is taken */
@@ -71,10 +71,10 @@
     if (aaa.pollen) { var n = CL.sky ? CL.sky.night : 0; aaa.pollen.uniforms.uFade.value = (1 - n) * .22; aaa.flies.uniforms.uFade.value = n * .8; aaa.flies.visible = n > 0.05; aaa.pollen.visible = n < 0.95; }
   }
   var ctx = null, tipEl = document.querySelector('#oasis-loader .tip');
-  CL.assets.load(function (f) { if (tipEl) tipEl.textContent = 'Unpacking the realm ' + Math.round(f * 100) + '%'; }).then(begin, function (e) { console.error(e); (K.report || console.error)(e); });
+  CL.assets.load(function (f) { if (tipEl) tipEl.textContent = 'Unpacking the realm ' + Math.round(f * 100) + '%'; }).then(CL.Props.load).then(begin, function (e) { console.error(e); (K.report || console.error)(e); });
   function begin() { ctx = K.start({
     id: 'crownlands', name: 'CROWNLANDS', root: '../../',
-    stage: { fov: S.get('fov') || 70, near: 0.12, far: 5200, clear: 0x9ab0c8, shadows: true, bloom: { strength: 0.22, radius: 0.6, threshold: 1.6 }, grade: { uExposure: 0.7, uGamma: 2.2, uSat: 1.06, uContrast: 1.0, uLift: [0, 0, 0.0004], uVignette: 0.24, uCA: 0.0006, uGrain: 0.012 } },
+    stage: { fov: S.get('fov') || 70, near: 0.12, far: 9000, clear: 0x9ab0c8, shadows: true, bloom: { strength: 0.22, radius: 0.6, threshold: 1.6 }, grade: { uExposure: 0.7, uGamma: 2.2, uSat: 1.06, uContrast: 1.0, uLift: [0, 0, 0.0004], uVignette: 0.24, uCA: 0.0006, uGrain: 0.012 } },
     controls: CONTROLS, build: aaaBuild, update: aaaUpdate, ready: ready,
     onEscape: function () { if (ui.sheetOpen) { sheet(false); return true; } if (ui.mapOpen) { map(false); return true; } return false; }
   }); }
@@ -86,7 +86,7 @@
       horse: { have: false, name: '', coat: 'bay', x: CL.STABLE.x, z: CL.STABLE.z, yaw: 1 }, rode: false, arrows: 20, bow: 0, hides: 0, tal: {}, relics: [], worn: {}, legends: {}, side: {}, chests: [], shrines: [], shards: [], raids: 0, dragonDead: false, omen: 0 };
     save = K.save.get('cl', null) || d; Object.keys(d).forEach(function (k) { if (save[k] === undefined) save[k] = d[k]; });
     CL.diff = CL.DIFFS[save.diff] || CL.DIFFS.squire;
-    CL.ML.init(c.stage.renderer, c.stage.tier === 'high' ? 1024 : 512);
+    CL.ML.init(c.stage.renderer, 1024); CL.Props.init(c.stage.renderer);
     realm = CL.buildRealm(c);
     if (save.sky != null) CL.sky.t = save.sky;
     knight = CL.Knight(c.scene); knight.arrows = save.arrows; CL.camObj = c.camera;
@@ -95,7 +95,7 @@
     var sp = spawnPoint(); knight.pos.set(sp.x, CL.ground(sp.x, sp.z), sp.z); knight.yaw = sp.yaw; cam.yaw = sp.yaw + PI;
     knight.onHit = onHit; knight.onNote = function (t) { c.hud.toast(U.esc(t)); }; knight.onParry = onParry;
     knight.onSkill = function (id) { if (id === 'cry') c.hud.toast('<b>War Cry</b> · +35% damage for 12 s', 'good'); };
-    foes = CL.Foes(c.scene, save); foes.onEvent = foeEvent;
+    buildImpacts(); foes = CL.Foes(c.scene, save); foes.onEvent = foeEvent;
     // shared OASIS rendering layer: ambient occlusion + FXAA + quality levels (our own sky, sun, fog and grading stay)
     if (K.Look) { try { K.Look(c.stage, { sky: false, sun: false, environment: false, autoExposure: false, godrays: false, aoRadius: 1.0, aoStrength: 0.7 }); } catch (e) { console.warn('Look unavailable', e); } }
     if (save.q === 1 && save.qs === 'active' && save.cryptKills >= 6) foes.spawnGravewarden();
@@ -108,7 +108,7 @@
     w.innerHTML = '<div id="cl-boss"><div class="n"><b></b><em></em></div><div class="hp"><u></u><i></i></div></div>' +
       '<div id="cl-skills"></div><div id="cl-me"><div class="lv"><b></b><small>LEVEL</small></div><div class="col"><div class="xp"><i></i></div><div class="row"><span class="cr"></span><span class="pt"></span><span class="pot"></span></div></div></div>' +
       '<div id="cl-clock"></div><div id="cl-bars"></div><div id="cl-nums"></div><div id="cl-lock"></div><div id="cl-buff"></div>' +
-      '<div id="cl-cross"><i></i><u></u></div><div id="cl-quiver"><i></i><b></b></div><div id="cl-sheet"></div><div id="cl-map"><canvas width="640" height="640"></canvas><div class="lg"></div></div>';
+      '<div id="cl-cross"><i></i><u></u></div><div id="cl-quiver"><i></i><b></b></div><div id="cl-sheet"></div><div id="cl-map"><canvas width="1000" height="1000"></canvas><div class="lg"></div></div>';
     document.body.appendChild(w);
     ['boss', 'skills', 'me', 'clock', 'bars', 'nums', 'lock', 'buff', 'sheet', 'map', 'cross', 'quiver'].forEach(function (k) { ui[k] = document.getElementById('cl-' + k); });
     ui.skills.innerHTML = CL.SKILLS.map(function (s, i) { return '<div class="sk s-' + s.id + '"><i class="cdw"></i><span class="ic"></span><kbd>' + (i + 1) + '</kbd><small>' + s.name + '</small><em></em></div>'; }).join('') + '<div class="sk s-pot"><i class="cdw"></i><span class="ic"></span><kbd>R</kbd><small>Potion</small><em></em></div>';
@@ -122,13 +122,17 @@
       if (e.code === 'KeyM' && !ui.sheetOpen && (ui.mapOpen || !c.uiMode)) map(!ui.mapOpen);
     });
     setInterval(persist, 5000); window.addEventListener('beforeunload', persist);
+    CL.quicken(c.stage);
+    /* one quiet turn of the world before the shaders are made: with the sky's own light already there, they are made once,
+       all side by side, and not a second time one after the other in front of the player */
+    c.camera.position.set(knight.pos.x + Math.sin(cam.yaw) * 5, knight.pos.y + 2.4, knight.pos.z + Math.cos(cam.yaw) * 5); c.camera.lookAt(knight.pos.x, knight.pos.y + 1.5, knight.pos.z); c.camera.updateMatrixWorld(); try { realm.update(.016, 0, knight.pos, c.camera); } catch (e) { K.report(e); }
   }
   /* what steed.js, dragon.js and saga.js may touch */
   function wire(c) {
-    G = CL.game = { ctx: c, scene: c.scene, hud: c.hud, save: save, knight: knight, foes: foes, realm: realm, cam: cam, npcs: npcs, folk: folk, gainXP: gainXP, addCrowns: addCrowns, say: say, number: number, persist: persist, impact: impact, foeEvent: foeEvent, objective: objective, deed: function () {},
+    G = CL.game = { ctx: c, scene: c.scene, hud: c.hud, save: save, knight: knight, foes: foes, realm: realm, cam: cam, npcs: npcs, folk: folk, saga: function () { return saga; }, gainXP: gainXP, addCrowns: addCrowns, say: say, smith: function (n) { openSmith(n); }, number: number, persist: persist, impact: impact, foeEvent: foeEvent, objective: objective, deed: function () {},
       npc: function (key, name, x, z, yaw, kind, o) { return npcs[key] || addNpc(key, name, x, z, yaw, kind, o); }, setUI: function (v) { c.setUI(v); }, hint: function (h) { c.hud.hint(h); }, toast: function (h, k) { c.hud.toast(h, k); }, center: function (a, b, ms) { c.hud.center(a, b, ms); }, shake: function (v) { c.shake = Math.max(c.shake, v); },
-      newHorse: function () { if (steed) steed.b.dispose(); CL.uses = CL.uses.filter(function (u) { return !u.steed; }); steed = CL.Steed(G); CLDBG.steed = steed; steed.place(CL.STABLE.x + Math.sin(CL.STABLE.yaw) * 7, CL.STABLE.z + Math.cos(CL.STABLE.yaw) * 7, CL.STABLE.yaw); } };
-    CL.puffs = CL.Puffs(c.scene, c.stage.tier === 'low' ? 160 : 320); steed = CL.Steed(G); wild = CL.Wildlife(G); dragon = CL.Dragon(G); foes.list.push(dragon); saga = CL.Saga(G);
+      newHorse: function () { if (steed) { if (steed.drop) steed.drop(); steed.b.dispose(); } CL.uses = CL.uses.filter(function (u) { return !u.steed; }); steed = CL.Steed(G); CLDBG.steed = steed; steed.place(CL.STABLE.x + Math.sin(CL.STABLE.yaw) * 7, CL.STABLE.z + Math.cos(CL.STABLE.yaw) * 7, CL.STABLE.yaw); } };
+    CL.puffs = CL.Puffs(c.scene, c.stage.tier === 'low' ? 160 : 320); steed = CL.Steed(G); wild = CL.Wildlife(G); dragon = CL.Dragon(G); foes.list.push(dragon); saga = CL.Saga(G); pop = CL.Crowd(G, person, folk, NAMES); G.pop = pop; CL.Folk(G); if (CL.Horses) CL.horses = CL.Horses(G); if (CL.Magic) CL.magic = CL.Magic(G); if (CL.Chronicle) CL.chron = CL.Chronicle(G);
   }
   function spawnPoint() { var b = CL.board, V = CL.PLACES.village; var a = Math.atan2(b.x - V.x, b.z - V.z); return { x: b.x + Math.sin(a) * 3, z: b.z + Math.cos(a) * 3, yaw: a + PI }; }
   function persist() {
@@ -168,6 +172,7 @@
     var g = Math.atan2(-10 - V.x, 20 - V.z);
     [-1, 1].forEach(function (s, k) { var gx = V.x + Math.sin(g) * (V.r - 3) + Math.cos(g) * s * 4.5, gz = V.z + Math.cos(g) * (V.r - 3) - Math.sin(g) * s * 4.5, n = npc('guard' + k, 'Hearthmoor Guard', gx, gz, g, 'guard', { pal: { 0: 0x2f4468, 1: 0xa8aeb6, 3: 0x8a9097 }, idle: 'polearm-idle' }); n.p.h.gripR.add(CL.arms.weapon('spear').obj); });
   }
+  var pop = null;
   function addNpc(key, name, x, z, yaw, c, o) { var p = person(c, o); p.pos.set(x, CL.ground(x, z), z); p.yaw = yaw; npcs[key] = { p: p, name: name, seed: 100 + Object.keys(npcs).length }; return npcs[key]; }
   function animatePerson(p, dt, talk) {
     var h = p.h, cx = CL.camPos ? Math.hypot(CL.camPos.x - p.pos.x, CL.camPos.z - p.pos.z) : 0; h.root.visible = p.vis && cx < 130; if (!h.root.visible) return;
@@ -178,21 +183,7 @@
     h.loco(dt, p.speed, 0, p.set); h.update(dt, cx < 14 ? CL.ground : null);
   }
   function updateVillagers(dt) {
-    var night = CL.sky.night, V = CL.PLACES.village;
-    folk.forEach(function (f, i) {
-      var p = f.p, indoors = night > 0.65 && i % 4 !== 0;
-      p.visible = !indoors;
-      if (indoors) { animatePerson(p, dt); return; }
-      if (f.talk > 0) { f.talk -= dt; p.speed = 0; p.yaw = K.dampAngle(p.yaw, Math.atan2(knight.pos.x - p.pos.x, knight.pos.z - p.pos.z), 6, dt); animatePerson(p, dt, true); return; }
-      if (!f.goal) { f.wait -= dt; p.speed = K.damp(p.speed, 0, 6, dt); if (f.wait <= 0) { var a = Math.random() * PI * 2, d = 5 + Math.random() * 34; f.goal = new V3(V.x + Math.sin(a) * d, 0, V.z + Math.cos(a) * d); } animatePerson(p, dt); return; }
-      var dx = f.goal.x - p.pos.x, dz = f.goal.z - p.pos.z, dd = Math.hypot(dx, dz);
-      if (dd < 0.8 || f.stuck > 3) { f.goal = null; f.wait = 2 + Math.random() * 9; f.stuck = 0; animatePerson(p, dt); return; }
-      p.speed = K.damp(p.speed, 1.15, 4, dt); p.yaw = K.dampAngle(p.yaw, Math.atan2(dx, dz), 5, dt);
-      p.pos.x += Math.sin(p.yaw) * p.speed * dt; p.pos.z += Math.cos(p.yaw) * p.speed * dt;
-      if (CL.collide(p.pos, 0.35)) f.stuck = (f.stuck || 0) + dt;
-      var kd = Math.hypot(p.pos.x - knight.pos.x, p.pos.z - knight.pos.z); if (kd < 0.8) { p.pos.x += (p.pos.x - knight.pos.x) / kd * (0.8 - kd); p.pos.z += (p.pos.z - knight.pos.z) / kd * (0.8 - kd); }
-      p.pos.y = CL.ground(p.pos.x, p.pos.z); animatePerson(p, dt);
-    });
+    if (pop) pop.update(dt, animatePerson);
     Object.keys(npcs).forEach(function (k) {
       var n = npcs[k], nd = Math.hypot(n.p.pos.x - knight.pos.x, n.p.pos.z - knight.pos.z); if (!n.p.walks) n.p.speed = 0; if (n.talk > 0) n.talk -= dt;
       if (nd < 6 && k !== 'smith') n.p.h.headYaw = K.damp(n.p.h.headYaw, Math.max(-1, Math.min(1, Math.atan2(Math.sin(Math.atan2(knight.pos.x - n.p.pos.x, knight.pos.z - n.p.pos.z) - n.p.yaw), Math.cos(Math.atan2(knight.pos.x - n.p.pos.x, knight.pos.z - n.p.pos.z) - n.p.yaw)))), 4, dt);
@@ -204,8 +195,8 @@
   /* ---------------------------------------------------------------- combat feedback */
   // impact flashes: a short-lived light + an expanding glow at the point of contact (pooled, no allocations per hit)
   var impacts = null;
+  function buildImpacts() { impacts = []; for (var i = 0; i < 4; i++) { var L = new THREE.PointLight(0xffc070, 0, 7, 2), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.visible = false; ctxRef.scene.add(L); ctxRef.scene.add(sp); impacts.push({ L: L, sp: sp, t: 0, s: 1 }); } }
   function impact(p, color, size) {
-    if (!impacts) { impacts = []; for (var i = 0; i < 4; i++) { var L = new THREE.PointLight(0xffc070, 0, 7, 2), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.visible = false; ctxRef.scene.add(L); ctxRef.scene.add(sp); impacts.push({ L: L, sp: sp, t: 0, s: 1 }); } }
     var im = impacts.reduce(function (a, b) { return a.t < b.t ? a : b; });
     im.t = 1; im.s = size || 1; im.L.color.setHex(color); im.sp.material.color.setHex(color); im.L.position.copy(p); im.sp.position.copy(p); im.sp.visible = true;
   }
@@ -213,9 +204,10 @@
     if (!impacts) return;
     impacts.forEach(function (im) { if (im.t <= 0) return; im.t = Math.max(0, im.t - dt * 7); var k = im.t; im.L.intensity = k * k * 6 * im.s; im.sp.scale.setScalar((1.6 - k) * 1.6 * im.s); im.sp.material.opacity = k; if (im.t <= 0) im.sp.visible = false; });
   }
+  function soul(f) { return f.T.ice ? 0x9adcff : f.type === 'drowned' ? 0x70f0d8 : 0xc8a0ff; }   // what the restless dead bleed
   function onHit(f, dmg, kind, point, poise, ex) {
     // FINISHER: a heavy or combo-ender into a staggered foe (after a parry or a guard break) hits for triple damage in slow motion
-    var P = knight.perk, fin = f.state === 'stagger' && kind !== 'whirl' && kind !== 'fire' && kind !== 'arrow' && kind !== 'trample' && f.alive;
+    var P = knight.perk, fin = f.state === 'stagger' && kind !== 'whirl' && kind !== 'fire' && kind !== 'arrow' && kind !== 'trample' && kind !== 'frost' && kind !== 'storm' && f.alive;
     if (fin) { dmg *= (f.boss ? 1.8 : f.elite ? 2.2 : 3) * (1 + (P.exec || 0)); if (P.exec) knight.heal(knight.maxHp * .08); }
     var lucky = kind !== 'whirl' && kind !== 'trample' && Math.random() < .03 + (P.crit || 0); if (lucky) dmg *= 1.75;
     dmg *= f.boss ? 1 + (CL.diff.dealt - 1) * .4 : CL.diff.dealt; var r = f.hurt(dmg, kind, knight.pos, poise); if (!r) return; if (lucky || (ex && ex.head)) r.crit = true;
@@ -229,18 +221,18 @@
     hitstop = Math.max(hitstop, kind === 'whirl' || kind === 'arrow' ? 0.02 : kind === 'fire' ? 0.03 : heavy ? 0.1 : 0.055);
     ctx.shake = Math.max(ctx.shake, kind === 'whirl' ? 0.08 : heavy ? 0.4 : 0.16);
     var und = f.T.undead, armoured = f.type === 'warden' || f.type === 'gravewarden' || f.type === 'chief' || f.type === 'dragon';
-    CL.fx.burst(point, heavy ? 30 : 14, heavy ? 9 : 6, und ? 0xc8a0ff : 0xffc070, 0.45, heavy ? 0.16 : 0.11, 9);
-    impact(point, kind === 'fire' ? 0xff7a30 : und ? 0xc8a0ff : armoured ? 0xfff0d0 : 0xffb070, heavy ? 1.5 : 0.9);
+    CL.fx.burst(point, heavy ? 30 : 14, heavy ? 9 : 6, und ? soul(f) : 0xffc070, 0.45, heavy ? 0.16 : 0.11, 9);
+    impact(point, kind === 'fire' ? 0xff7a30 : kind === 'frost' || kind === 'storm' ? 0xa0d0ff : und ? soul(f) : armoured ? 0xfff0d0 : 0xffb070, heavy ? 1.5 : 0.9);
     if (!und && !armoured) CL.dust.burst(point, heavy ? 8 : 4, 2.5, 0x6a5040, 0.6, 0.12, 5);
     if (und) CL.dust.burst(point, 6, 2, 0xd8d0c0, 0.8, 0.14, 4);
     if (armoured) { K.audio.noise(0.22, { vol: 0.16, type: 'bandpass', freq: 2600, q: 3 }); K.audio.tone(heavy ? 520 : 760, 0.35, { type: 'triangle', vol: 0.06, slide: heavy ? 380 : 620 }); }
     else { K.audio.noise(heavy ? 0.26 : 0.14, { vol: heavy ? 0.22 : 0.14, freq: 900, slide: 200 }); K.audio.tone(heavy ? 95 : 150, 0.18, { type: 'square', vol: heavy ? 0.08 : 0.05, slide: 60 }); }
     ctx.hud.hitmarker(heavy);
-    number(point, r.dmg, kind === 'fire' ? 'fire' : r.crit ? 'crit' : kind === 'whirl' ? 'small' : '');
+    number(point, r.dmg, kind === 'fire' ? 'fire' : kind === 'frost' || kind === 'storm' ? 'ice' : r.crit ? 'crit' : kind === 'whirl' ? 'small' : '');
     if (r.broke) number(tmp.copy(point).add(tmp2.set(0, 0.5, 0)), 'STAGGER', 'tag');
     if (r.crit && !r.broke) number(tmp.copy(point).add(tmp2.set(0, 0.5, 0)), ex && ex.head ? 'HEADSHOT' : ex && ex.sneak ? 'UNSEEN' : lucky ? 'CRITICAL' : 'BACKSTAB', 'tag');
     if (r.collapsed && !tutCollapse) { tutCollapse = true; ctx.hud.hint('The Hollow <b>collapsed</b> but will rise again. Strike the bones now, or finish Hollows with <b>Fireball</b> or a <b>heavy blow</b>'); setTimeout(function () { ctx.hud.hint(null); }, 6500); }
-    if (r.phase2) { ctx.hud.center('the ash ignites', 'THE WARDEN BURNS', 3000); K.audio.noise(1.4, { vol: 0.25, type: 'lowpass', freq: 600, slide: 3000 }); }
+    if (r.phase2) { if (f.T.ice) ctx.hud.center('the air itself freezes', 'THE KING STANDS UP', 3000); else ctx.hud.center('the ash ignites', 'THE WARDEN BURNS', 3000); K.audio.noise(1.4, { vol: 0.25, type: 'lowpass', freq: 600, slide: 3000 }); }
     if (r.killed) onKill(f);
   }
   function onParry(f) {
@@ -262,9 +254,10 @@
     if (n === 'aggro' && f.type === 'captain') { h.center('captain of the redfang', 'CAPTAIN HASK', 3000); }
     if (n === 'dragon') { h.center('she wakes', 'VHARAX, THE CINDER QUEEN', 4200); startMusic(); }
     if (n === 'howl') h.toast('Greymane howls. The pack answers', 'warn');
-    if (n === 'wake') { h.center('sworn to the ash', 'THE ASHEN WARDEN', 3600); K.audio.noise(2.4, { vol: 0.2, type: 'lowpass', freq: 200, slide: 900 }); K.audio.tone(55, 2.2, { type: 'sawtooth', vol: 0.08, slide: 41 }); startMusic(); }
+    if (n === 'wake' && f.type === 'hrimking') { h.center('he who holds the winter', 'THE HRIM KING', 4200); K.audio.noise(3, { vol: .22, type: 'highpass', freq: 1800, slide: 400 }); K.audio.tone(49, 2.6, { type: 'sawtooth', vol: .08, slide: 37 }); startMusic(); }
+    else if (n === 'wake') { h.center('sworn to the ash', 'THE ASHEN WARDEN', 3600); K.audio.noise(2.4, { vol: 0.2, type: 'lowpass', freq: 200, slide: 900 }); K.audio.tone(55, 2.2, { type: 'sawtooth', vol: 0.08, slide: 41 }); startMusic(); }
     if (n === 'reset' && f.type === 'dragon') { h.toast('The Cinder Queen settles back into her sleep'); stopMusic(); }
-    else if (n === 'reset' && f.boss) { h.toast('The Warden kneels again. Its wounds close.'); f.dormant = true; stopMusic(); }
+    else if (n === 'reset' && f.boss) { h.toast(f.type === 'hrimking' ? 'The Hrim King goes back to his throne. The frost closes his wounds' : f.type === 'warden' ? 'The Warden kneels again. Its wounds close.' : f.name + ' turns back'); f.dormant = true; stopMusic(); }
     if (n === 'rise') h.toast('A Hollow pulls itself back together', 'warn');
     if (n === 'struck') {
       if (res === 'hit') { ctx.shake = Math.max(ctx.shake, f.boss ? 0.55 : 0.3); ctx.stage.grade.uniforms.uDamage.value = 0.75; }
@@ -282,17 +275,17 @@
       knight.setStats({ str: save.str, vit: save.vit, arc: save.arc }, save.lvl); knight.hp = knight.maxHp; knight.mana = knight.maxMana;
       ctx.hud.center('+2 attribute points · +1 talent', 'LEVEL ' + save.lvl, 3200); K.audio.success();
       for (var i = 0; i < 50; i++) CL.fx.spawn(knight.pos.x, knight.pos.y + 0.2, knight.pos.z, Math.cos(i) * 2.5, 3 + Math.random() * 3, Math.sin(i) * 2.5, 0xffd070, 1.2, 0.14, 2, 1);
-      CL.SKILLS.forEach(function (s) { if (s.lvl === save.lvl) setTimeout(function () { ctx.hud.toast('New skill: <b>' + s.name + '</b> on <kbd>' + (CL.SKILLS.indexOf(s) + 1) + '</kbd>. ' + s.desc, 'good'); }, 1500); });
+      CL.SKILLS.forEach(function (s) { if (!s.need && s.lvl === save.lvl) setTimeout(function () { ctx.hud.toast('New skill: <b>' + s.name + '</b> on <kbd>' + (CL.SKILLS.indexOf(s) + 1) + '</kbd>. ' + s.desc, 'good'); }, 1500); });
       var mil = { 5: 15, 10: 25, 15: 40, 20: 60 }[save.lvl]; if (mil) K.oc.earn(mil, 'Reached level ' + save.lvl + ' in CROWNLANDS', 'lvl-' + save.lvl);
     }
     persist();
   }
   function addCrowns(v, where) { save.crowns += v; if (where) number(where, '+' + v + ' crowns', 'cr'); K.audio.tone(1320, 0.12, { type: 'triangle', vol: 0.05 }); K.audio.tone(1760, 0.16, { type: 'triangle', vol: 0.04, delay: 0.07 }); }
   function onKill(f) {
-    if (saga) saga.kill(f); var T = f.T, at = new V3(f.pos.x, f.pos.y + f.h + 0.2, f.pos.z);
+    if (saga) saga.kill(f); if (f.type === 'hrimking') stopMusic(); if (CL.chron) CL.chron.kill(f); var T = f.T, at = new V3(f.pos.x, f.pos.y + f.h + 0.2, f.pos.z);
     gainXP(T.xp * (1 + (save.lvl - 1) * 0.02), at);
     var cr = T.crowns[0] + Math.floor(Math.random() * (T.crowns[1] - T.crowns[0] + 1)); dropLoot(f, Math.round(cr * (saga ? saga.crownMul() : 1)));
-    if (f.T.undead) for (var i = 0; i < 30; i++) CL.fx.spawn(f.pos.x, f.pos.y + Math.random() * f.h, f.pos.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0xa070ff, 1.2, 0.15, -0.5, 1);
+    if (f.T.undead) for (var i = 0; i < 30; i++) CL.fx.spawn(f.pos.x, f.pos.y + Math.random() * f.h, f.pos.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, soul(f), 1.2, 0.15, -0.5, 1);
     var kind = f.type === 'hollow' ? 'hollow' : f.type === 'brute' ? 'brute' : f.type === 'bowman' ? 'bowman' : f.type === 'cutthroat' ? 'bandit' : f.type === 'wolf' || f.type === 'direwolf' ? 'wolf' : null;
     if (kind) save.kills[kind] = (save.kills[kind] || 0) + 1;
     if (!save.firstBlood) { save.firstBlood = true; K.oc.earn(5, 'First victory in CROWNLANDS', 'first-blood'); }
@@ -360,14 +353,14 @@
   }
 
   /* ---------------------------------------------------------------- smithy */
-  function openSmith() {
-    var h = ctx.hud, opts = [], acts = [];
+  function openSmith(who) {
+    var n = who || npcs.smith, h = ctx.hud, opts = [], acts = [];
     ctx.setUI(true);
-    function buy(cost, fn) { return function () { if (save.crowns < cost) { h.toast('Not enough crowns. You need ' + cost + '.'); say(npcs.smith, 'Steel isn\'t free, friend. Come back with more crowns.'); return; } save.crowns -= cost; fn(); K.audio.success(); for (var i = 0; i < 30; i++) CL.fx.spawn(CL.smithy.x, CL.smithy.y + 1.2, CL.smithy.z, (Math.random() - 0.5) * 5, Math.random() * 5, (Math.random() - 0.5) * 5, 0xffa040, 0.7, 0.1, 9, 1); persist(); }; }
+    function buy(cost, fn) { return function () { if (save.crowns < cost) { h.toast('Not enough crowns. You need ' + cost + '.'); say(n, 'Steel isn\'t free, friend. Come back with more crowns.'); return; } save.crowns -= cost; fn(); K.audio.success(); for (var i = 0; i < 30; i++) CL.fx.spawn(n.p.pos.x, n.p.pos.y + 1.2, n.p.pos.z, (Math.random() - 0.5) * 5, Math.random() * 5, (Math.random() - 0.5) * 5, 0xffa040, 0.7, 0.1, 9, 1); persist(); }; }
     var ns = SWORDS[save.sword + 1], na = ARMOURS[save.armour + 1];
-    if (ns) { opts.push({ label: 'Forge the ' + ns.name + ' · ' + ns.cost + ' crowns' }); acts.push(buy(ns.cost, function () { save.sword++; knight.setGear(save.sword, save.armour); h.toast('<b>' + ns.name + '</b> forged · more damage', 'good'); say(npcs.smith, 'Balance it in your hand. Good, isn\'t it?'); })); }
+    if (ns) { opts.push({ label: 'Forge the ' + ns.name + ' · ' + ns.cost + ' crowns' }); acts.push(buy(ns.cost, function () { save.sword++; knight.setGear(save.sword, save.armour); h.toast('<b>' + ns.name + '</b> forged · more damage', 'good'); say(n, 'Balance it in your hand. Good, isn\'t it?'); })); }
     else { opts.push({ label: 'Your blade is the finest I can make' }); acts.push(null); }
-    if (na) { opts.push({ label: 'Fit the ' + na.name + ' · ' + na.cost + ' crowns' }); acts.push(buy(na.cost, function () { save.armour++; knight.setGear(save.sword, save.armour); knight.hp = knight.maxHp; h.toast('<b>' + na.name + '</b> fitted · more health, less damage taken', 'good'); say(npcs.smith, 'Fits like it was poured on you.'); })); }
+    if (na) { opts.push({ label: 'Fit the ' + na.name + ' · ' + na.cost + ' crowns' }); acts.push(buy(na.cost, function () { save.armour++; knight.setGear(save.sword, save.armour); knight.hp = knight.maxHp; h.toast('<b>' + na.name + '</b> fitted · more health, less damage taken', 'good'); say(n, 'Fits like it was poured on you.'); })); }
     else { opts.push({ label: 'Your armour is the finest I can make' }); acts.push(null); }
     opts.push({ label: 'Buy a potion · 20 crowns (' + knight.potions + ' / ' + knight.maxPotions + ')' }); acts.push(function () { if (knight.potions >= knight.maxPotions) { h.toast('Your potion belt is full'); return; } buy(20, function () { knight.potions++; h.toast('+1 potion'); })(); });
     if (knight.maxPotions < 7) { var bc = knight.maxPotions === 3 ? 160 : 380; opts.push({ label: 'Bigger potion belt (' + (knight.maxPotions + 2) + ' potions) · ' + bc + ' crowns' }); acts.push(buy(bc, function () { knight.maxPotions += 2; h.toast('Potion belt holds <b>' + knight.maxPotions + '</b>', 'good'); })); }
@@ -375,8 +368,8 @@
     if (save.bow < 2) { opts.push({ label: 'Horn bow · 320 crowns' }); acts.push(buy(320, function () { save.bow = 2; saga.refresh(); h.toast('<b>Horn bow</b> · arrows hit much harder', 'good'); })); }
     if (save.hides) { opts.push({ label: 'Sell ' + save.hides + ' hide' + (save.hides > 1 ? 's' : '') + ' · ' + save.hides * 8 + ' crowns' }); acts.push(function () { addCrowns(save.hides * 8); save.hides = 0; persist(); }); }
     opts.push({ label: 'Leave' }); acts.push(null);
-    h.choices('BRYN\'S SMITHY', 'You have ' + save.crowns + ' crowns. Blade: ' + SWORDS[save.sword].name + ' · Armour: ' + ARMOURS[save.armour].name, opts, function (i) { ctx.setUI(false); if (i >= 0 && acts[i]) acts[i](); });
-    say(npcs.smith, save.sword === 0 ? 'That rusted thing? Let me make you a real sword.' : 'The forge is hot. What will it be?');
+    h.choices(who ? 'IRONHAND\'S FORGE' : 'BRYN\'S SMITHY', 'You have ' + save.crowns + ' crowns. Blade: ' + SWORDS[save.sword].name + ' · Armour: ' + ARMOURS[save.armour].name, opts, function (i) { ctx.setUI(false); if (i >= 0 && acts[i]) acts[i](); });
+    say(n, save.sword === 0 ? 'That rusted thing? Let me make you a real sword.' : 'The forge is hot. What will it be?');
   }
   function say(n, line) { if (!n) return; ctx.hud.say(n.name, line); K.audio.voice(n.seed, line); n.talk = 3; }
   function rest() {
@@ -401,7 +394,7 @@
     knight.update(dtG, io);
     foes.update(dtG, knight, function (v) { c.shake = Math.max(c.shake, v * (1 - Math.min(1, knight.pos.distanceTo(foes.warden ? foes.warden.pos : knight.pos) / 40) * 0.6)); });
     if (!c.uiMode && !ui.sheetOpen && inp.hit('KeyG') && knight.state !== 'dead') steed.whistle();
-    steed.update(dtG); wild.update(dtG); saga.update(dtG); CL.puffs.update(dtG);
+    steed.update(dtG); if (CL.horses) CL.horses.update(dtG, inp); if (CL.magic) CL.magic.update(dtG, t, io); if (CL.chron) CL.chron.update(dtG, t); wild.update(dtG); saga.update(dtG); CL.puffs.update(dtG);
     updateVillagers(dt);
     updateCamera(dt, c);
     hud(dt, t, c);
@@ -419,13 +412,13 @@
     if (!act && knight.state === 'move' && !knight.blocking) {
       var near = function (v, r) { return Math.hypot(p.x - v.x, p.z - v.z) < r; };
       var tv = null, td = 2.6;
-      folk.forEach(function (f) { if (!f.p.visible) return; var d = Math.hypot(f.p.pos.x - p.x, f.p.pos.z - p.z); if (d < td) { td = d; tv = f; } });
+      folk.forEach(function (f) { if (!f.p.visible || Math.abs(f.p.pos.y - p.y) > 4) return; var d = Math.hypot(f.p.pos.x - p.x, f.p.pos.z - p.z); if (d < td) { td = d; tv = f; } });
       if (near(CL.board, 3.2)) { prompt = '<kbd>E</kbd> Quest board' + (save.qs === 'done' ? ' · <b>claim reward</b>' : save.qs === 'none' && save.q < QUESTS.length ? ' · <b>new work</b>' : ''); act = openBoard; }
       else if (near(npcs.smith.p.pos, 3.4) || near(CL.smithy, 3.4)) { prompt = '<kbd>E</kbd> Talk to Bryn the Smith'; act = openSmith; }
       else if (near(CL.PLACES.village, 3.2)) { prompt = '<kbd>E</kbd> Rest at the well'; act = rest; }
       else if (nearWay()) { var wk = nearWay(); prompt = '<kbd>E</kbd> Waystone · ' + U.esc(CL.PLACES[wk].name) + ' · <b>travel</b>'; act = function () { openWays(wk); }; }
       else if (near(npcs.reeve.p.pos, 2.4)) { prompt = '<kbd>E</kbd> Talk to Reeve Aldous'; act = openBoard; }
-      else if (tv) { prompt = '<kbd>E</kbd> Talk to ' + tv.name; act = function () { var L = LINES[Math.min(3, save.q)]; var line = L[(tv.seed + Math.floor(c.time / 9)) % L.length]; say(tv, line); tv.talk = 3.5; }; }
+      else if (tv) { prompt = '<kbd>E</kbd> Talk to ' + tv.name; act = function () { var L = LINES[Math.min(3, save.q)], home = !pop.town || pop.town.id === 'village', line = home && (tv.seed + Math.floor(c.time / 9)) % 3 ? L[(tv.seed + Math.floor(c.time / 9)) % L.length] : pop.line(tv, c.time); say(tv, line); tv.talk = 3.5; }; }
       else ['guard0', 'guard1'].forEach(function (k) { if (near(npcs[k].p.pos, 2.4)) { prompt = '<kbd>E</kbd> Talk to the guard'; act = function () { say(npcs[k], save.q === 0 ? 'Mind the east road, sir. Redfang knives everywhere.' : save.q < 3 ? 'Safe travels. Keep your shield up.' : 'My lord of Greywatch!'); }; } });
     }
     c.hud.prompt(prompt);
@@ -510,7 +503,7 @@
       var dd = Math.hypot(lock.pos.x - knight.pos.x, lock.pos.z - knight.pos.z), wp = U.clamp(0.22 + (lock.boss ? 0.1 : 0) - dd * 0.004, 0.05, 0.5); cam.pitch = K.damp(cam.pitch, wp, 2.5, dt);
     }
     var ride = knight.state === 'ride', aimK = cam.aim = K.damp(cam.aim || 0, knight.aiming ? 1 : 0, 9, dt);
-    var base = (lock ? (lock.type === 'dragon' ? 10.5 : lock.boss ? 7.6 : 6.0) : ride ? 6.6 : 5.4) + (knight.state === 'whirl' ? 0.8 : 0);
+    var base = (lock ? (lock.type === 'dragon' ? 10.5 : lock.boss ? 7.6 : 6.0) : ride ? (steed && steed.fly ? 9.5 : 6.6) : 5.4) + (knight.state === 'whirl' ? 0.8 : 0);
     if (knight.aiming) base = (ride ? 3.6 : 2.3) / cam.zoom; cam.dist = K.damp(cam.dist, base * cam.zoom, knight.aiming ? 9 : 5, dt);
     cam.shoulder = K.damp(cam.shoulder, knight.aiming ? 0.72 : lock ? 0.0 : 0.35, 7, dt);
     cam.up = K.damp(cam.up == null ? 1.6 : cam.up, ride ? 2.35 : 1.6, 6, dt); camTarget.set(knight.pos.x, knight.pos.y + cam.up, knight.pos.z);
@@ -565,18 +558,18 @@
     ui.lock.style.display = ls ? 'block' : 'none'; if (ls) ui.lock.style.transform = 'translate(' + ls[0].toFixed(0) + 'px,' + ls[1].toFixed(0) + 'px) rotate(' + (t * 40 % 360).toFixed(0) + 'deg)';
     // boss / elite bar
     ui.boss.classList.toggle('on', !!boss);
-    if (boss) { ui.boss.querySelector('b').textContent = boss.name.toUpperCase(); var em = ui.boss.querySelector('em'), tag = boss.state === 'stagger' ? 'STAGGERED' : boss.phase2 ? 'ABLAZE' : ''; if (em.textContent !== tag) { em.textContent = tag; em.className = tag ? 'on' : ''; } ui.boss.querySelector('.hp i').style.transform = 'scaleX(' + Math.max(0, boss.hp / boss.maxHp).toFixed(4) + ')'; ui.boss.classList.toggle('boss', !!boss.boss); }
+    if (boss) { ui.boss.querySelector('b').textContent = boss.name.toUpperCase(); var em = ui.boss.querySelector('em'), tag = boss.state === 'stagger' ? 'STAGGERED' : boss.phase2 ? (boss.type === 'hrimking' ? 'FROST RISING' : 'ABLAZE') : ''; if (em.textContent !== tag) { em.textContent = tag; em.className = tag ? 'on' : ''; } ui.boss.querySelector('.hp i').style.transform = 'scaleX(' + Math.max(0, boss.hp / boss.maxHp).toFixed(4) + ')'; ui.boss.classList.toggle('boss', !!boss.boss); }
     ui.cross.classList.toggle('on', knight.aiming && !c.uiMode); if (knight.aiming) ui.cross.style.setProperty('--d', knight.draw.toFixed(2)); ui.quiver.classList.toggle('on', knight.bowOut); var qa = knight.arrows + ''; if (ui.quiver.lastChild.textContent !== qa) ui.quiver.lastChild.textContent = qa;
     // skills (every frame for smooth cooldown sweeps)
     var sks = ui.skills.children;
     CL.SKILLS.forEach(function (s, k) {
-      var el = sks[k], locked = save.lvl < s.lvl, cdf = knight.cd[k] / s.cd, poor = knight.mana < s.cost;
+      var el = sks[k], locked = !CL.knows(s), cdf = (knight.cd[k] || 0) / s.cd, poor = knight.mana < s.cost;
       el.classList.toggle('locked', locked); el.classList.toggle('poor', !locked && poor && cdf <= 0); el.classList.toggle('ready', !locked && !poor && cdf <= 0);
       el.querySelector('.cdw').style.background = cdf > 0 ? 'conic-gradient(rgba(0,0,0,.62) ' + (cdf * 360).toFixed(0) + 'deg, transparent 0)' : 'none';
-      var lab = locked ? 'LV ' + s.lvl : cdf > 0 ? Math.ceil(knight.cd[k]) + '' : '';
+      var lab = locked ? (s.need ? '' : 'LV ' + s.lvl) : cdf > 0 ? Math.ceil(knight.cd[k]) + '' : '';
       var e = el.querySelector('em'); if (e.textContent !== lab) e.textContent = lab;
     });
-    var pe = sks[3].querySelector('em'), pt = knight.potions + ''; if (pe.textContent !== pt) pe.textContent = pt; sks[3].classList.toggle('poor', knight.potions <= 0);
+    var pe = sks[CL.SKILLS.length].querySelector('em'), pt = knight.potions + ''; if (pe.textContent !== pt) pe.textContent = pt; sks[CL.SKILLS.length].classList.toggle('poor', knight.potions <= 0);
     ui.buff.classList.toggle('on', knight.buff > 0); if (knight.buff > 0) ui.buff.textContent = 'WAR CRY ' + Math.ceil(knight.buff);
     hudT += dt; if (hudT < 0.12) return; hudT = 0;
     // me panel
@@ -595,10 +588,10 @@
     if (Q && save.qs === 'active') { var tp = P[Q.place]; mk(tp.x, tp.z, '#ffcf6a', tp.name.toUpperCase() + ' ' + Math.round(Math.hypot(tp.x - knight.pos.x, tp.z - knight.pos.z)) + 'm'); }
     if ((save.qs !== 'active' || !Q) && vd > 50) mk(P.village.x, P.village.z, '#9ad0ff', 'HEARTHMOOR');
     if (save.qs === 'done' && vd > 50) mk(P.village.x, P.village.z, '#7dffb2', 'REWARD');
-    saga.marks(mk); if (save.horse.have && !steed.mounted && steed.dist > 12 && steed.dist < 160) mk(steed.pos.x, steed.pos.z, '#c8a878', '');
+    saga.marks(mk); if (CL.horses) CL.horses.marks(mk); if (CL.chron) CL.chron.marks(mk); if (save.horse.have && !steed.mounted && steed.dist > 12 && steed.dist < 160) mk(steed.pos.x, steed.pos.z, '#c8a878', '');
     if (lock && lock.alive) mk(lock.pos.x, lock.pos.z, '#ff6a5a', '');
     h.setCompass(-cam.yaw, marks);
-    if (ui.mapOpen) drawMapDots();
+    if (!mapBase) mapWork(ui.mapOpen ? 18 : 1.5); if (ui.mapOpen) drawMapDots();
   }
 
   /* ---------------------------------------------------------------- character sheet */
@@ -611,46 +604,75 @@
       '<section><h3>ATTRIBUTES <em>' + (s.pts ? s.pts + ' points to spend' : 'level up for more points') + '</em></h3>' +
       st('str', 'STRENGTH', '+8% sword damage each', s.str) + st('vit', 'VITALITY', '+14 health, +1% armour each', s.vit) + st('arc', 'ARCANA', '+10 Arcana, +10% skill power each', s.arc) + '</section>' +
       '<section class="two"><div><h3>KNIGHT</h3><p>Health <b>' + k.maxHp + '</b></p><p>Arcana <b>' + k.maxMana + '</b></p><p>Damage <b>×' + k.dmgMul().toFixed(2) + '</b></p><p>Armour <b>' + Math.round(k.armourCut() * 100) + '%</b></p><p>Potions <b>' + k.potions + ' / ' + k.maxPotions + '</b></p><p>Crowns <b>' + s.crowns + '</b></p></div>' +
-      '<div><h3>GEAR</h3><p>' + SWORDS[s.sword].name + '</p><p>' + ARMOURS[s.armour].name + '</p><h3>SKILLS</h3>' + CL.SKILLS.map(function (x, i) { return '<p class="' + (s.lvl >= x.lvl ? '' : 'off') + '"><kbd>' + (i + 1) + '</kbd> ' + x.name + (s.lvl >= x.lvl ? '' : ' · level ' + x.lvl) + '</p>'; }).join('') + '</div></section>' +
+      '<div><h3>GEAR</h3><p>' + SWORDS[s.sword].name + '</p><p>' + ARMOURS[s.armour].name + '</p><h3>SKILLS</h3>' + CL.SKILLS.map(function (x, i) { return '<p class="' + (CL.knows(x) ? '' : 'off') + '"><kbd>' + (i + 1) + '</kbd> ' + x.name + (CL.knows(x) ? '' : x.need ? ' · taught at ' + x.need : ' · level ' + x.lvl) + '</p>'; }).join('') + '</div></section>' +
       '<section><h3>DIFFICULTY <em>' + CL.diff.d + '</em></h3><div class="df">' + Object.keys(CL.DIFFS).map(function (k) { return '<button data-diff="' + k + '" class="' + (CL.diff === CL.DIFFS[k] ? 'on' : '') + '">' + CL.DIFFS[k].name + '</button>'; }).join('') + '</div></section>' +
       '<section><h3>QUEST · ' + U.esc(o[0]) + '</h3><p>' + U.esc(o[1]) + '</p>' + (s.bounty ? '<p>Bounty: ' + s.bounty.label + ' ' + s.bounty.have + ' / ' + s.bounty.need + '</p>' : '') +
       '<p class="dim">Foes slain: ' + (s.kills.bandit + s.kills.brute + s.kills.bowman) + ' Redfang · ' + s.kills.hollow + ' Hollows · Bounties done: ' + s.bountiesDone + '</p></section>', typeof on === 'string' ? on : null);
   }
 
   /* ---------------------------------------------------------------- map */
-  var mapDrawn = false, mapBase = null;
+  /* the realm drawn on old paper, from the real ground. The wash is painted a few rows at a time while you play, so the
+     first press of M does not make the game wait */
+  var MW = 1000, mapBase = null, mapJob = null;
   function map(on) {
     ui.mapOpen = on; ui.map.classList.toggle('on', on); ctx.setUI(on);
-    if (on) { if (!mapDrawn) drawMap(); drawMapDots(); }
+    if (on) { mapWork(20); drawMapDots(); }
   }
-  function drawMap() {
-    mapDrawn = true;
-    var cv = ui.map.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width, img = g.createImageData(W, W), d = img.data;
-    for (var y = 0; y < W; y++) for (var x = 0; x < W; x++) {   // ink and wash on old paper, drawn from the real ground
-      var wx = (x / W - 0.5) * 1400, wz = (y / W - 0.5) * 1400, hh = CL.height(wx, wz), rd = CL.roadD(wx, wz), k = (y * W + x) * 4, nx = x / W - .5, ny = y / W - .5;
-      var hx = CL.height(wx + 4, wz) - hh, hz = CL.height(wx, wz + 4) - hh, sl = Math.hypot(hx, hz) / 4, n = K.fbm2(x * .02, y * .02, 3), f = K.noise2(x * .7, y * .7), edge = Math.pow(Math.max(Math.abs(nx), Math.abs(ny)) * 2, 6);
-      var sh = 1 - Math.max(-.12, Math.min(.42, (hx + hz) * .10)), r = 226 + n * 16 + f * 7, gg = 203 + n * 15 + f * 7, b = 158 + n * 14 + f * 6, wood = hh > 1 && CL.woods && CL.woods(wx, wz) > .35 ? 1 : 0;
-      if (wood) { var tx = Math.abs((x + (Math.floor(y / 7) % 2) * 4) % 8 - 4), ty = y % 7, ink = tx < (7 - ty) * .55 ? .62 : .93; r *= ink * .93; gg *= ink; b *= ink * .86; }
-      if (sl > .55 && (x + y * 2 + Math.floor(hh)) % 5 === 0) { r *= .72; gg *= .70; b *= .68; } if (hh > 60) { r += 8; gg += 10; b += 18; }
-      if (hh < CL.WATER) { var dp = Math.min(1, -hh / 4), wv = Math.sin(y * 1.1 + Math.sin(x * .16) * 1.6) > .86 ? .88 : 1; r = (138 - dp * 34) * wv; gg = (158 - dp * 28) * wv; b = (156 - dp * 14) * wv; sh = 1; } else if (hh < 1.1) { r = 92; gg = 78; b = 58; sh = 1; }
-      if (rd < 2.6 && hh > 0 && Math.floor((x + y) / 5) % 2 === 0) { r = 112; gg = 66; b = 36; sh = 1; }
-      sh *= 1 - edge * .45; d[k] = r * sh; d[k + 1] = gg * sh; d[k + 2] = b * sh; d[k + 3] = 255;
+  function mapWork(ms) {
+    if (mapBase) return; var W = MW, J = mapJob = mapJob || { y: 0, img: new ImageData(W, W) }, d = J.img.data, t0 = performance.now(), M = CL.MAP;
+    for (; J.y < W; J.y++) {
+      if (performance.now() - t0 > ms) return;
+      for (var y = J.y, x = 0, was = -9, jit, wood, cx, cy; x < W; x++) {
+        var wx = (x / W - .5) * M, wz = (y / W - .5) * M, hh = CL.height(wx, wz), rd = CL.roadD(wx, wz), k = (y * W + x) * 4, nx = x / W - .5, ny = y / W - .5, hx = CL.height(wx + 4, wz) - hh, hz = CL.height(wx, wz + 4) - hh, sl = Math.hypot(hx, hz) / 4, n = K.fbm2(x * .013, y * .013, 3), f = K.noise2(x * .7, y * .7), edge = Math.pow(Math.max(Math.abs(nx), Math.abs(ny)) * 2, 6);
+        var sh = 1 - Math.max(-.12, Math.min(.42, (hx + hz) * .10)), r = 228 + n * 16 + f * 7, gg = 206 + n * 15 + f * 7, b = 162 + n * 14 + f * 6, tx = Math.floor(x / 10 + (Math.floor(y / 9) % 2) * .5), ty = Math.floor(y / 9);
+        if (tx !== was) { was = tx; jit = Math.sin(tx * 127.1 + ty * 311.7) * 43758.5; jit -= Math.floor(jit); cx = (tx + .5 - (ty % 2) * .5) * 10 + (jit - .5) * 4; cy = ty * 9 + 5 + (jit * 7 % 1 - .5) * 3; wood = CL.woods && CL.woods((cx / W - .5) * M, (cy / W - .5) * M) > .35 && CL.height((cx / W - .5) * M, (cy / W - .5) * M) > 1.2; }
+        if (hh > 60) { r += 8; gg += 10; b += 18; }
+        if (wood && hh > 1.1) { var dx = x - cx, dy = y - cy, crown = dx * dx + dy * dy * 1.2, R2 = 13 + jit * 9; if (crown < R2) { var rim = crown > R2 * .62, lit = dx + dy < -1; r = rim ? 74 : lit ? 158 : 118; gg = rim ? 70 : lit ? 160 : 126; b = rim ? 40 : lit ? 96 : 74; } else { r *= .90; gg *= .92; b *= .82; } }
+        if (sl > .55 && (x + y * 2 + Math.floor(hh)) % 6 === 0) { r *= .72; gg *= .70; b *= .68; }
+        if (hh < CL.WATER) { var dp = Math.min(1, -hh / 4), wv = Math.sin(y * .75 + Math.sin(x * .1) * 1.6) > .88 ? .89 : 1; r = (142 - dp * 40) * wv; gg = (164 - dp * 32) * wv; b = (164 - dp * 16) * wv; sh = 1; } else if (hh < 1.1) { r = 92; gg = 78; b = 58; sh = 1; }
+        if (rd < 2.2 && hh > 0 && Math.floor((x + y) / 7) % 3 !== 0) { r = 118; gg = 70; b = 38; sh = 1; }
+        sh *= 1 - edge * .45; d[k] = r * sh; d[k + 1] = gg * sh; d[k + 2] = b * sh; d[k + 3] = 255;
+      }
     }
+    drawMap(J.img); mapJob = null;
+  }
+  function drawMap(img) {
+    var cv = ui.map.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width, M = CL.MAP, CT = CL.CITY, INK = 'rgba(58,32,14,.95)', at = function (p) { return [(p[0] / M + .5) * W, (p[1] / M + .5) * W]; };
     g.putImageData(img, 0, 0);
-    g.strokeStyle = 'rgba(70,42,20,.75)'; g.lineWidth = 2; g.strokeRect(14, 14, W - 28, W - 28); g.lineWidth = 1; g.strokeRect(19, 19, W - 38, W - 38);
+    g.strokeStyle = 'rgba(70,42,20,.75)'; g.lineWidth = 2; g.strokeRect(20, 20, W - 40, W - 40); g.lineWidth = 1; g.strokeRect(27, 27, W - 54, W - 54);
     (function () { var cx = W - 72, cy = W - 74; g.save(); g.translate(cx, cy); for (var i = 0; i < 8; i++) { g.rotate(Math.PI / 4); var L = i % 2 ? 32 : 18; g.fillStyle = 'rgba(70,42,20,.8)'; g.beginPath(); g.moveTo(0, -L); g.lineTo(5, 0); g.lineTo(0, 0); g.fill(); g.fillStyle = 'rgba(150,104,60,.55)'; g.beginPath(); g.moveTo(0, -L); g.lineTo(-5, 0); g.lineTo(0, 0); g.fill(); } g.restore(); g.fillStyle = 'rgba(70,42,20,.9)'; g.font = '700 13px Georgia, serif'; g.textAlign = 'center'; g.fillText('N', cx, cy - 37); })();
-    g.font = 'italic 600 16px Georgia, serif'; g.textAlign = 'center';
-    Object.keys(CL.PLACES).forEach(function (k) { var p = CL.PLACES[k], x = (p.x / 1400 + 0.5) * W, y = (p.z / 1400 + 0.5) * W; if (k !== 'lake') { g.fillStyle = '#7a1c20'; g.strokeStyle = 'rgba(50,28,12,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.closePath(); g.fill(); g.stroke(); } g.lineWidth = 4; g.strokeStyle = 'rgba(236,216,176,.85)'; var ty = k === 'lake' ? y + 34 : y - 13; g.strokeText(p.name, x, ty); g.fillStyle = k === 'lake' ? '#2c4a56' : '#3a2010'; g.fillText(p.name, x, ty); });
-    mapBase = g.getImageData(0, 0, W, W);
+    /* Highcrown: its walls, streets and squares to scale */
+    g.lineJoin = g.lineCap = 'round'; g.fillStyle = 'rgba(196,150,104,.5)'; g.beginPath(); CT.walls.forEach(function (L, i) { L.forEach(function (p, j) { var q = at(p); g[i || j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); }); g.fill();
+    CT.streets.forEach(function (S) { g.strokeStyle = 'rgba(244,228,192,.95)'; g.lineWidth = Math.max(1.4, S.w / M * W * 1.1); g.beginPath(); S.p.forEach(function (p, j) { var q = at(p); g[j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); g.stroke(); });
+    CT.walls.forEach(function (L) { g.strokeStyle = INK; g.lineWidth = 2.6; g.beginPath(); L.forEach(function (p, j) { var q = at(p); g[j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); g.stroke(); L.forEach(function (p) { var q = at(p); g.fillStyle = INK; g.fillRect(q[0] - 2.4, q[1] - 2.4, 4.8, 4.8); }); });
+    /* small drawings for the places */
+    function tower(x, y, w, h, roof) { g.fillStyle = '#efe2c2'; g.strokeStyle = INK; g.lineWidth = 1.3; g.beginPath(); g.rect(x - w / 2, y - h, w, h); g.fill(); g.stroke(); g.fillStyle = roof; g.beginPath(); g.moveTo(x - w / 2 - 1.5, y - h); g.lineTo(x, y - h - w * 1.5); g.lineTo(x + w / 2 + 1.5, y - h); g.closePath(); g.fill(); g.stroke(); }
+    function house(x, y, s) { g.fillStyle = '#efe2c2'; g.strokeStyle = INK; g.lineWidth = 1.2; g.beginPath(); g.rect(x - s, y - s, s * 2, s); g.fill(); g.stroke(); g.fillStyle = '#9a4a30'; g.beginPath(); g.moveTo(x - s - 1.5, y - s); g.lineTo(x, y - s * 2.2); g.lineTo(x + s + 1.5, y - s); g.closePath(); g.fill(); g.stroke(); }
+    var DRAW = {
+      city: function (x, y) { tower(x - 15, y, 7, 14, '#34507a'); tower(x + 15, y, 7, 14, '#34507a'); tower(x - 7, y - 1, 8, 21, '#34507a'); tower(x + 7, y - 1, 8, 21, '#34507a'); tower(x, y + 1, 10, 29, '#8a2c24'); return [22, 46, 4]; },
+      fort: function (x, y) { tower(x - 7, y, 7, 12, '#5a5a5a'); tower(x + 7, y, 7, 12, '#5a5a5a'); tower(x, y + 1, 8, 17, '#7a3a2a'); return [13, 31, 4]; },
+      village: function (x, y) { house(x - 8, y - 2, 5); house(x + 8, y - 3, 5); house(x, y + 2, 6); return [15, 14, 6]; }, inn: function (x, y) { house(x, y, 7); return [10, 17, 4]; },
+      lists: function (x, y) { g.strokeStyle = INK; g.lineWidth = 1.5; [-7, 7].forEach(function (d, i) { g.beginPath(); g.moveTo(x + d, y + 4); g.lineTo(x + d, y - 14); g.stroke(); g.fillStyle = i ? '#24406e' : '#8a2c24'; g.beginPath(); g.moveTo(x + d, y - 14); g.lineTo(x + d + 9, y - 10.5); g.lineTo(x + d, y - 7); g.fill(); g.stroke(); }); return [17, 16, 6]; },
+      wonder: function (x, y) { g.fillStyle = '#c89a3a'; g.strokeStyle = INK; g.lineWidth = 1.4; g.beginPath(); for (var i = 0; i < 16; i++) { var a = i * PI / 8, R = i % 2 ? 4 : i % 4 ? 7 : 11; g[i ? 'lineTo' : 'moveTo'](x + Math.sin(a) * R, y - Math.cos(a) * R); } g.closePath(); g.fill(); g.stroke(); return [11, 11, 11]; },
+      foe: function (x, y) { [-1, 1].forEach(function (s) { g.strokeStyle = 'rgba(244,228,192,.9)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - s * 7, y + 7); g.lineTo(x + s * 8, y - 9); g.stroke(); g.strokeStyle = '#7a1c20'; g.lineWidth = 2.6; g.stroke(); g.beginPath(); g.moveTo(x - s * 7.5, y + 1.5); g.lineTo(x - s * 1.5, y + 6.5); g.stroke(); }); return [10, 10, 8]; }
+    };
+    var boxes = [], names = []; Object.keys(CL.PLACES).forEach(function (k) { var p = CL.PLACES[k], q = at([p.x, p.z]), x = q[0], y = q[1], s = DRAW[p.kind]; if (k === 'city') { x += 0; y += 4; } var e = s ? s(x, y) : [0, 0, 0]; if (s) boxes.push([x - e[0], y - e[1], x + e[0], y + e[2]]); names.push([k, p.name, x, y, e]); });
+    /* each name goes where it covers no drawing and no other name */
+    names.sort(function (a, b) { return (b[0] === 'city') - (a[0] === 'city'); }).forEach(function (n) {
+      var big = n[0] === 'city', lake = n[0] === 'lake', hh = big ? 26 : 19, e = n[4], x = n[2], y = n[3]; g.font = (lake ? 'italic ' : '') + (big ? '700 26px' : '600 19px') + ' Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; var w = g.measureText(n[1]).width, best = null, bc = 1e9;
+      [[0, e[2] + hh * .62], [0, -e[1] - hh * .55], [e[0] + w / 2 + 5, -3], [-e[0] - w / 2 - 5, -3], [w * .35, e[2] + hh * .62], [-w * .35, e[2] + hh * .62], [w * .35, -e[1] - hh * .55], [-w * .35, -e[1] - hh * .55]].forEach(function (o, i) { var a = [x + o[0] - w / 2 - 2, y + o[1] - hh / 2, x + o[0] + w / 2 + 2, y + o[1] + hh / 2], c = i * 3; if (a[0] < 32 || a[2] > W - 32 || a[1] < 32 || a[3] > W - 32) c += 4000; boxes.forEach(function (b) { var ox = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), oy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (ox > 0 && oy > 0) c += ox * oy + 20; }); if (c < bc) { bc = c; best = [x + o[0], y + o[1], a]; } });
+      boxes.push(best[2]); g.lineWidth = 5; g.strokeStyle = 'rgba(240,222,184,.88)'; g.strokeText(n[1], best[0], best[1]); g.fillStyle = lake ? '#2c4a56' : big ? '#6a1420' : '#34190a'; g.fillText(n[1], best[0], best[1]);
+    });
+    g.textBaseline = 'alphabetic'; mapBase = g.getImageData(0, 0, W, W);
   }
   function drawMapDots() {
-    var cv = ui.map.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width; if (!mapBase) return;
+    var cv = ui.map.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width; if (!mapBase) { g.fillStyle = '#d8c49a'; g.fillRect(0, 0, W, W); g.putImageData(mapJob.img, 0, 0, 0, 0, W, mapJob.y); return; }   // still being drawn: it unrolls while you look
     g.putImageData(mapBase, 0, 0);
     var Q = QUESTS[save.q];
-    if (Q && save.qs === 'active') { var tp = CL.PLACES[Q.place], qx = (tp.x / 1400 + 0.5) * W, qy = (tp.z / 1400 + 0.5) * W; g.strokeStyle = '#a8201c'; g.lineWidth = 3; g.beginPath(); g.arc(qx, qy, 16 + Math.sin(ctxRef.time * 4) * 3, 0, 7); g.stroke(); }
-    saga.mapMarks(function (x, z, col, r) { g.fillStyle = 'rgba(20,14,8,.6)'; g.beginPath(); g.arc((x / 1400 + .5) * W, (z / 1400 + .5) * W, r + 1.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc((x / 1400 + .5) * W, (z / 1400 + .5) * W, r, 0, 7); g.fill(); });
-    var x = (knight.pos.x / 1400 + 0.5) * W, y = (knight.pos.z / 1400 + 0.5) * W;
-    g.save(); g.translate(x, y); g.rotate(-knight.yaw + PI); g.fillStyle = '#1f3f7a'; g.strokeStyle = '#f4e6c8'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
+    if (Q && save.qs === 'active') { var tp = CL.PLACES[Q.place], qx = (tp.x / CL.MAP + 0.5) * W, qy = (tp.z / CL.MAP + 0.5) * W; g.strokeStyle = '#a8201c'; g.lineWidth = 4; g.beginPath(); g.arc(qx, qy, 28 + Math.sin(ctxRef.time * 4) * 4, 0, 7); g.stroke(); }
+    [saga, CL.horses, CL.chron].forEach(function (o) { if (o && o.mapMarks) o.mapMarks(function (x, z, col, r) { g.fillStyle = 'rgba(20,14,8,.6)'; g.beginPath(); g.arc((x / CL.MAP + .5) * W, (z / CL.MAP + .5) * W, r + 1.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc((x / CL.MAP + .5) * W, (z / CL.MAP + .5) * W, r, 0, 7); g.fill(); }); });
+    var x = (knight.pos.x / CL.MAP + 0.5) * W, y = (knight.pos.z / CL.MAP + 0.5) * W;
+    g.save(); g.translate(x, y); g.rotate(-knight.yaw + PI); g.scale(1.5, 1.5); g.fillStyle = '#1f3f7a'; g.strokeStyle = '#f4e6c8'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
     ui.map.querySelector('.lg').innerHTML = '<b>THE CROWNLANDS</b><span>' + U.esc(questObj()[1]) + '</span><small>Press <kbd>M</kbd> to close</small>';
   }
 

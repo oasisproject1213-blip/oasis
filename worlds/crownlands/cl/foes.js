@@ -107,8 +107,23 @@
     scene.add(man.root); var w = CL.arms.weapon(k.w, k.t || 0); (k.w === 'bow' ? man.gripL : man.gripR).add(w.obj); R.weapon = w; R.wmat.emissive = w.glow;
     if (k.sh) { var s = CL.arms.shield(k.sh.k || 'kite', k.sh); man.armL.add(s.obj); R.shield = s; }
     if (k.cape) R.cape = CL.arms.Cape(scene, man, k.cape);
+    if (T.ice) rime(man, T.boss);
     R.set = k.und ? SETS.dead : k.w === 'bow' ? SETS.bow : /great/.test(k.w) ? SETS.big : SETS.fight; R.calm = k.und ? SETS.dead : SETS.calm;
     return R;
+  }
+
+  /* ice that has grown over the dead of the long winter: on the shoulders and back, and as a crown on their king */
+  var rimeG = null;
+  function rime(man, king) {
+    if (!rimeG) {
+      var build = function (n, f, seed) { var b = CL.Mason(seed); b.clean = true; for (var i = 0; i < n; i++) f(b, i, function (x, y, z, r, h, rx, rz) { b.push(x, y, z, 0, rx, rz); b.geo(new THREE.ConeGeometry(r, h, 5, 1, true), 0, h / 2, 0, { L: 'snow', c: 0x9cd6f0, glow: 20.14, flat: 1, vary: .3 }); b.pop(); }); return b.build(); };
+      rimeG = {
+        back: build(15, function (b, i, c) { var s = i % 2 ? 1 : -1, k = Math.floor(i / 2) / 7; c(s * (.07 + k * .16), .10 + k * .07 + b.r() * .03, -.10 - (1 - k) * .03, .022 + b.r() * .022, .11 + b.r() * .19, -.95 + k * .5, -s * (.25 + k * .7)); }, 981),
+        crown: build(13, function (b, i, c) { var a = (i / 12 - .5) * 5.2 + PI, h = .13 + (i % 3 === 0 ? .20 : i % 2 ? .08 : .02) + b.r() * .04; c(Math.sin(a) * .125, .185, Math.cos(a) * .135 + .015, .026, h, Math.cos(a) * .30, -Math.sin(a) * .30); }, 982),
+        plates: build(16, function (b, i, c) { var s = i % 2 ? 1 : -1, k = Math.floor(i / 2) / 7; c(s * (.16 + k * .10), .17 - Math.abs(k - .5) * .06, -.10 + b.r() * .13, .028 + b.r() * .03, .16 + b.r() * .22, -.4 + b.r() * .3, -s * (.35 + k * .55)); }, 983) };
+    }
+    function wear(bone, g) { var m = new THREE.Mesh(g, CL.T.mat()); m.castShadow = true; man.B[bone].add(m); }
+    if (king) { wear('head', rimeG.crown); wear('chest', rimeG.plates); } else wear('chest', rimeG.back);
   }
 
   function howlSfx(sc) { var f0 = 520 / Math.sqrt(sc || 1); K.audio.tone(f0, 1.6, { type: 'sine', vol: 0.05, slide: f0 * 1.35 }); K.audio.tone(f0 * 1.5, 1.3, { type: 'triangle', vol: 0.02, slide: f0 * 1.2, delay: 0.25 }); }
@@ -220,15 +235,15 @@
         }
         if (A.quake && !a.quaked && a.t > A.act[0] + 0.05) {
           a.quaked = true; var qx = f.pos.x + Math.sin(f.yaw) * 2.6 * S, qz = f.pos.z + Math.cos(f.yaw) * 2.6 * S, qy = CL.height(qx, qz);
-          for (var q = 0; q < 40; q++) { var qa = q / 40 * PI * 2; CL.dust.spawn(qx, qy + 0.2, qz, Math.cos(qa) * 9, 0.6, Math.sin(qa) * 9, 0x5a4a40, 0.8, 0.9, 0, 2.2); CL.fx.spawn(qx, qy + 0.3, qz, Math.cos(qa) * 7, 1.5, Math.sin(qa) * 7, 0xff7a30, 0.5, 0.25, 2, 2); }
+          for (var q = 0; q < 40; q++) { var qa = q / 40 * PI * 2; CL.dust.spawn(qx, qy + 0.2, qz, Math.cos(qa) * 9, 0.6, Math.sin(qa) * 9, T.ice ? 0x9ab0c0 : 0x5a4a40, 0.8, 0.9, 0, 2.2); CL.fx.spawn(qx, qy + 0.3, qz, Math.cos(qa) * 7, 1.5, Math.sin(qa) * 7, T.ice ? 0x80d0ff : 0xff7a30, 0.5, 0.25, 2, 2); }
           K.audio.thud(1.2); if (io.shake) io.shake(0.7);
           if (Math.hypot(kn.pos.x - qx, kn.pos.z - qz) < A.quake && kn.grounded) { var r2 = kn.hurt(T.dmg * 0.8, { x: qx, z: qz }, 2, { unblockable: true, foe: f }); if (io.onEvent) io.onEvent('struck', f, r2); }
         }
         if (A.nova && !a.novaed) {
-          if (Math.random() < 0.8) { var na = Math.random() * PI * 2, nr = Math.random() * A.radius; CL.fx.spawn(f.pos.x + Math.cos(na) * nr, f.pos.y + 0.1, f.pos.z + Math.sin(na) * nr, 0, 2, 0, 0xff5a20, 0.6, 0.3, -1, 1); }
+          if (Math.random() < 0.8) { var na = Math.random() * PI * 2, nr = Math.random() * A.radius; CL.fx.spawn(f.pos.x + Math.cos(na) * nr, f.pos.y + 0.1, f.pos.z + Math.sin(na) * nr, 0, 2, 0, T.ice ? 0x60c0ff : 0xff5a20, 0.6, 0.3, -1, 1); }
           if (a.t > A.nova) {
             a.novaed = true; K.audio.noise(1.2, { vol: 0.3, type: 'lowpass', freq: 1800, slide: 60 }); K.audio.tone(55, 1, { vol: 0.2, slide: 30 }); if (io.shake) io.shake(0.8);
-            for (var n = 0; n < 90; n++) { var a2 = n / 90 * PI * 2; CL.fx.spawn(f.pos.x, f.pos.y + 0.5, f.pos.z, Math.cos(a2) * 16, 1 + Math.random() * 3, Math.sin(a2) * 16, Math.random() < 0.5 ? 0xff6a20 : 0xffb040, 0.6, 0.45, 2, 1.5); }
+            for (var n = 0; n < 90; n++) { var a2 = n / 90 * PI * 2; CL.fx.spawn(f.pos.x, f.pos.y + 0.5, f.pos.z, Math.cos(a2) * 16, 1 + Math.random() * 3, Math.sin(a2) * 16, Math.random() < 0.5 ? (T.ice ? 0x60c0ff : 0xff6a20) : T.ice ? 0xd0f0ff : 0xffb040, 0.6, 0.45, 2, 1.5); }
             if (dist < A.radius) { var r3 = kn.hurt(T.dmg * A.mul, f.pos, 2, { unblockable: true, foe: f }); if (io.onEvent) io.onEvent('struck', f, r3); }
           }
         }
@@ -282,6 +297,9 @@
         var fx = Math.sin(f.yaw), fz = Math.cos(f.yaw), sx = Math.cos(f.yaw), sz = -Math.sin(f.yaw), side = f.state === 'chase' ? (f.side || 0) : 0;
         if (f.state === 'chase' && face != null) { fx = Math.sin(face); fz = Math.cos(face); sx = Math.cos(face); sz = -Math.sin(face); }
         var tvx = fx * want + sx * side, tvz = fz * want + sz * side;
+        // a wall between it and where it wants to be: it walks round, one way and then the other
+        if (want > 1) { f.goT = (f.goT || 0) + dt; if (f.goT > .5) { if (f.goP && Math.hypot(f.pos.x - f.goP[0], f.pos.z - f.goP[1]) < want * f.goT * .35) { f.detS = f.detT > 0 ? -f.detS : f.t - (f.detAt || -9) < 3 ? f.detS : Math.random() < .5 ? -1 : 1; f.detT = 1.3 + Math.random() * .9; f.detAt = f.t + f.detT; } f.goP = [f.pos.x, f.pos.z]; f.goT = 0; } } else { f.goT = 0; f.goP = null; }
+        if (f.detT > 0) { f.detT -= dt; var dc = Math.cos(1.3), ds = Math.sin(1.3) * f.detS, tx0 = tvx; tvx = tvx * dc + tvz * ds; tvz = tvz * dc - tx0 * ds; }
         f.vel.x += (tvx - f.vel.x) * Math.min(1, 8 * dt); f.vel.z += (tvz - f.vel.z) * Math.min(1, 8 * dt);
       } else if (face != null) f.yaw = K.dampAngle(f.yaw, face, f.boss ? 6 : 10, dt);
       // separation from other foes + the knight
@@ -289,10 +307,10 @@
       for (var i = 0; i < foes.length; i++) { var o = foes[i]; if (o === f || !o.alive || o.state === 'gone') continue; var ox = f.pos.x - o.pos.x, oz = f.pos.z - o.pos.z, od = Math.hypot(ox, oz), m = f.r + o.r + 0.3; if (od < m && od > 1e-3) { f.pos.x += ox / od * (m - od) * 0.5; f.pos.z += oz / od * (m - od) * 0.5; } }
       if (dist < f.r + kn.R0 + 0.1 && dist > 1e-3 && kn.state !== 'dodge') { var pm = f.r + kn.R0 + 0.1 - dist; f.pos.x -= dx / dist * pm; f.pos.z -= dz / dist * pm; }
       // integrate
-      var nx = f.pos.x + f.vel.x * dt, nz = f.pos.z + f.vel.z * dt, g0 = CL.ground(f.pos.x, f.pos.z), g1 = CL.ground(nx, nz), run = Math.hypot(nx - f.pos.x, nz - f.pos.z);
+      var nx = f.pos.x + f.vel.x * dt, nz = f.pos.z + f.vel.z * dt, g0 = CL.ground(f.pos.x, f.pos.z, f.pos.y), g1 = CL.ground(nx, nz, f.pos.y), run = Math.hypot(nx - f.pos.x, nz - f.pos.z);
       if (run > 1e-4 && (g1 - g0) / run > 1.1) { nx = f.pos.x; nz = f.pos.z; }
       f.pos.x = nx; f.pos.z = nz; CL.collide(f.pos, f.r);
-      f.pos.y = K.damp(f.pos.y, CL.ground(f.pos.x, f.pos.z), 20, dt);
+      f.pos.y = K.damp(f.pos.y, CL.ground(f.pos.x, f.pos.z, f.pos.y), 20, dt);
       R.root.position.copy(f.pos); R.root.rotation.y = f.yaw;
       animate(dt, Math.hypot(f.vel.x, f.vel.z));
       if (f.boss && f.phase2 && Math.random() < 0.5) CL.fx.spawn(f.pos.x + (Math.random() - 0.5) * 1.5, f.pos.y + Math.random() * 3, f.pos.z + (Math.random() - 0.5) * 1.5, 0, 1.5, 0, 0xff6a20, 0.8, 0.14, -0.6, 1);
@@ -421,7 +439,7 @@
       arrows.update(dt, knight, function (f, r) { if (host.onEvent) host.onEvent('struck', f, r); });
     };
     host.near = function (p, r) { return list.filter(function (f) { return f.alive && f.state !== 'gone' && !f.dormant && Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < r; }); };
-    host.push = function (p, r) { list.forEach(function (f) { if (!f.alive || f.state === 'gone') return; var dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz), m = r + f.r; if (d < m && d > 1e-3) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } }); };
+    host.push = function (p, r) { list.forEach(function (f) { if (!f.alive || f.state === 'gone' || Math.abs(p.y - f.pos.y) > 4) return; var dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz), m = r + f.r; if (d < m && d > 1e-3) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); } }); };
     return host;
   };
 })();

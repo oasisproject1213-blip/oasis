@@ -119,7 +119,8 @@
     H.bowMul = function () { return (1 + H.stats.str * 0.03 + H.stats.arc * 0.04 + H.level * 0.03) * [1, 1.35, 1.75, 2.2][H.bow] * (H.buff > 0 ? 1.35 : 1) * (1 + pk('bow') + pk('might') * .5); };
     H.arcMul = function () { return (1 + H.stats.arc * 0.1) * (1 + H.level * 0.03) * (H.buff > 0 ? 1.2 : 1) * (1 + pk('arcp')); };
     H.armourCut = function () { return Math.min(0.72, Math.min(0.55, H.armour * 0.1 + H.stats.vit * 0.01) + pk('cut') + (pk('ironwill') && H.hp < H.maxHp * .25 ? .3 : 0)); };
-    H.skillReady = function (i) { var s = SKILLS[i]; return H.level >= s.lvl && H.cd[i] <= 0 && H.mana >= s.cost; };
+    H.skillReady = function (i) { var s = SKILLS[i]; return knows(s) && !(H.cd[i] > 0) && H.mana >= s.cost; };
+    function knows(s) { return CL.knows ? CL.knows(s) : H.level >= s.lvl; }
 
     /* sword points in world space */
     H.bladeTip = function () { R.sword.updateWorldMatrix(true, false); baseW.set(0, blade.base + .12, 0).applyMatrix4(R.sword.matrixWorld); tipW.set(0, blade.tip, 0).applyMatrix4(R.sword.matrixWorld); return tipW; };
@@ -187,13 +188,15 @@
     /* ------------------------------------------------ skills */
     function startSkill(i, io) {
       var s = SKILLS[i];
-      if (H.level < s.lvl) { if (H.onNote) H.onNote(s.name + ' unlocks at level ' + s.lvl); return; }
+      if (!knows(s)) { if (H.onNote) H.onNote(s.need ? s.name + ' has to be taught to you. Its name is spoken at ' + s.need : s.name + ' unlocks at level ' + s.lvl); return; }
       if (H.cd[i] > 0) return;
       if (H.mana < s.cost) { if (H.onNote) H.onNote('Not enough Arcana'); K.audio.tone(200, 0.1, { type: 'square', vol: 0.04 }); return; }
       H.mana -= s.cost; H.cd[i] = s.cd; H.st0 = 0; H.move = null; H.combo = -1; H.blocking = false; H.hitSet = {};
       if (s.id === 'whirl') { H.state = 'whirl'; H.whirlTick = 0; K.audio.noise(1.3, { vol: 0.12, type: 'bandpass', freq: 600, slide: 1400, q: 2 }); }
       if (s.id === 'fire') { H.state = 'cast'; H.cast = false; var ty = softTarget(io); if (ty != null) H.yaw = ty; else H.yaw = io.camYaw + PI; K.audio.noise(0.5, { vol: 0.06, type: 'lowpass', freq: 400, slide: 1800 }); }
       if (s.id === 'cry') { H.state = 'cry'; H.cried = false; }
+      H.castFn = s.id === 'fire' ? launchFireball : null;
+      if (s.need && CL.magic && CL.magic.cast[s.id]) { H.state = 'cast'; H.cast = false; H.castFn = CL.magic.cast[s.id]; var tz = s.id === 'mend' ? null : softTarget(io); if (tz != null) H.yaw = tz; else if (s.id !== 'mend') H.yaw = io.camYaw + PI; }
       if (H.onSkill) H.onSkill(s.id);
     }
     function launchFireball(io) {
@@ -227,10 +230,11 @@
     }
 
     /* ------------------------------------------------ per frame. io: { input, camYaw, camPitch, foes, lock, ui } */
+    H.soar = function (to) { if (H.fly || H.state === 'dead') return; H.fly = { a: [H.pos.x, H.pos.y, H.pos.z], to: to, t: 0, T: Math.max(2.6, Math.hypot(to[0] - H.pos.x, to[1] - H.pos.y, to[2] - H.pos.z) / 26) }; K.audio.noise(2.6, { vol: .12, type: 'bandpass', freq: 380, slide: 1500, q: .8 }); };
     H.update = function (dt, io) {
       var inp = io.input, mv = inp.move(), mouse = inp.mouse;
       H.t += dt; H.st0 += dt; H.iframe = Math.max(0, H.iframe - dt); H.knockT = Math.max(0, H.knockT - dt); H.buff = Math.max(0, H.buff - dt);
-      for (var c = 0; c < 3; c++) H.cd[c] = Math.max(0, H.cd[c] - dt);
+      for (var c = 0; c < SKILLS.length; c++) H.cd[c] = Math.max(0, (H.cd[c] || 0) - dt);
       H.stWait -= dt; if (H.stWait <= 0 && !H.sprinting && !H.blocking) H.st = Math.min(1, H.st + dt * (H.buff > 0 ? 0.55 : 0.36) * (1 + pk('wind')));
       if (H.blocking) H.st = Math.min(1, H.st + dt * 0.08);
       H.mana = Math.min(H.maxMana, H.mana + dt * (1.6 + H.stats.arc * 0.15) * (1 + pk('well')));
@@ -313,7 +317,7 @@
         if (H.st0 > 1.35) { H.state = 'move'; }
       }
       else if (H.state === 'cast') {
-        if (H.st0 > 0.28 && !H.cast) { H.cast = true; launchFireball(io); }
+        if (H.st0 > 0.28 && !H.cast) { H.cast = true; (H.castFn || launchFireball)(io); }
         if (H.st0 > 0.6) H.state = 'move';
         H.vel.x *= Math.exp(-10 * dt); H.vel.z *= Math.exp(-10 * dt);
       }
@@ -361,18 +365,20 @@
       }
       if (faceTo != null) H.yaw = K.dampAngle(H.yaw, faceTo, H.state === 'charge' ? 7 : 13, dt);
 
+      /* carried by a rising wind: a long arc, no walls, no harm */
+      if (H.fly) { var F = H.fly; F.t = Math.min(1, F.t + dt / F.T); var e = F.t * F.t * (3 - 2 * F.t); H.pos.set(F.a[0] + (F.to[0] - F.a[0]) * e, F.a[1] + (F.to[1] - F.a[1]) * Math.min(1, e * 1.25) + Math.sin(F.t * PI) * 9, F.a[2] + (F.to[2] - F.a[2]) * e); H.vel.set(0, 0, 0); H.grounded = false; H.iframe = .3; H.yaw = Math.atan2(F.to[0] - F.a[0], F.to[2] - F.a[2]); for (var fi = 0; fi < 2; fi++) CL.fx.spawn(H.pos.x + Math.sin(H.t * 9 + fi * 3) * 1.1, H.pos.y + .3, H.pos.z + Math.cos(H.t * 9 + fi * 3) * 1.1, 0, 2.4, 0, 0x90d8ff, 1.0, .35, 0, .4); if (F.t >= 1) { H.fly = null; H.vy = 0; } animate(dt, io); return; }
       // integrate: steep slopes push back, water slows, gravity, walls
       var nx = H.pos.x + H.vel.x * dt, nz = H.pos.z + H.vel.z * dt;
-      var gNow = CL.ground(H.pos.x, H.pos.z), gNext = CL.ground(nx, nz), rise = gNext - gNow, run = Math.hypot(nx - H.pos.x, nz - H.pos.z);
-      if (H.grounded && run > 1e-4 && rise / run > 1.1) { nx = H.pos.x; nz = H.pos.z; H.vel.x *= 0.2; H.vel.z *= 0.2; }
+      var gNow = CL.ground(H.pos.x, H.pos.z, H.pos.y), gNext = CL.ground(nx, nz, H.pos.y), rise = gNext - gNow, run = Math.hypot(nx - H.pos.x, nz - H.pos.z);
+      if (H.grounded && run > 1e-4 && rise > .5 && rise / run > 1.1) { nx = H.pos.x; nz = H.pos.z; H.vel.x *= 0.2; H.vel.z *= 0.2; }
       if (!CL.inBounds(nx, nz)) { nx = H.pos.x; nz = H.pos.z; }
       H.pos.x = nx; H.pos.z = nz;
       CL.collide(H.pos, 0.42);
       if (io.pushFoes) io.pushFoes(H.pos, 0.42);
-      var g = CL.ground(H.pos.x, H.pos.z);
-      H.wading = CL.height(H.pos.x, H.pos.z) < CL.WATER - 0.35;
+      var g = CL.ground(H.pos.x, H.pos.z, H.pos.y);
+      H.wading = H.pos.y < CL.WATER + .6 && CL.height(H.pos.x, H.pos.z) < CL.WATER - 0.35;
       if (H.grounded) { if (g < H.pos.y - 0.6 && H.state !== 'dodge') { H.grounded = false; H.vy = 0; } else H.pos.y = K.damp(H.pos.y, g, 30, dt); }
-      if (!H.grounded) { H.vy -= 22 * dt; H.pos.y += H.vy * dt; if (H.pos.y <= g) { var fall = -H.vy; H.pos.y = g; H.grounded = true; H.vy = 0; if (fall > 17 && H.state !== 'dead') H.hurt((fall - 17) * 4, tmp.copy(H.pos).add(H.vel), 1, { unblockable: true }); else if (fall > 5) K.audio.step(); } }
+      if (!H.grounded) { H.vy -= 22 * dt; H.pos.y += H.vy * dt; if (H.pos.y <= g) { var fall = -H.vy; H.pos.y = g; H.grounded = true; H.vy = 0; if (H.wading || CL.height(H.pos.x, H.pos.z) < -.6 && g < 1) { if (fall > 6) { CL.dust.burst(new V3(H.pos.x, .2, H.pos.z), 26, 6, 0xd8eef0, 1.1, .8, 4); K.audio.noise(.7, { vol: .16, type: 'lowpass', freq: 900, slide: 200 }); } } else if (fall > 17 && H.state !== 'dead') H.hurt((fall - 17) * 4, tmp.copy(H.pos).add(H.vel), 1, { unblockable: true }); else if (fall > 5) K.audio.step(); } }
       if (H.wading && Math.random() < Math.hypot(H.vel.x, H.vel.z) * dt * 3) CL.dust.spawn(H.pos.x, CL.WATER + 0.1, H.pos.z, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 0xd8eef0, 0.6, 0.25, 9, 1);
       animate(dt, io);
     };

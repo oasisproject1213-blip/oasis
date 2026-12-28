@@ -3,8 +3,24 @@ CROWNLANDS: third-party material and its licences
 People (bodies, clothes fitting data)   MakeHuman base mesh and targets, CC0 1.0 (makehumancommunity.org)
 Motion (people and animals)             Mesh2Motion animation packs and rigs, CC0 1.0 (mesh2motion.org)
 Trees                                   ez-tree by Daniel Greenheck, MIT. Licence: lib/ez-tree/LICENSE
+Surfaces, sculptures and furniture      Poly Haven scans (polyhaven.com), CC0 1.0: stone, brick, timber, bark, cloth and ground
+                                        surfaces, rocks, ferns, stumps, furniture, statues, chandeliers and small props
+Sharpening of a smaller picture         AMD FidelityFX Super Resolution 1.0 (EASU and RCAS), MIT, Copyright (c) 2021 Advanced Micro
+                                        Devices, Inc., rewritten for WebGL. The licence text is at the end of this file
 Grass approach                          Quick_Grass by SimonDev, MIT. Licence: lib/licenses/quick-grass.txt
 Water waves reference                   Licence: lib/licenses/waves.txt
 Rendering                               three.js r128, MIT. Licence: lib/three-r128
 
 Everything else (animal bodies, armour, buildings, terrain, textures made in code, story, names) was made for OASIS.
+
+--------------------------------------------------
+MIT licence for AMD FidelityFX Super Resolution 1.0
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

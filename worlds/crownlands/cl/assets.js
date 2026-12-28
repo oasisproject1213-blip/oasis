@@ -17,8 +17,7 @@
     job(function () { return inflate(D.motion).then(function (b) { var o = open(b); A.motion = { bones: o.h.bones, clips: o.h.clips, a: new Int16Array(b, o.at) }; D.motion = null; }); });
     chars.forEach(function (k) { job(function () { return inflate(D[k]).then(function (b) { D[k] = null; var o = open(b); if (o.h.J) A.chars[k] = o; else A.data[k] = o; }); }); });
     Object.keys(D.img || {}).forEach(function (k) { job(function () { return image(D.img[k], true).then(function (im) { D.img[k] = null; A.img[k] = im; }); }); });
-    A.tex = (D.tex || []).map(function (t) { return { n: t.n, r: t.r, m: t.m, a: null, b: null }; });
-    (D.tex || []).forEach(function (t, i) { ['a', 'b'].forEach(function (c) { job(function () { return image(t[c]).then(function (im) { t[c] = null; A.tex[i][c] = im; }); }); }); });
+    A.tex = (D.tex || []).map(function (t) { return { n: t.n, m: t.m, a: t.a, b: t.b };   /* packed by surf.js */ });
     total = jobs.length;
     return new Promise(function (ok, bad) {          // a few at a time keeps the loading screen moving
       var next = 0;
