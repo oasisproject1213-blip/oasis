@@ -137,11 +137,21 @@
         if (d.climbing > 0) {   // pulled up onto a deck
           d.climbing -= dt; d.pos.lerp(d.climbTo, 1 - Math.exp(-dt * 8)); if (d.climbing <= 0) { d.pos.copy(d.climbTo); d.mode = 'walk'; d.vel.set(0, 0, 0); }
         } else if (inWater) {
-          d.mode = 'swim';
-          var spd = st.swim * (sprint ? 1.6 : 1);
+          var fresh = d.mode !== 'swim'; d.mode = 'swim';
+          // water is thick: a fall is braked over a metre or two and carries you under, and the body then rises again
+          if (fresh) { d.dive = Math.max(0, -d.vel.y); if (d.onWater) d.onWater('in', d.dive); d.vel.multiplyScalar(0.5); }
+          d.dive = K.damp(d.dive || 0, 0, 1.5, dt);
+          var spd = st.swim * (sprint ? 1.6 : 1), near = U.clamp(1 - (wave - d.pos.y) / 5, 0, 1);
           fwd.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp)); right.set(Math.cos(cy), 0, -Math.sin(cy));
           tmp.set(0, 0, 0).addScaledVector(fwd, mv.y * spd).addScaledVector(right, mv.x * spd * 0.8); tmp.y += upk * spd * 0.7;
-          d.vel.lerp(tmp, 1 - Math.exp(-dt * 2.2));
+          // each kick pushes and the body glides between kicks: quick to start, slow to stop, faster on the beat of the fins
+          var want = tmp.lengthSq() > 0.1; if (want) tmp.multiplyScalar(1 + Math.sin(d.kick * 2) * 0.10);
+          d.vel.lerp(tmp, 1 - Math.exp(-dt * (want ? 2.6 : 0.95))); if (!want) d.vel.y *= Math.exp(-dt * 1.3);
+          // the swell carries a swimmer round in slow circles, less and less with depth, and lungs full of air lift near the top
+          var gx = (PF.waveH(d.pos.x + 1.5, d.pos.z, io.t) - PF.waveH(d.pos.x - 1.5, d.pos.z, io.t)) / 3, gz = (PF.waveH(d.pos.x, d.pos.z + 1.5, io.t) - PF.waveH(d.pos.x, d.pos.z - 1.5, io.t)) / 3;
+          d.pos.x -= U.clamp(gx, -0.5, 0.5) * near * 1.6 * dt; d.pos.z -= U.clamp(gz, -0.5, 0.5) * near * 1.6 * dt; if (d._wv != null && near > 0) d.pos.y += U.clamp(wave - d._wv, -0.2, 0.2) * near * 0.8; d._wv = wave;
+          if (!want && upk === 0) d.pos.y += dt * (near > 0 ? 0.25 + near * 0.35 : -0.02);
+          if (d.pos.y > wave - 1.3 && Math.hypot(d.vel.x, d.vel.z) > 0.6) { d._st = (d._st || 0) + dt * (sprint ? 2.4 : 1.6); if (d._st > 1) { d._st = 0; if (d.onWater) d.onWater('stroke', sprint ? 1 : 0.5); } }
           d.pos.addScaledVector(d.vel, dt);
           var top = wave - 0.75; if (d.pos.y > top) { d.pos.y = K.damp(d.pos.y, top, 5, dt); if (d.vel.y > 0) d.vel.y = 0; }
           if (d.pos.y < ground + 0.35) d.pos.y = ground + 0.35;
@@ -158,9 +168,9 @@
             if (d.canClimb && ctl && inp.hit('Space')) { d.climbing = 0.5; d.climbTo = d.canClimb; d.canClimb = null; }
           }
         } else {
-          d.mode = 'walk'; d.canClimb = null;
+          if (d.mode === 'swim' && d.onWater) d.onWater('out', 1); d.mode = 'walk'; d.canClimb = null; d._wv = null;
           fwd.set(-Math.sin(cy), 0, -Math.cos(cy)); right.set(Math.cos(cy), 0, -Math.sin(cy));
-          var ws = (sprint ? 5.2 : 2.6) * (d.pos.y < wave ? 0.6 : 1);
+          var wade = U.clamp((wave - d.pos.y) / 0.95, 0, 1), ws = (sprint ? 5.2 : 2.6) * (1 - 0.52 * wade);   // the deeper you stand, the harder it is to push through
           tmp.set(0, 0, 0).addScaledVector(fwd, mv.y * ws).addScaledVector(right, mv.x * ws);
           d.vel.x = K.damp(d.vel.x, tmp.x, 10, dt); d.vel.z = K.damp(d.vel.z, tmp.z, 10, dt);
           d.vel.y -= 18 * dt;
@@ -175,6 +185,7 @@
           if (hs > 0.3) d.yaw = K.dampAngle(d.yaw, Math.atan2(d.vel.x, d.vel.z), 10, dt);
           d.body = K.damp(d.body, 0, 8, dt);
           d.kick += dt * hs * 2.2;
+          if (wade > 0.04 && d.onGround && hs > 0.4) { d._st = (d._st || 0) + dt * hs * 0.75; if (d._st > 1) { d._st = 0; if (d.onWater) d.onWater('step', Math.min(1, hs / 4) * (0.4 + wade)); } }
         }
         pushOutSolids(tmp.copy(d.pos).setY(d.pos.y + 0.9), 0.4) && d.pos.set(tmp.x, tmp.y - 0.9, tmp.z);
         var dO = Math.hypot(d.pos.x, d.pos.z); if (dO > PF.LIMIT) { d.pos.x *= PF.LIMIT / dO; d.pos.z *= PF.LIMIT / dO; }

@@ -57,10 +57,11 @@
      the world. Light motion blur when the Wren is running fast on the surface. */
   var aaa = {};
   function aaaBuild(c) {
-    build(c);
+    build(c); PF.Scan.start(c.stage.renderer); PF.Props.start(c.stage.renderer);
     if (K.Ambient) { aaa.snow = K.Ambient({ type: 'plankton', scene: c.scene }); aaa.bub = K.Ambient({ type: 'bubbles', count: 260, box: [18, 14, 18], scene: c.scene }); }
     // the shader warm-up runs before the first reflection bake; without a stand-in of the same kind every material compiles twice
     if (!c.scene.environment) { var ph = new THREE.Texture(); ph.mapping = THREE.CubeUVReflectionMapping; ph.encoding = THREE.RGBEEncoding; c.scene.environment = ph; }
+    PF.linearScene(c.scene);
   }
   function aaaUpdate(dt, t, c) {
     update(dt, t, c);
@@ -70,7 +71,7 @@
   }
   var ctx = K.start({
     id: 'pelagic-frontier', name: 'PELAGIC FRONTIER', root: '../../',
-    stage: { fov: S.get('fov') || 70, near: 0.1, far: 6000, clear: 0x000000, shadows: true, bloom: { strength: 0.32, radius: 0.55, threshold: 1.05 }, grade: { uExposure: 1.0, uSat: 1.1, uContrast: 1.05, uLift: [0.0, 0.006, 0.012], uVignette: 0.26, uCA: 0.0009, uGrain: 0.014 } },
+    stage: { fov: S.get('fov') || 70, near: 0.1, far: 6000, clear: 0x000000, shadows: true, bloom: { strength: 0.24, radius: 0.6, threshold: 1.5 }, grade: { uExposure: 0.7, uGamma: 2.2, uSat: 1.08, uContrast: 1.0, uLift: [0.0, 0.0001, 0.0004], uVignette: 0.22, uCA: 0.0006, uGrain: 0.012 } },
     controls: CONTROLS,
     onEscape: function () { if (chart && chart.isOpen()) { chart.close(); return true; } if (journalOpen) { closeJournal(); return true; } return false; },
     build: aaaBuild, update: aaaUpdate, ready: ready
@@ -119,7 +120,7 @@
     var clear = []; ex.COURSES.forEach(function (q) { q.rings.forEach(function (g) { clear.push({ x: g.pos.x, y: g.pos.y, z: g.pos.z, rad: 5.5 }); }); }); ex.CHART.forEach(function (q) { clear.push({ x: q.pos.x, y: q.pos.y, z: q.pos.z, rad: 3 }); });
     clear.push({ x: PF.DEN.x, y: PF.height(PF.DEN.x, PF.DEN.z), z: PF.DEN.z, rad: 45 });
     (ex.clamSpots || []).forEach(function (q) { clear.push({ x: q.x, y: q.y, z: q.z, rad: 1.5 }); }); PF.docks.forEach(function (q) { clear.push({ x: q.x, y: q.y, z: q.z, rad: q.r + 6 }); });
-    PF.Garden.clear = clear; PF.Garden.plantAll(); PF.Garden.buildBait(c.scene);
+    PF.Garden.clear = clear; PF.Garden.plantAll(); PF.Garden.buildBait(c.scene); PF.buildShore(); PF.buildTallShips(c.scene); PF.buildGrass(); PF.buildPeople(c.scene); PF.quicken(c.stage);
     c.stage.renderer.domElement.addEventListener('wheel', function (e) { cam.zoom = U.clamp(cam.zoom + Math.sign(e.deltaY) * 0.12, 0.55, 2.2); }, { passive: true });
     ui.journal.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeJournal(); });
     // ambience
@@ -162,9 +163,18 @@
   function showQuest() { var q = QUESTS[Math.min(save.quest, QUESTS.length - 1)]; ctx.hud.objective(q.title, q.text); }
 
   /* ---------------------------------------------------------------- effects */
+  var ripT = 0;
   function splash(x, z, s) {
+    PF.ripple(x, z, Math.min(2, 0.8 + s));
     for (var i = 0; i < 26 * s; i++) spray.spawn(x + (Math.random() - 0.5) * 1.5, 0.2, z + (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 4, 2 + Math.random() * 4 * s, (Math.random() - 0.5) * 4, 0xeef8fa, 0.9 + Math.random() * 0.5, 0.25 + Math.random() * 0.3, 9, 0.6);
     if (ctx.camera.position.distanceTo(tmp.set(x, 0, z)) < 60) K.audio.noise(0.5, { vol: 0.08 * s, type: 'highpass', freq: 1800, slide: 600 });
+  }
+  // the diver meeting the water: a plunge, wading steps, arm strokes, climbing out dripping
+  function waterTouch(kind, k) {
+    var p = diver.pos; if (kind === 'in') { splash(p.x, p.z, U.clamp(k / 7, 0.25, 1.6)); PF.ripple(p.x, p.z, U.clamp(k / 4, 0.7, 2)); bubble(p, Math.round(10 + k * 7), 0.9); if (k > 5) ctx.shake = Math.max(ctx.shake, 0.25); return; }
+    PF.ripple(p.x, p.z, kind === 'step' ? 0.7 * k : k); var n = kind === 'out' ? 16 : Math.round(3 + k * 7), h = kind === 'out' ? 1.1 : 0.15, wy = PF.waveH(p.x, p.z, PF.waterU.uTime.value);
+    for (var i = 0; i < n; i++) spray.spawn(p.x + (Math.random() - 0.5) * 0.6, wy + Math.random() * h, p.z + (Math.random() - 0.5) * 0.6, diver.vel.x * 0.4 + (Math.random() - 0.5) * 1.6, kind === 'out' ? 0.2 : 0.8 + Math.random() * 1.5 * k, diver.vel.z * 0.4 + (Math.random() - 0.5) * 1.6, 0xeef8fa, 0.5 + Math.random() * 0.3, 0.06 + Math.random() * 0.1, 9, 0.5);
+    K.audio.noise(kind === 'step' ? 0.16 : 0.3, { vol: 0.03 * (0.5 + k * 0.5), type: 'bandpass', freq: kind === 'step' ? 1400 : 900, slide: 500, verb: false });
   }
   function bubble(p, n, spread, size) { for (var i = 0; i < n; i++) bubbles.spawn(p.x + (Math.random() - 0.5) * spread, p.y + (Math.random() - 0.5) * spread, p.z + (Math.random() - 0.5) * spread, (Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 0.4, 0xcff4ff, 2 + Math.random() * 2, size || 0.05 + Math.random() * 0.05, -1.6, 0.6); }
 
@@ -224,13 +234,14 @@
     if (inp.hit('KeyM') && !inp.keys.AltLeft && !journalOpen && (chart.isOpen() || !c.uiMode)) chart.toggle();
     shp.update(dt, t, { input: inp, suspended: c.uiMode });
     var playerPos = ppos();
-    PF.updateSea(dt, t, camera, playerPos);
+    PF.updateSea(dt, t, camera, playerPos); PF.updateTallShips(t, camera.position); PF.updatePeople(dt, camera, diver && !piloting && !sailing ? diver.pos : null); if (PF.updateGrass) PF.updateGrass(dt, camera, diver && !piloting && !sailing ? diver.pos : null);
     PF.updateReef(dt, t); PF.U.uPfPush.value.set(playerPos.x, playerPos.y + (piloting || sailing ? 0 : 0.9), playerPos.z, piloting ? 2 : 1); PF.Garden.updateBait(t, camera.position);
     life.update(dt, t, camera.position, { pos: playerPos, noisy: sailing ? shp.kestrel.speed > 3 : piloting ? wren.speed > 4 : diver.noisy });
     var wr;
     if (shp.wrenAboard) { shp.davit(wren.pos); wren.group.rotation.set(0, shp.kestrel.yaw, shp.kestrel.roll * 0.5, 'YXZ'); wren.vel.set(0, 0, 0); wren.speed = 0; wren.throttle = 0; wren.battery = Math.min(1, wren.battery + dt * 0.01); wren.surfaced = true; wr = { boost: false, hitFloor: false }; }
     else wr = wren.update(dt, { input: inp, camYaw: cam.yaw, camPitch: cam.pitch, t: t, piloted: piloting, stats: st });
     if (sailing && !c.uiMode && ((inp.mouse.hit && inp.mouse.hit[0]) || inp.hit('Space'))) { var kk = shp.kestrel, side = (-Math.sin(cam.yaw)) * Math.cos(kk.yaw) + (-Math.cos(cam.yaw)) * (-Math.sin(kk.yaw)); shp.fire(side >= 0 ? 1 : -1); }
+    if (!diver.onWater) diver.onWater = waterTouch; if (piloting && wren.surfaced && wren.speed > 1.2 && (ripT -= dt) < 0) { ripT = 0.35; PF.ripple(wren.pos.x, wren.pos.z, Math.min(1.6, wren.speed * 0.2)); }
     if (!piloting && !sailing) diver.update(dt, { input: inp, camYaw: cam.yaw, camPitch: cam.pitch, t: t, active: true, stats: st });
     ex.update(dt, t, ppos(), piloting || sailing, camera.position);
     hunt.placeRider(dt); hunt.update(dt, t, { input: inp, camYaw: cam.yaw, camPitch: cam.pitch, camera: camera, suspended: c.uiMode }); PF.updateStorm(t, camera.position); PF.updateSiteLight(camera.position);
@@ -260,6 +271,7 @@
     if (!best) { var sb = shp.interact(p, sailing ? 'sail' : piloting ? 'wren' : 'diver'); if (sb) { prompt = sb.prompt; act = sb.act; best = sb; } }
     if (!best) { var hb = hunt.interact(p); if (hb) { prompt = hb.prompt; act = hb.act; best = hb; } }
     if (!best) { var xb = ex.interact(p, piloting || sailing); if (xb) { prompt = xb.prompt; act = xb.act; best = xb; } }
+    if (!best && !piloting && !sailing) { var tk = PF.talkTo(diver.pos); if (tk) { prompt = '<kbd>E</kbd> Talk'; best = tk; act = function () { c.hud.toast(PF.lineOf(tk)); }; } }
     // docks
     PF.docks.forEach(function (D) {
       if (best || sailing) return;

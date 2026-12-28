@@ -240,7 +240,7 @@
       });
       // the hoard: chests and spilled gold by the skull
       var hx = 9, hz = -42, hg = fh(hx, hz);
-      for (var cI = 0; cI < 3; cI++) { var cxx = hx + (cI - 1) * 2.4, czz = hz + (cI % 2) * 1.2; it.push({ geo: X(box(2, 1.3, 1.3), cxx, hg + 0.6, czz, 0, cI * 0.4, (cI - 1) * 0.12), color: 0x6a4a2a, m: 'wood' }); it.push({ geo: X(box(2.06, 0.18, 1.36), cxx, hg + 0.9, czz, 0, cI * 0.4, (cI - 1) * 0.12), color: 0xa88a4a, m: 'metal' }); }
+      for (var cI = 0; cI < 3; cI++) { var cxx = hx + (cI - 1) * 2.4, czz = hz + (cI % 2) * 1.2; ['chest', 'lid'].forEach(function (n) { var ch = PF.Props.mesh(n, { s: 1.7 }); ch.position.set(cxx, hg + 0.12, czz); ch.rotation.set(0, cI * 0.4, (cI - 1) * 0.12); if (n === 'lid') { ch.rotation.x = -0.55; ch.position.y += 0.25; ch.position.z -= 0.35; } fall.add(ch); }); }
       for (var gI = 0; gI < 60; gI++) { var ga = r() * 6.28, gd = r() * 3.4; it.push({ geo: X(cyl(0.18, 0.18, 0.05, 10), hx + Math.cos(ga) * gd, hg + 0.05 + r() * 0.3, hz + Math.sin(ga) * gd, r() * 1.2, r() * 3, r() * 1.2), color: 0xffcf5a, emissive: 0.35 }); }
       fall.add(merged(it, { roughness: 0.8, glow: 2 }));
       // the marrowfeeder worms on the bones

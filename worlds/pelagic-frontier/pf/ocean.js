@@ -41,7 +41,7 @@
   };
   PF.TRENCH = { ax: 420, az: -420, bx: 860, bz: -900 };
   var ISLES = [
-    { x: S.gannet.x, z: S.gannet.z, r: 52, h: 44, rock: 1 },
+    { x: S.gannet.x, z: S.gannet.z, r: 52, h: 31, rock: 1 },
     { x: S.palm.x, z: S.palm.z, r: 118, h: 19 },
     { x: 590, z: -70, r: 26, h: 5 }, { x: -330, z: -400, r: 20, h: 4 }, { x: 120, z: 660, r: 32, h: 7 }, { x: -700, z: -200, r: 40, h: 9 }
   ];
@@ -107,10 +107,21 @@
 
   var H = new Float32Array(P * P), Z = new Uint8Array(P * P), L = new Uint8Array(P * P), o = {};
   for (var j = 0; j < P; j++) for (var i = 0; i < P; i++) { var k = j * P + i; H[k] = rawH(-HALF + i * STEP, -HALF + j * STEP, o); Z[k] = o.zone; L[k] = o.land; }
+  /* Land and shallows are four times finer than the grid: a smooth surface through the grid points, plus small
+     hummocks. FINE marks those cells; the drawn ground, the walker and the water's depth map all use PF.height. */
+  var FINE = PF.FINE = new Uint8Array(N * N), SUB = 4;
+  for (j = 0; j < N; j++) for (i = 0; i < N; i++) { k = j * P + i; if (Math.max(H[k], H[k + 1], H[k + P], H[k + P + 1]) > -3.2) FINE[j * N + i] = 1; }
+  function cr(a, b, c, d, t) { return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }
+  function smoothH(i, j, u, v) {
+    var r = [0, 0, 0, 0]; for (var q = -1; q < 3; q++) { var row = Math.max(0, Math.min(N, j + q)) * P; r[q + 1] = cr(H[row + Math.max(0, i - 1)], H[row + i], H[row + Math.min(N, i + 1)], H[row + Math.min(N, i + 2)], u); }
+    return cr(r[0], r[1], r[2], r[3], v);
+  }
   PF.height = function (x, z) {
     var fx = (x + HALF) / STEP, fz = (z + HALF) / STEP;
     if (fx < 0 || fz < 0 || fx >= N || fz >= N) return -260;
-    var i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, a = H[j * P + i], b = H[j * P + i + 1], c = H[(j + 1) * P + i], d = H[(j + 1) * P + i + 1];
+    var i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    if (FINE[j * N + i]) { var h = smoothH(i, j, u, v); return h + (K.noise2(x * 0.31, z * 0.31) - 0.5) * 0.34 * ss(0.4, 2.2, h) + (K.noise2(x * 0.12 + 5, z * 0.12) - 0.5) * 0.5 * ss(-0.4, -2.5, h); }
+    var a = H[j * P + i], b = H[j * P + i + 1], c = H[(j + 1) * P + i], d = H[(j + 1) * P + i + 1];
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
   PF.zone = function (x, z) { var i = Math.round((x + HALF) / STEP), j = Math.round((z + HALF) / STEP); if (i < 0 || j < 0 || i > N || j > N) return 3; return Z[j * P + i]; };
@@ -120,7 +131,8 @@
   var PU = PF.U = {
     uPfTime: { value: 0 }, uPfCaus: { value: 1 }, uPfAbs: { value: new THREE.Vector3(0.05, 0.021, 0.014) }, uPfNight: { value: 0 },
     uPfUnder: { value: 0 }, uPfExt: { value: new THREE.Vector3(0.021, 0.0118, 0.0104) }, uPfMedC: { value: new THREE.Color(0x0d6680) }, uPfMedUp: { value: new THREE.Color(0x34d0c6) },
-    uPfPush: { value: new THREE.Vector4(0, 99, 0, 1) }, uPfSunW: { value: new THREE.Vector3(0, 1, 0) }, uPfSunC: { value: new THREE.Color(0) }
+    uPfPush: { value: new THREE.Vector4(0, 99, 0, 1) }, uPfSunW: { value: new THREE.Vector3(0, 1, 0) }, uPfSunC: { value: new THREE.Color(0) },
+    uFogC: { value: new THREE.Color(0) }, uFogG: { value: new THREE.Color(0) }, uFogS: { value: new THREE.Vector3(0, 1, 0) }, uFogD: { value: 0.0003 }
   };
   /* the water itself, seen as light: brighter toward the surface and the sun, darker below and with depth. Every material,
      the dome behind the world and the underside of the surface all fade into this one function, so there is no seam where
@@ -132,6 +144,7 @@
     '  vec3 c = mix(uPfMedC * 0.34, uPfMedC, smoothstep(-0.75, 0.12, up)); c = mix(c, uPfMedUp, pow(clamp(up, 0.0, 1.0), 1.4) * 0.72);',
     '  float s = max(dot(d, uPfSunW), 0.0); c += uPfSunC * (pow(s, 3.0) * 0.16 + pow(s, 18.0) * 0.30);',
     '  return c * (0.075 + 0.925 * exp(y * 0.0205)); }',
+    'uniform vec3 uFogC, uFogG, uFogS; uniform float uFogD; vec3 pfAirFog(vec3 c, vec3 w){ vec3 d = w - cameraPosition; float l = max(length(d), 1e-3); d /= l; vec3 tr = exp(-uFogD * l * vec3(0.82, 1.0, 1.22)); return c * tr + mix(uFogC, uFogG, pow(max(dot(d, uFogS), 0.0), 7.0) * 0.62) * (1.0 - tr); }',
     'vec3 pfFogU(vec3 col, vec3 w){ vec3 pd = w - cameraPosition; float pl = max(length(pd), 1e-3); return mix(pfMed(cameraPosition, pd / pl, pl), col, exp(-pow(pl * uPfExt, vec3(1.4)))); }'
   ].join('\n');
   var CAUSTIC = [
@@ -145,34 +158,56 @@
   PF.CAUSTIC = CAUSTIC;
   var LFB = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', 'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );\n\t\tdirectLight.color *= pfSun;');
 
-  /* triplanar detail: albedo + whiteout-blended normals sampled on the three world (or object) planes,
-     so every surface gets texture without hand-made UVs */
-  var TRI_FN = [
-    'void pfTri(sampler2D tc, sampler2D tn, vec3 p, vec3 n, vec3 bw, out vec3 alb, out vec3 nrm){',
-    '  vec2 ux = p.zy, uy = p.xz, uz = p.xy;',
-    '  alb = texture2D(tc, ux).rgb * bw.x + texture2D(tc, uy).rgb * bw.y + texture2D(tc, uz).rgb * bw.z;',
-    '  vec3 tx = texture2D(tn, ux).xyz * 2.0 - 1.0, ty = texture2D(tn, uy).xyz * 2.0 - 1.0, tz = texture2D(tn, uz).xyz * 2.0 - 1.0;',
-    '  tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x); ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y); tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);',
-    '  nrm = normalize(tx.zyx * bw.x + ty.xzy * bw.y + tz.xyz * bw.z); }'
+  /* triplanar detail from the photo scans (scan.js), sampled on the three world (or object) planes, so every surface
+     gets texture without hand-made UVs. The layer, scale and strength are numbers handed to the shader, so materials
+     that differ only in those share one compiled program. */
+  var SC = PF.Scan, OWN = { polyp: 1, scales: 1, skin: 1 };   // patterns sized by the caller (s = metres per repeat); scans keep their real size (z = zoom)
+  var TRI_FN = SC.GLSL + '\n' + [
+    'uniform vec4 pfT1, pfT2, pfT3; uniform float pfTc;',
+    'void pfTri(vec4 T, vec3 p, vec3 dx, vec3 dy, vec3 n, vec3 bw, out vec3 alb, out vec3 nrm, out float ro){',
+    '  int k = int(T.x + 0.5); p *= T.y; dx *= T.y; dy *= T.y; alb = vec3(0.0); vec3 m = vec3(0.0); ro = 0.0; vec3 c; vec2 s; float r;',
+    '  if (bw.x > 0.02) { pfTex(k, p.zy, dx.zy, dy.zy, c, s, r); alb += c * bw.x; ro += r * bw.x; vec3 t = normalize(vec3(s, 1.0)); t = vec3(t.xy + n.zy, t.z * n.x); m += t.zyx * bw.x; }',
+    '  if (bw.y > 0.02) { pfTex(k, p.xz, dx.xz, dy.xz, c, s, r); alb += c * bw.y; ro += r * bw.y; vec3 t = normalize(vec3(s, 1.0)); t = vec3(t.xy + n.xz, t.z * n.y); m += t.xzy * bw.y; }',
+    '  if (bw.z > 0.02) { pfTex(k, p.xy, dx.xy, dy.xy, c, s, r); alb += c * bw.z; ro += r * bw.z; vec3 t = normalize(vec3(s, 1.0)); t = vec3(t.xy + n.xy, t.z * n.z); m += t * bw.z; }',
+    '  nrm = normalize(m); }'
   ].join('\n') + '\n';
+  PF.TRI_FN = TRI_FN;
+  function layer(T) { return new THREE.Vector4(SC.L[T.t], OWN[T.t] ? 1 / T.s : (T.z || 1), T.k == null ? 1 : T.k, 0.78 * (T.g || 1.3)); }
+  function axes(local) { return local ? ' pfAx = normalize(vPfAx); pfAy = normalize(vPfAy); pfAz = normalize(vPfAz); pfP = vPfL;\n'
+    : ' pfAx = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz); pfAy = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); pfAz = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz); pfP = vPfW;\n'; }
   function triCode(op, sh) {
-    var T = op.tri, c = '';
-    function uni(name, set) { sh.uniforms[name] = { value: set.map }; sh.uniforms[name + 'n'] = { value: set.nrm }; c = 'uniform sampler2D ' + name + ', ' + name + 'n;\n' + c; }
-    uni('pfT1', PF.TEX[T.t]); if (op.tri2) uni('pfT2', PF.TEX[op.tri2.t]); if (op.tri3) uni('pfT3', PF.TEX[op.tri3.t]);
-    triCode.decl = c;
-    var f = '{\n vec3 pfAx, pfAy, pfAz, pfP;\n';
-    f += T.local ? ' pfAx = normalize(vPfAx); pfAy = normalize(vPfAy); pfAz = normalize(vPfAz); pfP = vPfL;\n'
-                 : ' pfAx = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz); pfAy = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); pfAz = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz); pfP = vPfW;\n';
-    f += ' vec3 nB = normalize(vec3(dot(normal, pfAx), dot(normal, pfAy), dot(normal, pfAz)));\n vec3 bw = pow(abs(nB), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);\n';
-    f += ' vec3 alb, nN; pfTri(pfT1, pfT1n, pfP / ' + T.s.toFixed(2) + ', nB, bw, alb, nN);\n';
-    if (op.tri2) f += ' float w2 = 1.0 - smoothstep(' + (op.tri2.lo || 0.6).toFixed(2) + ', ' + (op.tri2.hi || 0.8).toFixed(2) + ', nB.y);\n if (w2 > 0.01) { vec3 a2, n2; pfTri(pfT2, pfT2n, pfP / ' + op.tri2.s.toFixed(2) + ', nB, bw, a2, n2); alb = mix(alb, a2, w2); nN = normalize(mix(nN, n2, w2)); }\n';
-    if (op.tri3) f += ' float w3 = smoothstep(1.0, 2.4, pfP.y) * smoothstep(0.7, 0.85, nB.y);\n if (w3 > 0.01) { vec3 a3, n3; pfTri(pfT3, pfT3n, pfP / ' + op.tri3.s.toFixed(2) + ', nB, bw, a3, n3); alb = mix(alb, a3, w3); nN = normalize(mix(nN, n3, w3)); }\n';
-    if (T.macro) f += ' alb *= 0.82 + 0.36 * texture2D(pfT1, pfP.xz / 61.0).r * texture2D(pfT1, pfP.zx / 23.0 + 0.3).g;\n';
-    f += ' float pfFar = 1.0 - smoothstep(60.0, 260.0, length(vViewPosition));\n';
-    f += ' diffuseColor.rgb *= mix(vec3(1.0), alb * ' + (T.g || 1.3).toFixed(2) + ', ' + (T.c == null ? 1 : T.c).toFixed(2) + ');\n';
-    f += ' roughnessFactor = clamp(roughnessFactor * (1.25 - dot(alb, vec3(0.33)) * 0.4), 0.04, 1.0);\n';
-    f += ' vec3 nP = normalize(mix(nB, nN, ' + (T.k == null ? 1 : T.k).toFixed(2) + ' * (0.35 + 0.65 * pfFar)));\n normal = normalize(nP.x * pfAx + nP.y * pfAy + nP.z * pfAz);\n}\n';
+    var T = op.tri; SC.apply(sh);
+    sh.uniforms.pfT1 = { value: layer(T) }; sh.uniforms.pfT2 = { value: op.tri2 ? layer(op.tri2) : new THREE.Vector4() }; sh.uniforms.pfT3 = { value: new THREE.Vector4() }; sh.uniforms.pfTc = { value: T.c == null ? 1 : T.c };
+    var f = '{\n vec3 pfAx, pfAy, pfAz, pfP;\n' + axes(T.local);
+    f += ' vec3 nB = normalize(vec3(dot(normal, pfAx), dot(normal, pfAy), dot(normal, pfAz)));\n vec3 bw = pow(abs(nB), vec3(5.0)); bw /= (bw.x + bw.y + bw.z); vec3 pfDx = dFdx(pfP), pfDy = dFdy(pfP);\n';
+    f += ' vec3 alb, nN; float ro; pfTri(pfT1, pfP, pfDx, pfDy, nB, bw, alb, nN, ro); alb *= pfT1.w;\n';
+    // tri2: a second surface where the ground faces up (moss and sand on rock, grass on ledges)
+    if (op.tri2) f += ' float w2 = smoothstep(' + (op.tri2.lo || 0.6).toFixed(2) + ', ' + (op.tri2.hi || 0.8).toFixed(2) + ', nB.y + (alb.g - 0.8) * 0.12);\n if (w2 > 0.01) { vec3 a2, n2; float r2; pfTri(pfT2, pfP, pfDx, pfDy, nB, bw, a2, n2, r2); alb = mix(alb, a2 * pfT2.w * vec3(' + (op.tri2.tint || [1, 1, 1]).map(function (v) { return v.toFixed(3); }).join(',') + '), w2); nN = normalize(mix(nN, n2, w2)); ro = mix(ro, r2, w2); }\n';
+    f += ' float pfFar = 1.0 - smoothstep(90.0, 420.0, length(vViewPosition));\n';
+    f += ' diffuseColor.rgb *= mix(vec3(1.0), alb, pfTc);\n roughnessFactor = clamp(roughnessFactor * clamp(ro, 0.45, 1.5), 0.05, 1.0);\n';
+    f += ' vec3 nP = normalize(mix(nB, nN, pfT1.z * (0.45 + 0.55 * pfFar)));\n normal = normalize(nP.x * pfAx + nP.y * pfAy + nP.z * pfAz);\n}\n';
     return f;
+  }
+  /* the ground: ripple-marked sand under water, wet sand where the swash runs, dry beach, coral rubble, turf and bare
+     rock, blended by height, slope and the painted amounts in aG (turf, rubble, dark rock, silt) */
+  function groundCode(sh) {
+    SC.apply(sh); var L = SC.L;
+    return ['{ vec3 pfAx, pfAy, pfAz, pfP;', axes(false),
+      ' vec3 nB = normalize(vec3(dot(normal, pfAx), dot(normal, pfAy), dot(normal, pfAz))), dx = dFdx(pfP), dy = dFdy(pfP); float dst = length(vViewPosition), hh = pfP.y;',
+      ' vec2 uv = pfP.xz, ru = mat2(0.79, 0.61, -0.61, 0.79) * uv * 0.23; vec2 rx = mat2(0.79, 0.61, -0.61, 0.79) * dx.xz * 0.23, ry = mat2(0.79, 0.61, -0.61, 0.79) * dy.xz * 0.23;',
+      ' float big = pfTone(' + L.rubble + ', uv * 0.0121, 3.0), mid = pfTone(' + L.crag + ', uv * 0.047 + 0.3, 2.0); vec3 c, col; vec2 s, sl; float r, ro;',
+      ' float run = 0.42 + 0.26 * sin(uPfTime * 0.42 + uv.x * 0.05 + uv.y * 0.04) + (mid - 1.0) * 0.12;',       // how far the last wave ran up the beach
+      ' float wUnder = 1.0 - smoothstep(-2.0, -0.5, hh + (mid - 1.0) * 0.6), wDry = smoothstep(run, run + 0.75, hh);',
+      ' vec3 SANDC = vec3(0.60, 0.50, 0.335); col = vec3(0.0); sl = vec2(0.0); ro = 0.0;',
+      ' if (wDry > 0.01) { pfTex(' + L.sand + ', uv, dx.xz, dy.xz, c, s, r); col += c * SANDC * wDry; sl += s * wDry; ro += 0.93 * r * wDry; }',
+      ' float wWet = (1.0 - wDry) * (1.0 - wUnder); if (wWet > 0.01) { pfTex(' + L.wet + ', uv, dx.xz, dy.xz, c, s, r); col += c * SANDC * 0.50 * wWet; sl += s * wWet * 0.7; ro += mix(0.30, 0.62, smoothstep(run - 0.1, run + 0.5, hh)) * wWet; }',
+      ' if (wUnder > 0.01) { pfTex(' + L.ripple + ', uv, dx.xz, dy.xz, c, s, r); vec3 c2; vec2 s2; float r2; pfTex(' + L.sand + ', ru * 2.0, rx * 2.0, ry * 2.0, c2, s2, r2); float k = clamp(0.25 + (big - 1.0) * 0.9, 0.0, 0.85); c = mix(c, c2, k); s = mix(s, s2 * 0.7, k); col += c * vec3(0.64, 0.545, 0.37) * wUnder; sl += s * wUnder; ro += 0.95 * wUnder; }',
+      ' col *= vColor * (0.86 + 0.14 * min(big, 1.8));',
+      ' float wR = smoothstep(0.32, 0.62, vG.y + (big - 1.0) * 0.22); if (wR > 0.01) { pfTex(' + L.rubble + ', uv, dx.xz, dy.xz, c, s, r); c = c * vec3(0.52, 0.475, 0.39) * mix(vec3(1.0), vColor, 0.5); col = mix(col, c, wR); sl = mix(sl, s, wR); ro = mix(ro, 0.9, wR); }',
+      ' float wG = vG.x > 0.01 ? smoothstep(0.38, 0.60, vG.x + (mid - 1.0) * 0.30 + (big - 1.0) * 0.16) : 0.0; if (wG > 0.01) { pfTex(' + L.grass + ', uv, dx.xz, dy.xz, c, s, r); vec3 c2; vec2 s2; float r2; pfTex(' + L.grass + ', ru, rx, ry, c2, s2, r2); c = mix(c, c2, 0.4); c = c * mix(vec3(0.105, 0.150, 0.035), vec3(0.200, 0.195, 0.070), clamp(big * 0.75 - 0.35 + (mid - 1.0) * 0.4, 0.0, 1.0)); col = mix(col, c, wG); sl = mix(sl, s, wG); ro = mix(ro, 0.92, wG); }',
+      ' vec3 nN = normalize(vec3(nB.x + sl.x * 0.95 * nB.y, nB.y, nB.z + sl.y * 0.95 * nB.y));',
+      ' float wK = smoothstep(0.80, 0.62, nB.y + (mid - 1.0) * 0.10 - vG.z * 0.22); if (wK > 0.01) { vec3 bw = pow(abs(nB), vec3(4.0)); bw /= (bw.x + bw.y + bw.z); vec3 a, n; float q; pfTri(vec4(' + L.crag + '.0, 0.62, 1.0, 1.0), pfP, dx, dy, nB, bw, a, n, q); a *= mix(vec3(0.27, 0.245, 0.205), vec3(0.075, 0.075, 0.082), vG.z); a *= mix(1.0, 0.55, smoothstep(0.9, 0.2, hh) * step(-0.6, hh)); col = mix(col, a, wK); nN = normalize(mix(nN, n, wK)); ro = mix(ro, 0.9 * q, wK); }',
+      ' diffuseColor.rgb = col; roughnessFactor = clamp(ro, 0.06, 1.0); nN = normalize(mix(nB, nN, 0.4 + 0.6 * (1.0 - smoothstep(80.0, 420.0, dst)))); normal = normalize(nN.x * pfAx + nN.y * pfAy + nN.z * pfAz); }'].join('\n');
   }
 
   /* the one material: standard PBR + the ocean's light. opts:
@@ -184,8 +219,8 @@
     var m = new THREE.MeshStandardMaterial({ color: op.color == null ? 0xffffff : op.color, roughness: op.roughness == null ? 0.8 : op.roughness, metalness: op.metalness || 0,
       vertexColors: !!op.merged || !!op.vertexColors, flatShading: !!op.flat, side: op.side || THREE.FrontSide, transparent: !!op.transparent, opacity: op.opacity == null ? 1 : op.opacity,
       emissive: op.emissive || 0x000000, emissiveIntensity: op.emissiveIntensity == null ? 1 : op.emissiveIntensity, map: op.map || null, alphaTest: op.alphaTest || 0,
-      envMapIntensity: op.env == null ? 0.45 : op.env * 0.45 });
-    if (op.depthWrite === false) m.depthWrite = false;
+      envMapIntensity: op.env == null ? 0.7 : op.env * 0.7 });
+    if (op.depthWrite === false) m.depthWrite = false; m.userData.lin = true;
     var glow = op.glow == null ? 2.5 : op.glow;
     m.onBeforeCompile = function (sh) {
       Object.keys(PU).forEach(function (k) { sh.uniforms[k] = PU[k]; });
@@ -210,20 +245,22 @@
       var body = sh.fragmentShader.replace('#include <common>', fHead)
         .replace('#include <lights_fragment_begin>', pre + LFB)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(vec3(1.0), max(pfAtt, vec3(0.05, 0.13, 0.19)), step(0.05, pfD));\nif (pfD > 0.05) reflectedLight.indirectDiffuse += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.4, 0.2))), 0.12 + 0.43 * smoothstep(8.0, 40.0, pfD)) * uPfMedC * (0.55 + 0.45 * dot(geometry.normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))) * (0.05 + 0.95 * exp(-pfD * 0.02)) * 1.7;\nreflectedLight.indirectSpecular *= pfAtt;');
-      if (op.merged) body = body.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vEm * ' + glow.toFixed(2) + ' * (0.35 + uPfNight * 0.65);');
-      if (op.tri) { var tcode = triCode(op, sh); body = body.replace('#include <common>', '#include <common>\n' + triCode.decl + TRI_FN + (op.tri.local ? 'varying vec3 vPfL, vPfAx, vPfAy, vPfAz;\n' : '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + tcode); }
+      body = body.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = pow(emissive, vec3(2.2));'); if (!op.ground) body = body.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));');
+      if (op.pane) body = body.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.56, 0.22) * vEm * (0.015 + uPfNight * 1.1);');
+      else if (op.merged) body = body.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += pow(max(vColor.rgb * vEm * ' + glow.toFixed(2) + ' * (0.35 + uPfNight * 0.65), vec3(0.0)), vec3(2.2));');
+      if (op.tri || op.ground) { var tcode = op.ground ? groundCode(sh) : triCode(op, sh); if (op.ground) { op.tri = null; ['pfT1', 'pfT2', 'pfT3'].forEach(function (q) { sh.uniforms[q] = { value: new THREE.Vector4() }; }); sh.uniforms.pfTc = { value: 1 }; } body = body.replace('#include <common>', '#include <common>\n' + (op.ground ? 'varying vec4 vG;\n' : '') + TRI_FN + (op.tri && op.tri.local ? 'varying vec3 vPfL, vPfAx, vPfAy, vPfAz;\n' : '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + tcode); }
       if (op.ripple) body = body.replace('#include <color_fragment>', '#include <color_fragment>\n{ float pfR = sin(vPfW.x * 1.9 + sin(vPfW.z * 0.55) * 2.6) * 0.5 + 0.5; float pfN = fract(sin(dot(floor(vPfW.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);\n  diffuseColor.rgb *= mix(1.0, 0.9 + 0.14 * pfR + pfN * 0.05, smoothstep(0.5, 3.0, -vPfW.y)); }');
       if (op.rim) body = body.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(' + op.rim.map(function (v) { return v.toFixed(3); }).join(',') + ') * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0) * pfRimK();');
       if (op.rim) body = body.replace('void main() {', 'float pfRimK(){ return exp(-max(-vPfW.y, 0.0) * 0.03) * (1.0 - uPfNight * 0.85); }\nvoid main() {');
       if (op.leaf) body = body.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ vec3 pfL = directionalLights[0].direction; float pfB = pow(max(dot(-geometry.viewDir, pfL), 0.0), 2.0) * 0.8 + 0.25; reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * pfSun * pfB * ' + op.leaf.toFixed(2) + '; }\n#endif');
       if (op.near) body = body.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n{ float pfNr = length(vViewPosition) / ' + op.near.toFixed(2) + '; if (pfNr < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > pfNr * 1.4 - 0.4) discard; }');
       if (op.fragment) body = op.fragment(body);
-      body = body.replace('#include <fog_fragment>', 'if (uPfUnder > 0.5) gl_FragColor.rgb = pfFogU(gl_FragColor.rgb, vPfW);\nelse {\n#include <fog_fragment>\n}');
+      body = body.replace('#include <fog_fragment>', 'if (uPfUnder > 0.5) gl_FragColor.rgb = pfFogU(gl_FragColor.rgb, vPfW);\nelse {\n gl_FragColor.rgb = pfAirFog(gl_FragColor.rgb, vPfW);\n}');
       sh.fragmentShader = body;
     };
     if (op.skinning) m.skinning = true;
-    var triKey = op.tri ? ['t', op.tri.t, op.tri.s, op.tri.k, op.tri.local ? 'L' : 'W', op.tri2 ? op.tri2.t + op.tri2.s : '', op.tri3 ? op.tri3.t + op.tri3.s : '', op.tri.macro ? 'M' : ''].join('|') : '';
-    m.customProgramCacheKey = function () { return 'pf' + (op.merged ? 'm' : '') + (op.sway || 0) + (op.swell || '') + (op.near ? 'n' + op.near : '') + (op.wiggle || 0) + (op.flap || 0) + (op.ripple ? 'r' : '') + (op.swim ? JSON.stringify(op.swim) : '') + (op.leaf || '') + (op.rim || '') + (op.key || '') + (op.skinning ? 'sk' : '') + glow + triKey + (op.map ? 'map' : ''); };
+    var triKey = op.ground ? 'ground' : op.tri ? ['t', op.tri.local ? 'L' : 'W', op.tri2 ? [op.tri2.lo, op.tri2.hi, op.tri2.tint].join() : ''].join('|') : '';
+    m.customProgramCacheKey = function () { return 'pf' + (op.pane ? 'P' : '') + (op.merged ? 'm' : '') + (op.sway || 0) + (op.swell || '') + (op.near ? 'n' + op.near : '') + (op.wiggle || 0) + (op.flap || 0) + (op.ripple ? 'r' : '') + (op.swim ? JSON.stringify(op.swim) : '') + (op.leaf || '') + (op.rim || '') + (op.key || '') + (op.skinning ? 'sk' : '') + glow + triKey + (op.map ? 'map' : ''); };
     return m;
   };
 
@@ -247,11 +284,25 @@
     var t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     return t;
   })();
-  // seabed height for the water shader (shore foam, see-through shallows): -40..+10 m in 8 bits
+  /* sea foam as a height field: r = open lace with big holes, g = fine bubbly froth. Both are spread evenly over 0..1, so
+     "how much foam" is simply a threshold: a little gives thin threads, a lot closes the holes. */
+  PF.foamTex = (function () {
+    var n = 512, d = new Uint8Array(n * n * 2), r = K.rng(1911), k, x, y;
+    function cells(c) { var p = new Float32Array(c * c * 2); for (var i = 0; i < p.length; i++) p[i] = r(); return function (u, v) { u *= c; v *= c; var ix = Math.floor(u), iy = Math.floor(v), a = 9, b = 9; for (var j = -1; j < 2; j++) for (var i = -1; i < 2; i++) { var q = ((iy + j + c) % c * c + (ix + i + c) % c) * 2, dx = ix + i + p[q] - u, dy = iy + j + p[q + 1] - v, e = dx * dx + dy * dy; if (e < a) { b = a; a = e; } else if (e < b) b = e; } return Math.sqrt(b) - Math.sqrt(a); }; }
+    var A = cells(9), B = cells(23), C = cells(52), D = cells(5), W = [new Float32Array(n * n), new Float32Array(n * n)], S = Math.sin, T = 6.2832;
+    for (y = 0, k = 0; y < n; y++) for (x = 0; x < n; x++, k++) {
+      var u = x / n, v = y / n, wu = u + 0.018 * S(T * (3 * v + u)) + 0.008 * S(T * (9 * v - 4 * u) + 1), wv = v + 0.018 * S(T * (3 * u - v) + 2) + 0.008 * S(T * (8 * u + 5 * v)); wu -= Math.floor(wu); wv -= Math.floor(wv);
+      var a = A(wu, wv), b = B(wu, wv), c = C(u, v), e = D(wu, wv);
+      W[0][k] = Math.exp(-a * 5.2) * 0.95 + Math.exp(-b * 4.2) * 0.62 + Math.exp(-c * 3) * 0.22 - e * 0.55; W[1][k] = Math.exp(-c * 3.4) + Math.exp(-b * 3.4) * 0.8 - a * 0.5;
+    }
+    for (k = 0; k < 2; k++) { var o = Float32Array.from(W[k]).sort(), N = o.length; for (x = 0; x < N; x++) { var lo = 0, hi = N, q = W[k][x]; while (lo < hi) { var m = lo + hi >> 1; if (o[m] < q) lo = m + 1; else hi = m; } d[x * 2 + k] = lo / N * 255; } }
+    var t = new THREE.DataTexture(d, n, n, THREE.RGFormat); t.internalFormat = 'RG8'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  })();
+  // ground height in metres for the water shader (breakers, shore foam, see-through shallows)
   PF.depthTex = (function () {
-    var d = new Uint8Array(P * P * 4);
-    for (var k = 0; k < P * P; k++) { var v = U.clamp((H[k] + 40) / 50, 0, 1) * 255; d[k * 4] = v; d[k * 4 + 1] = v; d[k * 4 + 2] = v; d[k * 4 + 3] = 255; }
-    var t = new THREE.DataTexture(d, P, P, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t;
+    var n = 1024, d = new Uint16Array(n * n), q = THREE.DataUtils.toHalfFloat;
+    for (var j = 0, k = 0; j < n; j++) for (var i = 0; i < n; i++, k++) d[k] = q(U.clamp(PF.height(-HALF + (i + 0.5) / n * SIZE, -HALF + (j + 0.5) / n * SIZE), -300, 30));
+    var t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 2; t.needsUpdate = true; return t;
   })();
 
   /* ---------------------------------------------------------------- waves (shader and CPU agree) */
@@ -289,62 +340,50 @@
     return s;
   })();
 
-  /* ---------------------------------------------------------------- the sky (shared by water reflections) */
-  var SKY_FN = [
-    'uniform vec3 uTop, uHor, uSunDir, uSunCol, uMoonDir; uniform float uNightK;',
-    'vec3 pfSky(vec3 d){ float y = max(d.y, 0.0);',
-    '  vec3 c = mix(uHor, uTop, pow(y, 0.42));',
-    '  float s = max(dot(d, uSunDir), 0.0);',
-    '  c += uSunCol * (pow(s, 6.0) * 0.22 + pow(s, 64.0) * 0.5) * (1.0 - uNightK * 0.8);',
-    '  c = mix(c, uHor * 0.92, smoothstep(0.02, -0.12, d.y));',
-    '  return c; }'
-  ].join('\n');
-
-  function medU() { return { uPfMedC: PU.uPfMedC, uPfMedUp: PU.uPfMedUp, uPfSunW: PU.uPfSunW, uPfSunC: PU.uPfSunC, uPfExt: PU.uPfExt, uPfUnder: PU.uPfUnder }; }
+  /* One big mesh cut into n x n tiles that share its vertices, so the graphics card only gets the tiles in view.
+     pad: how far the shader may move a vertex. The look is identical. */
+  PF.tiles = function (geo, mat, n, half, pad) {
+    var g = new THREE.Group(), p = geo.attributes.position, ix = geo.index, bins = [], i, k; for (i = 0; i < n * n; i++) bins.push([]);
+    function cell(v) { var u = Math.sign(v) * Math.pow(Math.min(1, Math.abs(v) / half), pad ? 0.4 : 1); return Math.max(0, Math.min(n - 1, Math.floor((u + 1) / 2 * n))); }   // sea tiles are finer near the camera
+    for (i = 0; i < ix.count; i += 3) { var a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); bins[cell((p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3) * n + cell((p.getX(a) + p.getX(b) + p.getX(c)) / 3)].push(a, b, c); }
+    bins.forEach(function (list) {
+      if (!list.length) return; var t = new THREE.BufferGeometry(), lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = new THREE.Vector3(-1e9, -1e9, -1e9), v = new THREE.Vector3();
+      for (k in geo.attributes) t.setAttribute(k, geo.attributes[k]); t.setIndex(new THREE.BufferAttribute(p.count > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1));
+      for (i = 0; i < list.length; i++) { v.fromBufferAttribute(p, list[i]); lo.min(v); hi.max(v); }
+      t.boundingBox = new THREE.Box3(lo, hi); t.boundingSphere = new THREE.Sphere(); t.boundingBox.getBoundingSphere(t.boundingSphere); t.boundingSphere.radius += pad;
+      g.add(new THREE.Mesh(t, mat));
+    });
+    return g;
+  };
+  /* Landmarks far below are switched off once the water between hides them. */
+  var far = []; PF.hideFar = function (o, x, z, r) { far.push({ o: o, x: x, z: z, r: r }); };
+  PF.updateFar = function (cp, under) {
+    for (var i = 0; i < far.length; i++) { var f = far[i]; f.o.visible = Math.hypot(f.x - cp.x, f.z - cp.z) < f.r + 330; }
+    if (PF.ground) PF.ground.children.forEach(function (m) { var s = m.geometry.boundingSphere; m.visible = !under || Math.hypot(s.center.x - cp.x, s.center.z - cp.z) < s.radius + 330; });
+    if (PF.water) PF.water.visible = cp.y > -200;
+  };
+  function medU() { return { uPfMedC: PU.uPfMedC, uPfMedUp: PU.uPfMedUp, uPfSunW: PU.uPfSunW, uPfSunC: PU.uPfSunC, uPfExt: PU.uPfExt, uPfUnder: PU.uPfUnder, uFogC: PU.uFogC, uFogG: PU.uFogG, uFogS: PU.uFogS, uFogD: PU.uFogD }; }
   PF.medU = medU;
 
   /* One real light shared by the glowing places (vents, crystal cave, treasure hall, the forge). They are far apart, so
      only the nearest can matter; every extra light costs every pixel of the sea, and one that comes and goes makes three
      rebuild every shader. PF.siteLight returns a record whose intensity may be changed at any time. */
-  var siteL = new THREE.PointLight(0xffffff, 0, 60, 2), sites = [];
+  var siteL = new THREE.PointLight(0xffffff, 0, 60, 2), sites = [], cur = null, fade = 0;
   PF.siteLight = function (color, intensity, distance, decay, x, y, z) { var s = { color: new THREE.Color(color), intensity: intensity, distance: distance, decay: decay, pos: new THREE.Vector3(x, y, z) }; sites.push(s); return s; };
   PF.updateSiteLight = function (eye) {
+    PF.camPos = eye;
     var best = null, bd = 1e9; for (var i = 0; i < sites.length; i++) { var s = sites[i], d = s.pos.distanceTo(eye) - s.distance; if (d < bd) { bd = d; best = s; } }
-    if (!best) return; var f = Math.max(0, Math.min(1, (190 - bd) / 60));
-    siteL.color.copy(best.color); siteL.position.copy(best.pos); siteL.intensity = best.intensity * f; siteL.distance = best.distance; siteL.decay = best.decay;
+    if (!best) return;
+    // hand the light from one place to the next through black, so it never jumps
+    if (cur !== best) { fade -= 0.05; if (fade <= 0 || !cur) { cur = best; fade = 0; } } else fade = Math.min(1, fade + 0.03);
+    var f = Math.max(0, Math.min(1, (190 - bd) / 60)) * fade;
+    siteL.color.copy(cur.color); siteL.position.copy(cur.pos); siteL.intensity = cur.intensity * f; siteL.distance = cur.distance; siteL.decay = cur.decay;
   };
 
   PF.buildSea = function (c) {
     var scene = PF.scene = c.scene, env = PF.env;
-    /* --- sky dome */
-    var skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uMoonDir: { value: new THREE.Vector3() },
-      uNightK: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 0 }, uFogC: { value: new THREE.Color() }, uCloud: { value: 0.25 }, uFlash: { value: 0 } };
-    var sky = new THREE.Mesh(new THREE.SphereGeometry(4600, 40, 20), new THREE.ShaderMaterial({
-      uniforms: Object.assign(skyU, medU()), side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
-      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: [SKY_FN, MED,
-        'uniform float uTime, uUnder, uCloud, uFlash; uniform vec3 uFogC; varying vec3 vD;',
-        'float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-        'float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }',
-        'float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }',
-        'void main(){ vec3 d = normalize(vD);',
-        '  if (uUnder > 0.5) { gl_FragColor = vec4(pfMed(cameraPosition, d, 1000.0), 1.0); return; }',
-        '  vec3 c = pfSky(d);',
-        '  float s = max(dot(d, uSunDir), 0.0); c += uSunCol * smoothstep(0.9993, 0.9997, s) * 30.0 * step(0.0, uSunDir.y + 0.03);',
-        '  float m = max(dot(d, uMoonDir), 0.0); c += vec3(0.85, 0.9, 1.0) * smoothstep(0.9994, 0.9997, m) * 4.0 * uNightK + vec3(0.2, 0.3, 0.5) * pow(m, 40.0) * 0.4 * uNightK;',
-        // stars
-        '  vec2 sp = vec2(atan(d.z, d.x) * 120.0, d.y * 220.0); float st = h2(floor(sp)); c += vec3(0.8, 0.85, 1.0) * step(0.9975, st) * uNightK * smoothstep(0.05, 0.3, d.y) * (0.6 + 0.4 * sin(uTime * 3.0 + st * 80.0));',
-        // clouds: a soft deck projected on a plane
-        '  if (d.y > 0.0) { vec2 uv = d.xz / (d.y + 0.1) * 1.15 + vec2(uTime * 0.006, uTime * 0.003);',
-        '    vec2 wq = vec2(fbm(uv * 0.7 + 3.0), fbm(uv * 0.7 + 9.0)); float base = fbm(uv + wq * 0.9); float det = fbm(uv * 4.3 - uTime * 0.01);',
-        '    float dens = base * 0.8 + det * 0.2; float cov = mix(0.60, 0.26, uCloud); float cl = smoothstep(cov, cov + 0.2, dens) * smoothstep(0.0, 0.16, d.y);',
-        '    vec2 sd = normalize(uSunDir.xz + 1e-4) * 0.16; float toSun = fbm(uv + sd + wq * 0.9) * 0.8 + det * 0.2; float litK = clamp((dens - toSun) * 5.0 + 0.55, 0.0, 1.0);',
-        '    vec3 lit = uSunCol * 1.05 + uTop * 0.35 + uHor * 0.15; vec3 shade = mix(uTop * 0.8, uHor * 0.72, 0.55) * mix(1.0, 0.5, smoothstep(cov + 0.1, cov + 0.45, dens) * uCloud);',
-        '    vec3 cc = mix(shade, lit, litK * (1.0 - uCloud * 0.6)) * (1.0 - uNightK * 0.85) + uSunCol * pow(s, 10.0) * (1.0 - cl) * 0.8 + uFlash * vec3(0.7, 0.8, 1.0) * (0.4 + det);',
-        '    c = mix(c, cc, cl * 0.92); }',
-        '  gl_FragColor = vec4(c, 1.0); }'].join('\n')
-    }));
-    sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+    /* --- the sky (sky.js) */
+    var sky = PF.air = PF.Sky(scene, c.stage.renderer), L3 = { sun: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color() } };
 
     /* --- ocean surface: polar grid that follows the camera, dense near, sparse far */
     var RING = 150, SEG = 160, pos = [], idx = [];
@@ -356,9 +395,9 @@
     var wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setIndex(idx);
     PF.oceanRadius = 0.6 * Math.pow(1.058, RING) + RING * 0.32;
     var wU = PF.waterU = {
-      uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uTop: skyU.uTop, uHor: skyU.uHor, uSunDir: skyU.uSunDir, uSunCol: skyU.uSunCol, uMoonDir: skyU.uMoonDir, uNightK: skyU.uNightK,
-      uDeep: { value: new THREE.Color(0x06324a) }, uShallow: { value: new THREE.Color(0x2fc4c0) }, uFogC: { value: new THREE.Color() }, uFogD: { value: 0.0008 }, uUnder: { value: 0 },
-      uDepthTex: { value: PF.depthTex }, uNrm: { value: PF.normalTex }, uSize: { value: SIZE }, uLight: { value: 1 }, uWaveSc: { value: 1 }, uStorm: { value: 0 }
+      uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSunDir: L3.sun, uSunCol: L3.sunC, uAmb: { value: new THREE.Color() }, uA: sky.S.uA, uB: sky.S.uB, uMix: sky.S.uMix,
+      uDeep: { value: new THREE.Color(0x06324a) }, uShallow: { value: new THREE.Color(0x2fc4c0) }, uUnder: { value: 0 },
+      uDepthTex: { value: PF.depthTex }, uNrm: { value: PF.normalTex }, uFoam: { value: PF.foamTex }, uSize: { value: SIZE }, uLight: { value: 1 }, uRip: { value: Array.apply(null, Array(12)).map(function () { return new THREE.Vector4(); }) }, uWaveSc: { value: 1 }, uStorm: { value: 0 }, uWaveK: { value: 1 }
     };
     var fft = null;
     if (K.Waves && !PF.noFFT) { try {
@@ -367,13 +406,12 @@
       fft = K.Waves(c.stage.renderer, { wind: 7.6, direction: 0.62, choppy: 1.15, size: 230, resolution: big ? 256 : 128, grid: big ? 320 : 220, extent: 5200, cell: 0.75 });
       PF.fft = fft; ['uSeaD0', 'uSeaD1', 'uSeaN0', 'uSeaN1', 'uSeaL'].forEach(function (k) { wU[k] = fft.uniforms[k]; });
     } catch (e) { console.warn('[pf] simple waves', e && e.message); fft = null; PF.fft = null; } }
-    var envCube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false });
-    wU.uEnvC = { value: envCube.texture }; Object.assign(wU, medU());
-    var water = new THREE.Mesh(fft ? fft.mesh.geometry : wg, new THREE.ShaderMaterial({
+    Object.assign(wU, medU());
+    var water = PF.tiles(fft ? fft.mesh.geometry : wg, new THREE.ShaderMaterial({
       uniforms: wU, defines: fft ? { FFT: 1 } : {}, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
       vertexShader: ['uniform float uTime, uWaveSc, uSize; uniform vec3 uCam; uniform sampler2D uDepthTex; varying vec3 vW, vN; varying float vCrest, vFade; varying vec2 vSea;',
         '#ifdef FFT\nuniform sampler2D uSeaD0, uSeaD1; uniform vec4 uSeaL;\n#else\n' + GLSL_WAVES + '#endif',
-        'float shoal(vec2 p){ vec2 u = (p + uSize * 0.5) / uSize; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; return 0.16 + 0.84 * smoothstep(1.0, 13.0, 40.0 - texture2D(uDepthTex, u).r * 50.0); }',
+        'float shoal(vec2 p){ vec2 u = (p + uSize * 0.5) / uSize; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; return 0.16 + 0.84 * smoothstep(1.0, 13.0, -texture2D(uDepthTex, u).r); }',
         '#ifdef FFT',
         'void main(){ vec3 p = (modelMatrix * vec4(position, 1.0)).xyz; vSea = p.xz; float r = distance(p, uCam); float sh = shoal(p.xz) * uWaveSc; vFade = sh;',
         '  float f0 = 1.0 - smoothstep(900.0, 3000.0, r), f1 = 1.0 - smoothstep(50.0, 200.0, r);',
@@ -385,8 +423,8 @@
         '  vec3 d = pfWave(p.xz, uTime, uWaveSc * fade, n, cr); p += d; vW = p; vN = n; vCrest = cr;',
         '  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }',
         '#endif'].join('\n'),
-      fragmentShader: [SKY_FN, MED,
-        'uniform float uTime, uFogD, uUnder, uSize, uLight, uStorm; uniform vec3 uCam, uDeep, uShallow, uFogC; uniform sampler2D uDepthTex, uNrm; uniform samplerCube uEnvC; varying vec3 vW, vN; varying float vCrest, vFade; varying vec2 vSea;',
+      fragmentShader: [MED, PF.SKYMAP, 'uniform sampler2D uA, uB; uniform float uMix; uniform vec3 uSunDir, uSunCol, uAmb; vec3 pfSkyAt(vec3 d, float lod){ vec2 u = skyUV(d); return mix(textureLod(uA, u, lod), textureLod(uB, u, lod), uMix).rgb; }',
+        'uniform float uTime, uUnder, uSize, uLight, uStorm, uWaveK; uniform vec4 uRip[12]; uniform vec3 uCam, uDeep, uShallow; uniform sampler2D uDepthTex, uNrm, uFoam; varying vec3 vW, vN; varying float vCrest, vFade; varying vec2 vSea;',
         '#ifdef FFT\nuniform sampler2D uSeaN0, uSeaN1; uniform vec4 uSeaL;\n#endif',
         'void main(){',
         '  vec3 V = normalize(uCam - vW); float dist = length(uCam - vW);',
@@ -403,72 +441,82 @@
         '  vec2 dn = (nA.xy * 2.0 - 1.0) * 0.55 + (nB.xy * 2.0 - 1.0) * 0.35;',
         '  vec3 N = normalize(vN + vec3(dn.x, 0.0, dn.y) * (0.25 + 0.75 * df)); caps = smoothstep(0.55, 1.0, vCrest * 2.4) * smoothstep(0.5, 0.75, foamN) * 0.5;',
         '#endif',
-        '  vec3 L = uSunDir.y > -0.05 ? uSunDir : uMoonDir; vec3 Lc = uSunDir.y > -0.05 ? uSunCol : vec3(0.5, 0.6, 0.85) * 0.5;',
-        '  vec2 duv = (vW.xz + uSize * 0.5) / uSize; float bed = (duv.x < 0.0 || duv.y < 0.0 || duv.x > 1.0 || duv.y > 1.0) ? -60.0 : texture2D(uDepthTex, duv).r * 50.0 - 40.0;',
+        // rings that run out from anything that touches the surface: strokes, steps, splashes, the Wren
+        '  float ripF = 0.0; if (dist < 90.0) for (int i = 0; i < 12; i++) { vec4 q = uRip[i]; float ag = uTime - q.z; if (q.w <= 0.0 || ag < 0.0 || ag > 5.0) continue; vec2 o = vW.xz - q.xy; float d = length(o), fr = ag * 1.35 + 0.15, w = d - fr, sp2 = 0.12 + ag * 0.22; if (abs(w) > sp2 * 3.5) continue; float e = exp(-w * w / (sp2 * sp2)) * q.w * exp(-ag * 0.75) / (0.7 + d * 0.35); N.xz += o / max(d, 0.05) * cos(w * (9.0 - ag)) * e * 0.38; ripF += e * (1.0 - smoothstep(0.0, 0.8, ag)) * 0.5; } N = normalize(N);',
+        '  vec3 L = uSunDir, Lc = uSunCol;',
+        '  vec2 duv = (vW.xz + uSize * 0.5) / uSize; float bed = (duv.x < 0.0 || duv.y < 0.0 || duv.x > 1.0 || duv.y > 1.0) ? -60.0 : texture2D(uDepthTex, duv).r;',
         '  float wd = max(vW.y - bed, 0.0);',
         '  if (gl_FrontFacing) {',
         '    float ndv = max(dot(N, V), 0.0); float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0); fres *= mix(1.0, 0.72, smoothstep(200.0, 2000.0, dist));',
-        '    vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R); vec3 sky = min(textureCube(uEnvC, vec3(R.x, R.y, R.z)).rgb, vec3(2.5));',
-        '    vec3 body = mix(uShallow, uDeep, 1.0 - exp(-wd * 0.085)) * uLight;',
+        '    vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R); vec3 sky = min(pfSkyAt(R, 0.0), vec3(6.0));',
+        '    vec3 E = uAmb + Lc * max(L.y, 0.0) * 0.55; vec3 body = mix(uShallow, uDeep, 1.0 - exp(-wd * vec3(0.30, 0.075, 0.060))) * E;',
         '    float sss = pow(max(dot(V, -normalize(L + N * 0.35)), 0.0), 3.0) * (0.35 + vCrest * 1.6) + max(vCrest, 0.0) * 0.16 * ndv;',
-        '    body += uShallow * sss * uLight * 0.9;',
+        '    body += uShallow * sss * E * 0.8;',
         '    vec3 col = mix(body, sky, fres);',
-        '    float sp = max(dot(R, L), 0.0), ex = mix(520.0, 90.0, smoothstep(10.0, 900.0, dist)); col += Lc * (pow(sp, ex) * mix(12.0, 2.2, smoothstep(10.0, 900.0, dist)) + pow(sp, 40.0) * 0.18) * smoothstep(-0.04, 0.06, L.y) * (1.0 - uStorm * 0.8);',
-        '    float lap = sin(uTime * 0.8 + vW.x * 0.11 + vW.z * 0.07) * 0.5; float shore = 1.0 - smoothstep(0.0, 1.7 + lap, wd); float line = smoothstep(0.35, 0.0, abs(wd - 2.2 - lap)) * 0.5;',
-        '    float foam = smoothstep(0.42, 0.72, foamN + shore * 0.55) * shore + line * smoothstep(0.45, 0.62, foamN);',
-        '    foam = clamp(max(foam, caps), 0.0, 1.0); col = mix(col, vec3(0.93, 0.97, 0.98) * (uLight * 0.85 + 0.12), foam * 0.88);',
+        '    float sp = max(dot(R, L), 0.0), ex = mix(520.0, 90.0, smoothstep(10.0, 900.0, dist)); col += Lc * (pow(sp, ex) * mix(16.0, 3.0, smoothstep(10.0, 900.0, dist)) + pow(sp, 40.0) * 0.10) * (1.0 - uStorm * 0.8);',
+        // breakers: bands of foam that roll in over the last three metres of depth, break up into lace and slide up the sand
+        '    float along = (texture2D(uNrm, vW.xz / 230.0).a - 0.5) * 2.6 + (texture2D(uNrm, vW.xz / 71.0 + 0.3).a - 0.5) * 0.9, ph = wd * (0.42 + 0.22 / (0.5 + wd)) + uTime * 0.19 + along, fr = fract(ph), id = floor(ph);',
+        '    vec2 fu = vW.xz + dn * 1.5; float set = 0.72 + 0.28 * sin(id * 2.4 + texture2D(uNrm, vW.xz / 120.0 + id * 0.37).a * 7.0);',
+        '    float zone = smoothstep(4.4, 1.9, wd) * smoothstep(0.02, 0.35, wd);',
+        '    vec2 f1 = texture2D(uFoam, fu / 9.0 + vec2(0.0, uTime * 0.010)).rg, f2 = texture2D(uFoam, fu.yx / 23.0 - uTime * 0.006).rg; float lc = mix(f1.r, f2.r, 0.35), fine2 = f1.g;',
+        '    float front = exp(-(1.0 - fr) * 16.0), trail = exp(-fr * 3.4), cov = zone * set * (0.45 + 0.55 * uWaveK) * clamp(front * 1.35 + trail * 1.15, 0.0, 1.0);',
+        '    float edge = 0.20 + 0.13 * sin(uTime * 0.42 + along * 5.0), sw = 1.0 - smoothstep(0.0, edge + 0.22, wd); cov = max(cov, sw * (0.38 + 0.47 * smoothstep(0.4, 1.0, sw)));',
+        '    float foam = smoothstep(1.02 - cov, 1.24 - cov, lc) * (0.62 + 0.38 * smoothstep(0.15, 0.7, fine2)) + smoothstep(0.72, 1.0, cov) * 0.7;',
+        '    caps *= 0.35 + 0.65 * smoothstep(0.25, 0.75, lc * 0.6 + fine2 * 0.4);',
+        '    foam = clamp(max(foam, max(caps, ripF * smoothstep(0.2, 0.6, lc))), 0.0, 1.0); col = mix(col, vec3(0.80, 0.83, 0.84) * (uAmb * 1.1 + Lc * (0.25 + 0.75 * max(dot(N, L), 0.0)) * 0.85), foam * 0.88);',
         '    float a = mix(0.40, 0.97, smoothstep(0.3, 13.0, wd / max(V.y, 0.25))); a = max(a, fres);',
         '    a *= mix(0.80, 1.0, smoothstep(5.0, 40.0, dist)); a = max(a, foam);',
-        '    float fog = 1.0 - exp(-uFogD * uFogD * dist * dist); col = mix(col, uFogC, fog);',
+        '    vec3 tr = exp(-uFogD * dist * vec3(0.82, 1.0, 1.22)); float fog = smoothstep(2200.0, 4600.0, dist); vec3 hz = pfSkyAt(normalize(vec3(-V.x, 0.012, -V.z)), 0.0); col = mix(col * tr + hz * (1.0 - tr), hz, fog);',
         '    gl_FragColor = vec4(col, mix(a, 1.0, fog));',
         '  } else {',
         '    vec3 Nd = -N, I = -V; vec3 T = refract(I, Nd, 1.33); float open = step(0.001, dot(T, T));',
         '    float ci = max(dot(I, N), 0.0); float win = open * smoothstep(0.60, 0.74, ci);',
-        '    vec3 above = open > 0.5 ? min(textureCube(uEnvC, normalize(T + vec3(0.0, 0.02, 0.0))).rgb, vec3(3.0)) : vec3(0.0);',
+        '    vec3 above = open > 0.5 ? min(pfSkyAt(normalize(T + vec3(0.0, 0.02, 0.0)), 0.0), vec3(5.0)) : vec3(0.0);',
         '    float g = open * pow(max(dot(normalize(T + 1e-5), L), 0.0), 30.0) * smoothstep(-0.02, 0.05, L.y);',
-        '    vec3 Rd = reflect(I, Nd); vec3 tir = pfMed(vec3(uCam.x, -0.5, uCam.z), normalize(Rd), 40.0) * 1.15 + uPfMedUp * 0.10 * (0.5 + 0.5 * N.x) * uLight;',
+        '    vec3 Rd = reflect(I, Nd); vec3 tir = pfMed(vec3(uCam.x, -0.5, uCam.z), normalize(Rd), 40.0) * 1.15 + uPfMedUp * 0.10 * (0.5 + 0.5 * N.x);',
         '    vec3 col = mix(tir, above * vec3(0.75, 0.97, 1.0) * 1.05 + Lc * g * 3.0, win);',
-        '    col += uPfMedUp * caps * 0.35 * uLight;',
+        '    col += uPfMedUp * caps * 0.35;',
         '    gl_FragColor = vec4(pfFogU(col, vW), 1.0);',
         '  } }'].join('\n')
-    }));
-    water.frustumCulled = false; water.renderOrder = 5; scene.add(water);
+    }), 9, 5200, 14);
+    water.children.forEach(function (m) { m.renderOrder = 5; m.material.userData.lin = true; }); scene.add(water);
 
     /* --- seabed and islands */
-    var tg = new THREE.BufferGeometry(), tp = new Float32Array(P * P * 3), tc = new Float32Array(P * P * 3), ti = [];
-    var col = new THREE.Color(), cA = new THREE.Color();
-    var SAND = new THREE.Color(0xd8c69c), WSAND = new THREE.Color(0xb9a47a), GRASS = new THREE.Color(0x5b7040), GRASS2 = new THREE.Color(0x42613a), ROCK = new THREE.Color(0x857868), DROCK = new THREE.Color(0x5d5a55),
-      SEAG = new THREE.Color(0x6d8443), SILT = new THREE.Color(0x8a8f8c), BASALT = new THREE.Color(0x3a3a40), VENT = new THREE.Color(0x4a3a36), REEFB = new THREE.Color(0xc9b48e), KELPB = new THREE.Color(0x7a7458), CLIFF = new THREE.Color(0x9a948a);
-    for (var j = 0; j < P; j++) for (var i = 0; i < P; i++) {
-      var k = j * P + i, x = -HALF + i * STEP, z = -HALF + j * STEP, h = H[k];
-      tp[k * 3] = x; tp[k * 3 + 1] = h; tp[k * 3 + 2] = z;
-      var hx = H[j * P + Math.min(N, i + 1)] - H[j * P + Math.max(0, i - 1)], hz = H[Math.min(N, j + 1) * P + i] - H[Math.max(0, j - 1) * P + i];
-      var slope = Math.hypot(hx, hz) / (2 * STEP), n1 = K.fbm2(x * 0.04, z * 0.04, 3), n2 = K.noise2(x * 0.17, z * 0.17);
-      var wet = ss(1.1, 0.2, h) * ss(-1.5, -0.2, h);
-      if (h > 0.2) {
-        var g = ss(1.0, 2.6, h) * (1 - ss(0.45, 0.8, slope));
-        col.copy(SAND).lerp(GRASS, g).lerp(GRASS2, g * ss(0.4, 0.7, n1));
-        col.lerp(L[k] === 2 ? CLIFF : ROCK, ss(0.55, 0.95, slope) * (L[k] === 2 ? 1 : 0.9));
-        if (L[k] === 2 && h > 6) col.lerp(CLIFF, 0.6 + 0.3 * n2);
-        var dp = ss(0.2, 1.2, h) * 0.95 + 1; col.setRGB(Math.pow(col.r, dp), Math.pow(col.g, dp), Math.pow(col.b, dp));   // full sun on land: deeper albedo than the seabed needs
-      } else {
-        var zn = Z[k];
-        col.copy(SAND).lerp(WSAND, ss(-1, -8, h) * 0.4);
-        if (zn === 1) col.lerp(REEFB, 0.5);
+    var tp = [], tn = [], tc = [], tg4 = [], ti = [], at = new Int32Array((N * SUB + 1) * (N * SUB + 1)).fill(-1), W = N * SUB + 1, FS = STEP / SUB;
+    var col = new THREE.Color(), wh = new THREE.Color(1, 1, 1), SEAG = new THREE.Color(0.52, 0.70, 0.42), KELPB = new THREE.Color(0.62, 0.64, 0.48), SILT = new THREE.Color(0.66, 0.74, 0.86), BASALT = new THREE.Color(0.30, 0.32, 0.38), VENT = new THREE.Color(0.40, 0.31, 0.28), REEFB = new THREE.Color(0.97, 0.95, 0.90);
+    // one point of the ground; "flat" points sit on the straight edge shared with a coarse neighbour, so no crack can open
+    var vert = function (a, b, flat) {
+      var id = b * W + a; if (at[id] >= 0) return at[id];
+      var x = -HALF + a * FS, z = -HALF + b * FS, i = Math.min(N - 1, Math.floor(a / SUB)), j = Math.min(N - 1, Math.floor(b / SUB)), h, big = a % SUB === 0 && b % SUB === 0;
+      if (big && !(FINE[j * N + i] || FINE[j * N + Math.max(0, i - 1)] || FINE[Math.max(0, j - 1) * N + i] || FINE[Math.max(0, j - 1) * N + Math.max(0, i - 1)])) h = H[(b / SUB) * P + a / SUB];
+      else if (flat) { var u = a / SUB - i, v = b / SUB - j, h0 = H[j * P + i]; h = u > 0 ? h0 + (H[j * P + i + 1] - h0) * u : h0 + (H[(j + 1) * P + i] - h0) * v; }
+      else if (big) h = H[(b / SUB) * P + a / SUB];
+      else h = PF.height(x, z);
+      var e = FINE[j * N + i] ? 1.3 : STEP, hx = (PF.height(x + e, z) - PF.height(x - e, z)) / (2 * e), hz = (PF.height(x, z + e) - PF.height(x, z - e)) / (2 * e); if (Math.abs(x) > HALF - 8 || Math.abs(z) > HALF - 8) hx = hz = 0;
+      var l = 1 / Math.sqrt(1 + hx * hx + hz * hz), slope = Math.hypot(hx, hz), k = Math.min(N, Math.round(b / SUB)) * P + Math.min(N, Math.round(a / SUB)), zn = Z[k], rk = L[k] === 2 ? 1 : 0;
+      var n1 = K.fbm2(x * 0.04, z * 0.04, 3), n2 = K.noise2(x * 0.17, z * 0.17), g = 0, rub = 0, dark = rk * 0.55, silt = 0;
+      col.copy(wh);
+      if (h > 0.2) { g = ss(1.05, 2.5, h) * (1 - ss(0.5, 0.9, slope)) * (rk ? 0.42 + 0.35 * n1 : 0.62 + 0.5 * n1); }
+      else {
+        if (zn === 1) { col.lerp(REEFB, 0.5); rub = 0.25 + 0.5 * n1 * ss(-1.5, -4, h); } else rub = 0.42 * n1 * ss(-1, -3, h) * (1 - ss(-24, -40, h));
         if (zn === 2) col.lerp(KELPB, 0.55 + n1 * 0.3);
         col.lerp(SEAG, ss(0.52, 0.68, n1) * ss(-3, -6, h) * (1 - ss(-24, -36, h)) * (zn === 0 || zn === 1 ? 1 : 0.4));
-        col.lerp(SILT, ss(-60, -120, h) * 0.7);
-        if (zn === 4) col.lerp(BASALT, 0.75);
-        if (zn === 5) col.lerp(VENT, 0.8);
-        col.lerp(zn >= 4 ? BASALT : DROCK, ss(0.55, 1.1, slope) * 0.85);
+        silt = ss(-60, -120, h); col.lerp(SILT, silt * 0.7);
+        if (zn === 4) { col.lerp(BASALT, 0.75); dark = 1; } if (zn === 5) { col.lerp(VENT, 0.8); dark = 1; }
       }
-      cA.setScalar(0.9 + n2 * 0.2); col.multiply(cA); col.multiplyScalar(1 - wet * 0.28);
-      tc[k * 3] = col.r; tc[k * 3 + 1] = col.g; tc[k * 3 + 2] = col.b;
+      col.multiplyScalar(0.9 + n2 * 0.2);
+      tp.push(x, h, z); tn.push(-hx * l, l, -hz * l); tc.push(col.r, col.g, col.b); tg4.push(g, rub, dark, silt); return (at[id] = tp.length / 3 - 1);
+    };
+    var fineAt = function (i, j) { return i >= 0 && j >= 0 && i < N && j < N && FINE[j * N + i]; };
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      if (!FINE[j * N + i]) { var q0 = vert(i * SUB, j * SUB), q1 = vert((i + 1) * SUB, j * SUB), q2 = vert(i * SUB, (j + 1) * SUB), q3 = vert((i + 1) * SUB, (j + 1) * SUB); ti.push(q0, q2, q1, q1, q2, q3); continue; }
+      var ew = !fineAt(i - 1, j), ee = !fineAt(i + 1, j), en = !fineAt(i, j - 1), es = !fineAt(i, j + 1);
+      var pt = function (a, b) { return vert(i * SUB + a, j * SUB + b, a === 0 && ew || a === SUB && ee || b === 0 && en || b === SUB && es); };
+      for (var b = 0; b < SUB; b++) for (var a = 0; a < SUB; a++) { var v0 = pt(a, b), v1 = pt(a + 1, b), v2 = pt(a, b + 1), v3 = pt(a + 1, b + 1); ti.push(v0, v2, v1, v1, v2, v3); }
     }
-    for (j = 0; j < N; j++) for (i = 0; i < N; i++) { var q0 = j * P + i, q1 = q0 + 1, q2 = q0 + P, q3 = q2 + 1; ti.push(q0, q2, q1, q1, q2, q3); }
-    tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(ti); tg.computeVertexNormals();
-    var ground = new THREE.Mesh(tg, PF.mat({ vertexColors: true, roughness: 0.95, ripple: true, tri: { t: 'sand', s: 4.5, k: 0.9, macro: true, g: 1.28 }, tri2: { t: 'rock', s: 8, lo: 0.55, hi: 0.82 }, tri3: { t: 'grass', s: 3.5 } }));
-    ground.receiveShadow = true; scene.add(ground);
+    var tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); tg.setAttribute('aG', new THREE.Float32BufferAttribute(tg4, 4)); tg.setIndex(new THREE.BufferAttribute(new Uint32Array(ti), 1)); at = tp = tn = tc = tg4 = null; PF.groundTris = ti.length / 3; ti = null;
+    var ground = PF.tiles(tg, PF.mat({ vertexColors: true, roughness: 0.95, ground: true, vhead: 'attribute vec4 aG; varying vec4 vG;\n', vertex: 'vG = aG;' }), 10, HALF, 0);
+    ground.children.forEach(function (m) { m.receiveShadow = true; }); scene.add(ground);
     // a dark floor out to the horizon so the deep never shows a gap
     var abyss = new THREE.Mesh(new THREE.RingGeometry(HALF * 0.98, 6000, 48, 1).rotateX(-Math.PI / 2), PF.mat({ color: 0x40464a, roughness: 1 }));
     abyss.position.y = -262; scene.add(abyss);
@@ -539,16 +587,7 @@
     c.stage.insertPass(uwPass); PF.uwPass = uwPass;
     PF.volume = volumePass(c);
 
-    PF.sky = sky; PF.water = water; PF.ground = ground; PF.skyU = skyU;
-    /* --- image-based lighting: the live sky baked into a prefiltered cube map for reflections */
-    var envScene = new THREE.Scene(), envSky = new THREE.Mesh(sky.geometry, sky.material); envSky.frustumCulled = false; envScene.add(envSky);
-    var cubeRT = envCube, cubeCam = new THREE.CubeCamera(1, 10000, cubeRT);
-    var pmrem = new THREE.PMREMGenerator(c.stage.renderer), envRT = null;
-    PF.bakeEnv = function () {
-      var u = skyU.uUnder.value; skyU.uUnder.value = 0;
-      try { cubeCam.update(c.stage.renderer, envScene); var next = pmrem.fromCubemap(cubeRT.texture); if (envRT) envRT.dispose(); envRT = next; scene.environment = envRT.texture; } catch (e) { }
-      skyU.uUnder.value = u;
-    };
+    PF.water = water; PF.ground = ground;
     /* --- sun shafts: radial blur of the brightest pixels away from the sun (above water) */
     var shaftPass = new THREE.ShaderPass({
       uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uK: { value: 0 }, uAspect: { value: 1.7 }, uCol: { value: new THREE.Color(1, 0.9, 0.75) } },
@@ -557,7 +596,7 @@
         'void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; if (uK < 0.002) { gl_FragColor = vec4(c, 1.0); return; }',
         '  vec2 d = (vUv - uSun) / 40.0 * 0.85; vec2 uv = vUv; float il = 1.0, acc = 0.0;',
         '  float j = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453); uv -= d * j;',
-        '  for (int i = 0; i < 40; i++) { uv -= d; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; float l = max(dot(s, vec3(0.3, 0.59, 0.11)) - 0.95, 0.0); acc += min(l, 4.0) * il; il *= 0.955; }',
+        '  for (int i = 0; i < 40; i++) { uv -= d; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; float l = max(dot(s, vec3(0.3, 0.59, 0.11)) - 1.6, 0.0); acc += min(l, 4.0) * il; il *= 0.955; }',
         '  acc /= 40.0; float fall = 1.0 - smoothstep(0.0, 1.0, length((vUv - uSun) * vec2(uAspect, 1.0)));',
         '  c += uCol * acc * uK * fall * 1.1; gl_FragColor = vec4(c, 1.0); }'].join('\n')
     });
@@ -655,43 +694,42 @@
   };
 
   var camPrev = new THREE.Vector3();
+  // PF.ripple(x, z, strength 0..2): a ring on the water
+  var ripAt = 0; PF.ripple = function (x, z, s) { var u = PF.waterU; if (!u) return; u.uRip.value[ripAt = (ripAt + 1) % 12].set(x, z, u.uTime.value, s); };
   PF.updateSea = function (dt, t, camera, focus) {
     PF.weather.update(dt); env.apply(dt); var wk = PF.weather.k;
-    PF.waveScale = 0.72 + wk * 0.95;
+    PF.waveScale = 0.72 + wk * 1.15;
     if (PF.fft && (camera.position.y > -45 || !PF._fftOnce)) { PF._fftOnce = true; PF.fft.update(dt, camera); }
     var cp = camera.position, wh = PF.waveH(cp.x, cp.z, t), under = cp.y < wh - 0.02;
     env.under = under; env.camDepth = Math.max(0, -cp.y); env.waterAtCam = wh;
     PU.uPfTime.value = t; PU.uPfNight.value = env.night; PU.uPfCaus.value = (1 - env.night) * U.clamp(env.sunI / 1.7, 0, 1);
-    var skyU = PF.skyU, wU = PF.waterU;
-    skyU.uTop.value.copy(env.top); skyU.uHor.value.copy(env.hor); skyU.uSunCol.value.copy(env.sunC).multiplyScalar(Math.min(1.4, env.sunI / 1.4));
-    skyU.uSunDir.value.copy(env.sunDir); skyU.uMoonDir.value.copy(env.sunDir).negate(); skyU.uMoonDir.value.y = Math.abs(skyU.uMoonDir.value.y) * 0.8 + 0.1; skyU.uMoonDir.value.normalize();
-    skyU.uNightK.value = env.night; skyU.uTime.value = t; skyU.uUnder.value = under ? 1 : 0;
-    PF.sky.position.copy(cp); if (PF.fft) PF.water.position.copy(PF.fft.mesh.position);
-    skyU.uCloud.value = 0.14 + wk * 0.86; skyU.uFlash.value = PF.weather.flash * (0.6 + 0.4 * Math.sin(t * 60)); wU.uStorm.value = wk; wU.uWaveSc.value = PF.waveScale;
-    // the medium the camera is in decides the fog
-    var fog = PF.fogC || (PF.fogC = new THREE.Color()), fd;
-    if (under) {
-      var dk = Math.exp(-env.camDepth * 0.022);
-      fog.copy(env.uwFog).multiplyScalar(0.18 + 0.82 * dk);
-      fd = mix(0.0105, 0.018, Math.exp(-env.camDepth * 0.02));   // the deep is clear, just dark
-    } else { fog.copy(env.hor).lerp(env.top, 0.08); fd = 0.00075; }
-    PU.uPfUnder.value = under ? 1 : 0; PU.uPfMedC.value.copy(env.uwFog); PU.uPfMedUp.value.copy(env.shallow).multiplyScalar(0.75 + 0.35 * env.light).multiplyScalar(1 - env.night * 0.75);
-    var sw = PU.uPfSunW.value, Ls = env.sunDir.y > -0.05 ? env.sunDir : skyU.uMoonDir.value; sw.set(Ls.x / 1.33, 0, Ls.z / 1.33); sw.y = Math.sqrt(Math.max(0.1, 1 - sw.x * sw.x - sw.z * sw.z)); sw.normalize();
-    PU.uPfSunC.value.copy(env.sunC).lerp(env.shallow, 0.5).multiplyScalar((1 - env.night) * 0.8 * env.light);
-    c3(PF.scene.fog.color, fog); PF.scene.fog.density = fd;
-    wU.uFogC.value.copy(fog); wU.uFogD.value = fd; skyU.uFogC.value.copy(fog);
-    wU.uTime.value = t; wU.uCam.value.copy(cp); wU.uUnder.value = under ? 1 : 0; wU.uShallow.value.copy(env.shallow); wU.uDeep.value.copy(env.deep); wU.uLight.value = Math.max(0.12, env.light);
-    PF.water.renderOrder = under ? -1 : 5;
-    // lights
-    var sun = PF.sun, lit = env.sunDir.y > -0.05;
-    var L = lit ? env.sunDir : skyU.uMoonDir.value;
-    sun.color.copy(lit ? env.sunC : tmpC.setHex(0x9fb4ff)); sun.intensity = lit ? env.sunI : 0.32;
+    var wU = PF.waterU, A = PF.breathe(t, wk), air = PF.air, y = env.sunDir.y, dk = wk > 0.25 ? (wk - 0.25) / 0.75 : 0, fl = PF.weather.flash * (0.6 + 0.4 * Math.sin(t * 60));
+    if (PF.fft) PF.water.position.copy(PF.fft.mesh.position); wU.uStorm.value = wk; wU.uWaveSc.value = PF.waveScale; wU.uWaveK.value = Math.min(1, 0.45 + wk * 0.6);
+    // by day the sun, after dusk the moon: one light with one shadow, which changes over while both are dim
+    var moonUp = y < -0.045, k = moonUp ? ss(-0.045, -0.16, y) : ss(-0.045, 0.05, y), L = env.keyDir || (env.keyDir = new THREE.Vector3()), n2 = ss(0.03, -0.14, y);
+    if (moonUp) L.set(-env.sunDir.x, Math.abs(y) * 0.8 + 0.2, -env.sunDir.z).normalize(); else L.set(env.sunDir.x, Math.max(y, 0.035), env.sunDir.z).normalize();
+    var sun = PF.sun, shade = 1 - wk * 0.9, amb = A.amb, g = A.lum, dayK = 0.95 - n2 * 0.35, tw = Math.max(n2, ss(0.10, -0.03, y));
+    if (moonUp) sun.color.setRGB(0.56, 0.72, 1); else sun.color.setRGB(A.T[0], A.T[1], A.T[2]); sun.intensity = (moonUp ? 0.34 : 3.1) * k * shade;
     sun.position.set(focus.x + L.x * 300, focus.y + L.y * 300, focus.z + L.z * 300); sun.target.position.copy(focus);
-    PF.hemi.color.copy(env.hs); PF.hemi.groundColor.copy(env.hg); PF.hemi.intensity = env.hemiI * 0.62 + PF.weather.flash * 1.2;
+    PF.hemi.color.setRGB(amb[0] * dayK * 1.05 + 0.02 + tw * 0.03 + fl, amb[1] * dayK + 0.024 + tw * 0.04 + fl, amb[2] * dayK + 0.032 + tw * 0.06 + fl); PF.hemi.groundColor.setRGB(g * 0.50 * dayK + 0.01, g * 0.50 * dayK + 0.012, g * 0.44 * dayK + 0.012); PF.hemi.intensity = 0.95;
+    var hz = A.hor.map(function (h, i) { return h + (g * [0.94, 1, 1.06][i] * 0.95 - h) * dk * 0.75 + fl * 0.25; }), gk = 1 - dk * 0.8;
+    PU.uFogC.value.setRGB(hz[0], hz[1], hz[2]); PU.uFogG.value.setRGB(Math.min(2.2, hz[0] + (A.glow[0] - hz[0]) * gk), Math.min(2.2, hz[1] + (A.glow[1] - hz[1]) * gk), Math.min(2.2, hz[2] + (A.glow[2] - hz[2]) * gk)); PU.uFogS.value.copy(L);
+    var fd = PU.uFogD.value = 0.00026 + ss(0.3, 0.02, Math.abs(y)) * 0.00022 + wk * 0.0010;
+    var lit = moonUp ? [0.0715 * k, 0.0936 * k, 0.13 * k] : (y < 0.05 ? PF.sunTint(Math.max(0.012, y + 0.05)).map(function (x) { return x * 2.2 * ss(-0.10, 0.02, y); }) : A.T.map(function (x) { return x * 2.6; }));
+    air.set({ sun: env.sunDir, moon: n2, cover: 0.27 + wk * 0.55, dark: dk * 1.15, light: lit, amb: amb.map(function (a) { return a * 1.15 + 0.003; }), flash: fl, disc: A.T.map(function (x) { return x * ss(-0.02, 0.02, y) * (1 - dk); }), ground: [g * 0.10, g * 0.17, g * 0.20] });
+    air.S.uUnder.value = under ? 1 : 0; air.update(dt, t, camera);
+    wU.uSunDir.value.copy(L); wU.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity); wU.uAmb.value.setRGB(amb[0] + fl, amb[1] + fl, amb[2] + fl);
+    // the water as a medium: its colours are display colours in KEYS, linear light from here on
+    PU.uPfUnder.value = under ? 1 : 0; lin(PU.uPfMedC.value.copy(env.uwFog)); lin(PU.uPfMedUp.value.copy(env.shallow).multiplyScalar(0.75 + 0.35 * env.light).multiplyScalar(1 - env.night * 0.75));
+    var sw = PU.uPfSunW.value; sw.set(L.x / 1.33, 0, L.z / 1.33); sw.y = Math.sqrt(Math.max(0.1, 1 - sw.x * sw.x - sw.z * sw.z)); sw.normalize();
+    lin(PU.uPfSunC.value.copy(env.sunC).lerp(env.shallow, 0.5).multiplyScalar((1 - env.night) * 0.8 * env.light));
+    var fog = PF.scene.fog; if (under) { fog.color.copy(env.uwFog).multiplyScalar(0.18 + 0.82 * Math.exp(-env.camDepth * 0.022)); fog.density = mix(0.0105, 0.018, Math.exp(-env.camDepth * 0.02)); } else { fog.color.setRGB(Math.pow(hz[0], 0.4545), Math.pow(hz[1], 0.4545), Math.pow(hz[2], 0.4545)); fog.density = fd; }
+    wU.uTime.value = t; wU.uCam.value.copy(cp); wU.uUnder.value = under ? 1 : 0; lin(wU.uShallow.value.copy(env.shallow)); lin(wU.uDeep.value.copy(env.deep)); wU.uLight.value = Math.max(0.12, env.light);
+    PF.water.children.forEach(function (m) { m.renderOrder = under ? -1 : 5; }); PF.updateFar(cp, under);
     // god rays and marine snow only exist below the surface
     var rk = under ? (1 - ss(10, 45, env.camDepth)) * (1 - env.night) * U.clamp(env.sunI / 1.6, 0, 1) : 0;
     var vol = PF.volume, cards = !vol || vol.ok === false;
-    if (vol) { vol.u.uTime.value = t; vol.u.uK.value = K.damp(vol.u.uK.value, under ? (1 - ss(25, 95, env.camDepth)) * (1 - env.night) * U.clamp(env.sunI / 1.6, 0, 1) : 0, 4, dt); vol.u.uCol.value.copy(env.shallow).lerp(tmpC.setHex(0xffffff), 0.35); if (!under) vol.u.uLk.value = 0; }
+    if (vol) { vol.u.uTime.value = t; vol.u.uK.value = K.damp(vol.u.uK.value, under ? (1 - ss(25, 95, env.camDepth)) * (1 - env.night) * U.clamp(env.sunI / 1.6, 0, 1) : 0, 4, dt); lin(vol.u.uCol.value.copy(env.shallow).lerp(tmpC.setHex(0xffffff), 0.35)); if (!under) vol.u.uLk.value = 0; }
     PF.rayU.uK.value = K.damp(PF.rayU.uK.value, cards ? rk : 0, 3, dt); PF.rays.visible = PF.rayU.uK.value > 0.004; PF.rayU.uCam.value.copy(cp); PF.rayU.uTime.value = t;
     var rf = V3.copy(L).multiplyScalar(-1); PF.rayU.uTilt.value.set(-L.x * 0.35, -L.z * 0.35);
     PF.rayU.uCol.value.copy(env.shallow).lerp(tmpC.setHex(0xffffff), 0.45);
@@ -700,14 +738,22 @@
     var up = PF.uwPass.uniforms; up.uUnder.value = K.damp(up.uUnder.value, under ? 1 : 0, 10, dt); up.uTime.value = t; up.uDark.value = U.clamp(env.camDepth / 120, 0, 0.55);
     // waterline across the lens when the camera sits right at the surface
     up.uLine.value = Math.abs(cp.y - wh) < 0.35 ? 0.5 + (cp.y - wh) * 0.8 : -2;
-    PF._envT = (PF._envT || 0) - dt; if (PF._envT <= 0 && PF.bakeEnv) { PF._envT = 3; PF.bakeEnv(); }
     var sp = PF.shaftPass; if (sp) {
       var sv = V3.copy(env.sunDir).multiplyScalar(4000).add(cp).project(camera), on = !under && env.sunDir.y > -0.02 && sv.z < 1 && Math.abs(sv.x) < 1.6 && Math.abs(sv.y) < 1.6;
       sp.uniforms.uSun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
       sp.uniforms.uK.value = K.damp(sp.uniforms.uK.value, on ? (1 - env.night) * 0.9 : 0, 4, dt);
       sp.uniforms.uCol.value.copy(env.sunC);
     }
-    camPrev.copy(cp);
+    PF.updateFlocks(camera); camPrev.copy(cp);
   };
-  function c3(a, b) { a.copy(b); }
+  function lin(c) { c.r = Math.pow(Math.max(0, c.r), 2.2); c.g = Math.pow(Math.max(0, c.g), 2.2); c.b = Math.pow(Math.max(0, c.b), 2.2); return c; }
+  /* the colours of the air right now: sun tint T, sky overhead, horizon, glow around the sun, mean light */
+  var airNow = null, airAt = -9;
+  PF.breathe = function (t, wk) {
+    if (airNow && Math.abs(t - airAt) < 0.4) return airNow; airAt = t; var d = env.sunDir, n = ss(0.03, -0.14, d.y), V = function (x, y, z) { return new THREE.Vector3(x, y, z).normalize(); }, mn = V(-d.x, Math.abs(d.y) + 0.2, d.z);
+    var tw = ss(-0.34, -0.10, d.y) * (1 - ss(-0.06, 0.10, d.y));   // twilight: the high air still catches the sun after it has set
+    function sk(v) { var a = PF.atmo(v, d), m = PF.atmo(v, mn, [0.55, 0.72, 1]); return a.map(function (x, i) { return x + (m[i] * 0.034 + [0.0022, 0.0034, 0.0075][i]) * n + [0.026, 0.036, 0.070][i] * tw; }); }
+    var z = sk(V(0, 1, 0)), h = sk(V(-d.z, 0.05, d.x)), b = sk(V(-d.x, 0.08, -d.z)), hor = h.map(function (x, i) { return x * 0.6 + b[i] * 0.4; }), amb = z.map(function (q, i) { return q * 0.55 + hor[i] * 0.45; });
+    return (airNow = { T: PF.sunTint(Math.max(d.y, -0.02)), hor: hor, glow: sk(V(d.x, 0.06, d.z)), amb: amb, lum: amb[0] * 0.3 + amb[1] * 0.55 + amb[2] * 0.15 });
+  };
 })();

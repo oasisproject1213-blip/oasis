@@ -40,3 +40,12 @@ Expedition chain: FIRST DIVE -> THE CODEX -> SALVAGE -> REFIT -> THE DEEP (find 
 - Easy by default: raiders do little damage, the Kestrel and the Wren repair themselves, broadsides and darts help the aim. Darts and cannon never hurt animals.
 - Never add, remove or hide a light at run time: three then rebuilds every shader and the game freezes for a moment. Glowing places register with `PF.siteLight` and share one real light; the diver's lamp stays in the scene.
 - Fish are packed each frame into a detailed mesh (under 18 m) and a light one.
+
+## Transformation (2026-12-28)
+- New files: `pf/sky.js` (physically based sky with clouds, painted into a panorama a strip at a time; a jump in time repaints it at once), `pf/scan.js` + `scan-data-*` (photo-scanned surfaces in one texture array; layer names in `PF_SCAN.names`), `pf/props.js` + `props-data-*` (scanned models: `PF.Props.put` for many, `.mesh` for one that moves; `PF.flock` shows only what is in view), `pf/places.js` (Gannet Rock, Drowned Gate, Fathom Station, vents, trench), `pf/houses.js` (`PF.cottage`), `pf/grass.js`, `pf/shore.js` (rocks, driftwood, trees, harbour goods, tall ships at anchor), `pf/people.js` + `people-data.js` (`PF.post({kind, at, ry, clip, say, path, parent})` places a person; a pool of 14 bodies serves every post), `pf/speed.js` (FSR rebuild of a smaller picture on slow computers, repeated GL settings skipped).
+- The picture is worked out in linear light. `PF.mat` and `PF.linearScene` handle colours; give colours as display colours as before.
+- Water: `PF.ripple(x, z, strength)` puts a ring on the sea; the shader keeps the last 12. Surf and swash use `PF.foamTex`.
+- Swimming: the body glides between kicks, is carried by the swell near the surface, floats up when shallow and keeps its depth below 5 m. Wading is slower the deeper you stand. `diver.onWater(kind, k)` tells main.js about plunges, strokes, steps and climbing out.
+- Keep-clear areas for scattered things: `PF.shoreClear` and `PF.bare` (`{x, z, r}`).
+- Never share one material between instanced and plain meshes (`P.mat(kind, plain)`).
+- Credits and licences: `CREDITS.md`.

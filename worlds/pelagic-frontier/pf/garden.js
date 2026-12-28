@@ -35,6 +35,7 @@
     for (i = 0; i < p.count; i++) { var v = k[i], l = Math.hypot(v[0], v[1], v[2]) || 1; n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
     return g;
   }
+  PF.smoothGeo = smooth;
   G.smooth = smooth;
   /* fn(x, y, z) -> grey or [r,g,b] multiplier (may pass 1) */
   function shade(g, fn) { var p = g.attributes.position, c = g.attributes.color; for (var i = 0; i < p.count; i++) { var v = fn(p.getX(i), p.getY(i), p.getZ(i), i); if (v.length) c.setXYZ(i, v[0], v[1], v[2]); else c.setXYZ(i, v, v, v); } return g; }

@@ -26,12 +26,14 @@
     wood: { tri: { t: 'wood', s: 2.2, k: 1 }, roughness: 0.85 }, thatch: { tri: { t: 'thatch', s: 1.4, k: 1, g: 1.35 }, roughness: 0.95 },
     paint: { tri: { t: 'plaster', s: 2.6, k: 0.8 }, roughness: 0.7 }, metal: { tri: { t: 'panel', s: 3, k: 0.7, g: 1.15 }, roughness: 0.38, metalness: 0.45 },
     rust: { tri: { t: 'rust', s: 4.5, k: 1, g: 1.2 }, roughness: 0.9, metalness: 0.2 }, stone: { tri: { t: 'stone', s: 4, k: 1 }, roughness: 0.9 },
-    rock: { tri: { t: 'rock', s: 5, k: 1 }, roughness: 0.95 }, plain: {}, glow: {}
+    rock: { tri: { t: 'rock', s: 5, k: 1 }, roughness: 0.95 }, plain: {}, glow: {},
+    board: { tri: { t: 'board', s: 2.4, k: 1 }, roughness: 0.8 }, corr: { tri: { t: 'corr', s: 1.8, k: 1 }, roughness: 0.5, metalness: 0.5 }, blocks: { tri: { t: 'blocks', s: 3, k: 1 }, roughness: 0.9 }, sail: { tri: { t: 'sail', s: 2.4, k: 1 }, roughness: 0.9 },
+    pane: { pane: true, roughness: 0.06, metalness: 0, color: 0xffffff }
   };
   PF.PRE = PRE;
   function merged(items, op) {
     op = op || {}; var groups = {}, g = new THREE.Group();
-    items.forEach(function (it) { var k = it.emissive > 0 ? 'glow' : (it.m || op.m || 'plain'); (groups[k] = groups[k] || []).push(it); });
+    items.forEach(function (it) { var k = it.emissive > 0 && it.m !== 'pane' ? 'glow' : (it.m || op.m || 'plain'); (groups[k] = groups[k] || []).push(it); });
     Object.keys(groups).forEach(function (k) {
       var o = Object.assign({ merged: true, roughness: 0.8 }, op, PRE[k]); delete o.m;
       var m = new THREE.Mesh(K.merge(groups[k]), PF.mat(o)); m.castShadow = k !== 'glow'; m.receiveShadow = true; g.add(m);
@@ -48,22 +50,14 @@
     }
     return g;
   };
-  /* instanced scatter. list: [{x,y,z,ry,rx,rz,s,sy,color}] */
-  var M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P3 = new V3(), SC = new V3(), C = new THREE.Color();
+  /* scatter: many copies of one shape. list: [{x,y,z,ry,rx,rz,s,sy,color}] */
   function inst(geo, mat, list, o) {
-    o = o || {};
-    var m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
-    list.forEach(function (it, i) {
-      E.set(it.rx || 0, it.ry || 0, it.rz || 0); if (it.q) Q.copy(it.q); else Q.setFromEuler(E); P3.set(it.x, it.y, it.z); SC.set(it.s || 1, it.sy || it.s || 1, it.sz || it.s || 1);
-      M4.compose(P3, Q, SC); m.setMatrixAt(i, M4); if (it.color != null) { C.set(it.color); if (it.cv) C.offsetHSL(0, 0, it.cv); m.setColorAt(i, C); }
-    });
-    m.count = list.length; m.castShadow = !!o.cast; m.receiveShadow = o.receive !== false; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    m.frustumCulled = false;   // r128 culls instanced meshes by the base geometry only
-    // AAA perf pass: far instances draw a decimated copy (kit K.decimate), and small props stop drawing past ~220 m
-    // (deep in the fog either way). Both distances scale with the graphics tier.
-    if (OASIS.Kit.instLOD) OASIS.Kit.instLOD(m, { far: o.far || 220, dist: o.lodDist === 0 ? 0 : o.lodDist || 45, keep: o.keep });
-    PF.scene.add(m); return m;
+    o = o || {}; var far = o.far || 220, near = o.lodDist === 0 ? 0 : o.lodDist || 45, lv = [];
+    // far copies draw a lighter version, and small things stop where the water hides them anyway
+    if (near && geo.attributes.position.count > 300) { var c = inst.lo.get(geo); if (!c) inst.lo.set(geo, c = K.decimate(geo, o.keep || 0.25)); if (c && c !== geo && c.attributes.position.count < geo.attributes.position.count * 0.8) lv = [{ geo: geo, to: near }, { geo: c, to: far }]; }
+    return PF.flock(lv.length ? lv : [{ geo: geo, to: far }], mat, list, o);
   }
+  inst.lo = new Map();
   PF.inst = inst;
   function pick(r, arr) { return arr[Math.floor(r() * arr.length)]; }
   function nightGlow(m, k) {   // instanced colour gently fluoresces at night
@@ -84,16 +78,36 @@
   function kelpStem() { var stem = new THREE.CylinderGeometry(0.03, 0.055, 1, 6, 14); stem.translate(0, 0.5, 0); return stem;
   }
   function rockGeo(seed) { var g = new THREE.IcosahedronGeometry(1, 7); displace(g, 0.55, 1.1, seed); displace(g, 0.18, 3.7, seed + 5); var p = g.attributes.position; for (var i = 0; i < p.count; i++) if (p.getY(i) < -0.35) p.setY(i, -0.35 + (p.getY(i) + 0.35) * 0.3); return PF.Garden.smooth(g); }
+  /* a coconut palm: a ringed trunk that swells at the foot and leans toward the light, and a crown of arching fronds in
+     three ages (young ones upright, full ones arching, old ones hanging dry). Each frond is two folded rows of leaflets. */
   function palmGeo(part) {
-    var items = [], fr = [], r = K.rng(41), x = 0, y = 0, z = 0, lean = 0.22;
-    for (var i = 0; i < 9; i++) { var h = 1.0; var g = cyl(0.17 - i * 0.008, 0.19 - i * 0.008, h + 0.05, 12); g.translate(0, h / 2, 0); items.push({ geo: X(g, x, y, z, 0, 0, -lean * i / 9), color: i % 2 ? 0x8a6a48 : 0x7a5c3e }); x += Math.sin(lean * i / 9) * h; y += Math.cos(lean * i / 9) * h; }
-    for (var f = 0; f < 9; f++) {
-      var a = f / 9 * PI * 2 + r() * 0.3, fg = new THREE.PlaneGeometry(4.2, 1.5, 12, 2); fg.translate(2.1, 0, 0);
-      var pp = fg.attributes.position; for (var j = 0; j < pp.count; j++) { var fx = pp.getX(j), w = 1 - fx / 4.4; pp.setZ(j, pp.getY(j) * w); pp.setY(j, -fx * fx * 0.07 + Math.abs(pp.getY(j)) * 0.35 * w); }
-      fg.computeVertexNormals(); fr.push({ geo: X(fg, x, y, z, 0, a, 0.18), color: f % 2 ? 0x4f8a2e : 0x3f7a28 });
+    var r = K.rng(41), x = 0, y = 0, z = 0, H = 8.2, seg = 26, ring = 12, i, j, a;
+    var cx = function (t) { return 1.9 * t * t * (1.6 - 0.6 * t); };
+    if (part === 'trunk') {
+      var pos = [], col = [], ix = [];
+      for (i = 0; i <= seg; i++) { var t = i / seg, rad = (0.155 + 0.17 * Math.exp(-t * 9) + 0.02 * (1 - t)) * (1 + 0.05 * (i % 2)); for (j = 0; j <= ring; j++) { a = j / ring * PI * 2; pos.push(cx(t) + Math.cos(a) * rad, t * H - (i ? 0 : 0.5), Math.sin(a) * rad); var c = 0.44 + 0.08 * (i % 2) + 0.05 * r(); col.push(c, c * 0.93, c * 0.84); } }
+      for (i = 0; i < seg; i++) for (j = 0; j < ring; j++) { var p0 = i * (ring + 1) + j, p1 = p0 + ring + 1; ix.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
+      var tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); tg.setIndex(ix); tg.computeVertexNormals(); tg.setAttribute('emissive', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1));
+      return tg;
     }
-    for (var c = 0; c < 4; c++) items.push({ geo: X(new THREE.SphereGeometry(0.17, 10, 8), x + Math.cos(c * 1.6) * 0.25, y - 0.25, z + Math.sin(c * 1.6) * 0.25), color: 0x5a4a20 });
-    return K.merge(part === 'fronds' ? fr : items);
+    x = cx(1); y = H; var P = [], N = [], Ux = [], Cl = [], Ix = [], n = 27, S = 11;
+    for (var f = 0; f < n; f++) {
+      var age = f / (n - 1), az = f * 2.39996 + r() * 0.3, el = 1.25 - age * 1.75 + (r() - 0.5) * 0.16, L = (3.5 + 1.1 * Math.sin(Math.min(1, age * 1.5) * PI * 0.6)) * (0.92 + r() * 0.16), bend = 0.75 + age * 0.55 + r() * 0.25, tw = (r() - 0.5) * 0.7, dry = age > 0.88 ? 1 : 0, w0 = dry ? 0.42 : 0.62;
+      var px = 0.12, py = 0, base = P.length / 3, dx = Math.cos(az), dz = Math.sin(az);
+      for (i = 0; i <= S; i++) {
+        var u = i / S, an = el - bend * u * u * 1.35, wd = w0 * (0.35 + 0.65 * Math.sin(Math.min(1, u * 1.12 + 0.12) * PI * 0.86)), fold = 0.55 + 0.5 * u + (dry ? 0.5 : 0), roll = tw * u;
+        if (i) { px += Math.cos(an) * L / S; py += Math.sin(an) * L / S; }
+        var ux = -Math.sin(an), uy = Math.cos(an);                     // up, across the rib
+        for (j = -1; j <= 1; j++) {
+          var sx = j * wd * Math.cos(fold - j * roll), sy = -Math.abs(j) * wd * Math.sin(fold - j * roll);
+          P.push(x + dx * (px + ux * sy) - dz * sx, y + py + uy * sy, z + dz * (px + ux * sy) + dx * sx); Ux.push(u, j * 0.5 + 0.5);
+          var g = dry ? [0.62, 0.50, 0.30] : PF.mixC([0.30, 0.44, 0.15], [0.52, 0.60, 0.22], r() * 0.35 + (1 - age) * 0.45); Cl.push(g[0], g[1], g[2]);
+          var nx = dx * ux * 0.6 - dz * j * 0.5, nz = dz * ux * 0.6 + dx * j * 0.5; N.push(nx, 0.85, nz);
+        }
+      }
+      for (i = 0; i < S; i++) { var b = base + i * 3; Ix.push(b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5); }
+    }
+    var fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(Ux, 2)); fg.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3)); fg.setAttribute('emissive', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3), 1)); fg.setIndex(Ix); return fg;
   }
 
   /* ---------------------------------------------------------------- scatter nature */
@@ -116,15 +130,15 @@
     var UP = new V3(0, 1, 0), tq = new THREE.Quaternion();
     function onSurface(r, pos, nrm, s) { nrm.lerp(UP, 0.35).normalize(); return { x: pos.x - nrm.x * 0.05, y: pos.y - nrm.y * 0.05, z: pos.z - nrm.z * 0.05, q: new THREE.Quaternion().setFromUnitVectors(UP, nrm).multiply(tq.setFromAxisAngle(UP, r() * 6.28)), s: s, color: pick(r, REEF), cv: (r() - 0.5) * 0.14 }; }
     // coral heads: limestone towers completely grown over
-    var hg = [PF.Garden.geo.head(3), PF.Garden.geo.head(11), PF.Garden.geo.head(23)], hr = K.rng(808), heads = PF.Garden.heads, crateSpots = crateList();
+    var hn = ['boulder4', 'boulder3', 'stone3'], hk = hn.map(function (n) { var q = PF.Props.info(n).sz; return [2 / q[0], 1.55 / q[1], 2 / q[2]]; }), hg = hn.map(function (n) { return PF.Props.geo(n, 0); }), hr = K.rng(808), heads = PF.Garden.heads, crateSpots = crateList();
     [[S.reef.x, S.reef.z, 150, 260, 46], [S.haven.x + 60, S.haven.z - 40, 190, 160, 18], [S.gull.x, S.gull.z, 55, 60, 7], [S.maiden.x, S.maiden.z, 70, 60, 6], [S.hole.x, S.hole.z, 100, 80, 10]].forEach(function (Z) {
       for (var i = 0, n = 0; i < Z[3] && n < Z[4]; i++) {
         var a = hr() * PI * 2, d = Math.sqrt(hr()) * Z[2], x = Z[0] + Math.cos(a) * d, z = Z[1] + Math.sin(a) * d, h = PF.height(x, z), s = 1.6 + Math.pow(hr(), 1.6) * 3.6; s = Math.min(s, (-h - 2.2) / 1.35);
         if (s < 1.3 || h < -44 || PF.normalY(x, z) < 0.7 || Math.abs(z - (S.haven.z - 14)) < 16 && x > S.haven.x && x < S.haven.x + 210) continue;
         if (Z[0] === S.hole.x && Math.hypot(x - Z[0], z - Z[1]) < 56 || Z[0] === S.gull.x && d < 16 || Z[0] === S.maiden.x && d < 40) continue;
         if (heads.some(function (q) { return Math.hypot(q.x - x, q.z - z) < (q.r + s) * 1.35; }) || crateSpots.some(function (q) { return Math.hypot(q.x - x, q.z - z) < s * 1.5 + 2; })) continue;
-        n++; var kind = Math.floor(hr() * 3), sy = s * (0.8 + hr() * 0.5), ry = hr() * 6.28, H = { x: x, y: h + sy * 0.28, z: z, r: s, ry: ry, s: s, sy: sy, k: kind, corals: [] }; heads.push(H);
-        var tm = new THREE.Mesh(hg[kind]); tm.position.set(x, H.y, z); tm.rotation.y = ry; tm.scale.set(s, sy, s);
+        n++; var kind = Math.floor(hr() * 3), sy = s * (0.8 + hr() * 0.5), ry = hr() * 6.28, H = { x: x, y: h - sy * 0.22, z: z, r: s, ry: ry, s: s, sy: sy, k: kind, corals: [] }; heads.push(H);
+        var tm = new THREE.Mesh(hg[kind]); tm.position.set(x, H.y, z); tm.rotation.y = ry; tm.scale.set(s * hk[kind][0], sy * hk[kind][1], s * hk[kind][2]);
         PF.Garden.growOn(tm, Math.round(24 + s * s * 7), function (p, nr) { if (p.y > PF.height(p.x, p.z) - 0.1 && p.y < -1.6) H.corals.push(onSurface(hr, p, nr, 0.35 + hr() * 0.55)); }, hr, -0.3);
       }
     });
@@ -132,11 +146,10 @@
       var pts = PF.Garden.clear || [];
       heads.forEach(function (H) {
         if (pts.some(function (q) { return Math.hypot(q.x - H.x, q.z - H.z) < H.r * 1.35 + (q.rad || 2) && Math.abs(q.y - H.y) < H.sy * 1.4 + (q.rad || 2); })) { H.off = true; return; }
-        solid(H.x, H.y, H.z, H.r * 0.92); H.corals.forEach(function (it) { plant(hr, it); }); lists.heads.push(H);
+        solid(H.x, H.y + H.sy * 0.5, H.z, H.r * 0.86); H.corals.forEach(function (it) { plant(hr, it); }); lists.heads.push(H);
       });
       [[PF.Garden.maiden, 420, 0.5], [PF.Garden.gull, 240, 0.4]].forEach(function (W) { if (W[0]) W[0].forEach(function (o) { PF.Garden.growOn(o, W[1] / W[0].length, function (p, nr) { if (p.y > PF.height(p.x, p.z) + 0.1) plant(hr, onSurface(hr, p, nr, W[2] * (0.5 + hr() * 0.9))); }, hr, 0.35); }); });
-      var headM = PF.mat({ merged: true, glow: 0, roughness: 0.95, tri: { t: 'rock', s: 2.2, k: 1, g: 1.5 } });
-      hg.forEach(function (g, k) { inst(g, headM, lists.heads.filter(function (H) { return H.k === k; }).map(function (H) { return { x: H.x, y: H.y, z: H.z, ry: H.ry, s: H.s, sy: H.sy }; }), { cast: true, far: 260, lodDist: 60 }); });
+      hn.forEach(function (n, k) { PF.Props.put(n, lists.heads.filter(function (H) { return H.k === k; }).map(function (H) { return { x: H.x, y: H.y, z: H.z, ry: H.ry, s: H.s, sx: H.s * hk[k][0], sy: H.sy * hk[k][1], sz: H.s * hk[k][2], color: 0xd8d2c8 }; }), { cast: true, see: 1.6 }); });
       corals();
     };
     // coral gardens: Lumen Reef, the Haven shallows, the Gull wreck, the blue-hole rim
@@ -164,8 +177,8 @@
       tryPlace(I.x, I.z, I.r * 1.2, I.r * 3, function (x, z, h, ny) {
         if (h < 1.3 || ny < 0.82) return;
         if (Math.hypot(x - S.haven.x, z - S.haven.z) < 130) { var aa = Math.atan2(z - S.haven.z, x - S.haven.x); if (Math.abs(PF.angDiff(aa, 0)) < 0.75) return; }   // keep the village clear
-        if (r() < 0.82) lists.palm.push({ x: x, y: h - 0.2, z: z, ry: r() * 6.3, s: 0.8 + r() * 0.5 });
-        else lists.lrock.push({ x: x, y: h, z: z, ry: r() * 6.3, s: 0.4 + r() * 1.2, sy: 0.5, color: 0x8a8070 });
+        if (r() < 0.82 && !I.rock) lists.palm.push({ x: x, y: h - 0.2, z: z, ry: r() * 6.3, s: 0.8 + r() * 0.5 });
+        else if (Math.hypot(x + 89, z - 266) > 13) lists.lrock.push({ x: x, y: h, z: z, ry: r() * 6.3, s: 0.4 + r() * 1.2, sy: 0.5, color: 0x8a8070 });
       });
     });
     var GG = PF.Garden.geo, POLYP = { t: 'polyp', s: 0.4, k: 1, g: 1.3 };
@@ -181,43 +194,27 @@
     inst(grassClump(), PF.mat({ roughness: 0.9, side: THREE.DoubleSide, leaf: 0.5, swell: [0.2, 1.2, 1.0] }), lists.grass, { receive: false });
     inst(GG.kelp(), PF.mat({ merged: true, glow: 0, roughness: 0.6, side: THREE.DoubleSide, swell: [1.5, 0.5, 2.6], leaf: 1.5, near: 2.2, map: PF.TEX.kelp, alphaTest: 0.45 }), lists.kelp, { receive: false, lodDist: 60, keep: 0.6 });
     inst(kelpStem(), PF.mat({ color: 0x7a6a2c, roughness: 0.7, swell: [1.5, 0.5, 2.6], near: 1.2 }), lists.kelp, { receive: false });
-    var rockM = PF.mat({ roughness: 0.95, tri: { t: 'rock', s: 3.5, k: 1, g: 1.25 } });
-    inst(rockGeo(1), rockM, lists.rock.filter(function (x, i) { return i % 2; })); inst(rockGeo(7), rockM, lists.rock.filter(function (x, i) { return !(i % 2); }));
-    inst(rockGeo(4), rockM, lists.lrock, { cast: true, far: 700 });
+    var RK = ['boulder2', 'boulder3', 'boulder4', 'boulder5', 'boulder6', 'stone1', 'stone3', 'stone5'];
+    RK.forEach(function (n, k) { var q = PF.Props.info(n).sz, f = 1.8 / Math.max(q[0], q[2]); PF.Props.put(n, lists.rock.concat(lists.lrock).filter(function (x, i) { return i % RK.length === k; }).map(function (o) { return { x: o.x, y: o.y - o.s * 0.3, z: o.z, ry: o.ry, rx: (o.rx || 0) * 0.5, s: o.s * f, sy: Math.max(o.sy, o.s * 0.6) * f * 1.25, color: o.y < -80 ? 0x8a8c94 : n === 'boulder4' || n === 'boulder3' ? 0xa8b4c4 : 0xe6e2da }; }), { cast: true, far: 420 }); });
     inst(palmGeo('trunk'), PF.mat({ merged: true, glow: 0, roughness: 0.9, sway: 0.012, tri: { t: 'bark', s: 1.2, k: 1 } }), lists.palm, { cast: true, far: 1400, lodDist: 0 });
-    inst(palmGeo('fronds'), PF.mat({ merged: true, glow: 0, roughness: 0.75, side: THREE.DoubleSide, sway: 0.012, map: PF.TEX.leaf, alphaTest: 0.5 }), lists.palm, { cast: true, far: 1400, lodDist: 0 });
-    // island undergrowth: ferns, shrubs and long grass
-    var ferns = [], tufts = [], ir = K.rng(515);
-    PF.ISLES.concat([{ x: S.haven.x, z: S.haven.z, r: 125 }]).forEach(function (I) { for (var i = 0; i < I.r * 70; i++) { var a = ir() * 6.28, d = Math.sqrt(ir()) * I.r * 1.2, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, h = PF.height(x, z); if (h < 1.7 || PF.normalY(x, z) < 0.8) continue; var cl = K.fbm2(x * 0.06, z * 0.06, 2); if (ir() < 0.08 && cl > 0.42) ferns.push({ x: x, y: h - 0.05, z: z, ry: ir() * 6.3, s: 0.28 + ir() * 0.3, color: ir() < 0.5 ? 0xffffff : 0xc8d8a0 }); else if (cl > 0.36) tufts.push({ x: x, y: h - 0.05, z: z, ry: ir() * 6.3, s: 0.55 + ir() * 0.3, sy: 0.35 + ir() * 0.4, color: ir() < 0.6 ? 0x3f6a1c : 0x5a7426, cv: (ir() - 0.5) * 0.08 }); } });
-    var fg = palmGeo('fronds'); fg.computeBoundingBox(); fg.translate(-(fg.boundingBox.min.x + fg.boundingBox.max.x) / 2, -fg.boundingBox.max.y + 1.3, 0);
-    inst(fg, PF.mat({ merged: true, glow: 0, roughness: 0.7, side: THREE.DoubleSide, map: PF.TEX.leaf, alphaTest: 0.5, leaf: 0.6 }), ferns, { cast: true, far: 420, lodDist: 0 });
-    inst(grassClump(), PF.mat({ roughness: 0.9, side: THREE.DoubleSide, leaf: 0.5, swell: [0.1, 1.9, 0.6] }), tufts, { far: 110, lodDist: 0 });
+    inst(palmGeo('fronds'), PF.mat({ merged: true, glow: 0, roughness: 0.55, side: THREE.DoubleSide, sway: 0.012, map: PF.TEX.leaf, alphaTest: 0.42, leaf: 0.9 }), lists.palm, { cast: true, far: 1500, lodDist: 0 });
     PF.kelpList = lists.kelp;
     lists.lrock.forEach(function (it) { solid(it.x, it.y, it.z, it.s * 0.9); });
     lists.rock.forEach(function (it) { if (it.s > 2.5) solid(it.x, it.y, it.z, it.s * 0.8); });
   }
 
   /* ---------------------------------------------------------------- Saltmere Haven */
-  var WOOD = 0x8a6a4a, WOOD2 = 0x6e5238, THATCH = 0xc9a868, PAINT = [0xe8efe8, 0x8fc6c4, 0xe9b08a, 0xf2d9a2, 0x9fb8d8, 0xd88a7a];
+  var WOOD = 0x8c7a66, WOOD2 = 0x6c5e50, THATCH = 0xb09c78, PAINT = [0xe8efe8, 0x8fc6c4, 0xe9b08a, 0xf2d9a2, 0x9fb8d8, 0xd88a7a];
   function stiltHouse(items, x, z, yaw, r, ground) {
     var deckY = 2.6, w = 5.2 + r() * 1.6, d = 5 + r() * 1.4, hw = 3.6 + r() * 0.6, paint = pick(r, PAINT), floors = ground < -0.5 ? 1 : (r() < 0.25 ? 2 : 1);
     function add(g, col, em, mt) { items.push({ geo: X(g, 0, 0, 0, 0, 0, 0).applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)).translate(x, 0, z), color: col, emissive: em || 0, m: mt || 'wood' }); }
     add(X(box(w + 1.6, 0.25, d + 1.6), 0, deckY, 0), WOOD);
     [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]].forEach(function (q) { var py = (deckY + Math.max(ground, -9)) / 2, ph = deckY - Math.max(ground, -9) + 0.5; add(X(cyl(0.16, 0.2, ph, 6), q[0] * (w / 2 + 0.6), py - 0.25, q[1] * (d / 2 + 0.6)), WOOD2); });
-    var wallH = 2.7 * floors;
-    add(X(box(hw * 1.25, wallH, hw), 0, deckY + wallH / 2 + 0.12, 0), paint, 0, 'paint');
-    add(X(box(hw * 1.25 + 0.12, 0.22, hw + 0.12), 0, deckY + 0.2, 0), 0xe8e4da, 0, 'paint'); add(X(box(hw * 1.25 + 0.12, 0.16, hw + 0.12), 0, deckY + wallH + 0.05, 0), 0xe8e4da, 0, 'paint');
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { add(X(box(0.16, wallH, 0.16), q[0] * (hw * 0.625 + 0.02), deckY + wallH / 2 + 0.12, q[1] * (hw / 2 + 0.02)), 0xe8e4da, 0, 'paint'); });
-    // planks
-    add(X(box(0.9, 1.9, 0.08), 0, deckY + 1.05, hw / 2 + 0.03), 0x3a2a20);
-    [-1, 1].forEach(function (sd) { add(X(box(1.0, 0.9, 0.1), sd * hw * 0.38, deckY + 1.6, hw / 2 + 0.02), 0x3a5a6a, 0, 'paint'); add(X(box(1.1, 0.08, 0.25), sd * hw * 0.38, deckY + 1.08, hw / 2 + 0.1), 0xe8e4da, 0, 'paint'); add(X(box(0.8, 0.7, 0.08), sd * hw * 0.38, deckY + 1.6, hw / 2 + 0.06), 0xffc878, 1.2); add(X(box(0.08, 0.7, 0.8), sd * (hw * 0.625 + 0.03), deckY + 1.6 + (floors - 1) * 2.7, 0), 0xffc878, 1.2); });
-    var roof = new THREE.ConeGeometry(hw * 1.05, 2.4, 4, 1, false, PI / 4); roof.scale(1.25, 1, 1);
-    add(X(roof, 0, deckY + wallH + 1.3, 0), THATCH, 0, 'thatch');
-    add(X(new THREE.ConeGeometry(hw * 1.1, 0.3, 4, 1, true, PI / 4).scale(1.25, 1, 1), 0, deckY + wallH + 0.25, 0), 0xa88848, 0, 'thatch');
+    for (var pk = 0; pk < d + 1.5; pk += 0.32) add(X(box(w + 1.62, 0.02, 0.03), 0, deckY + 0.126, -(d + 1.5) / 2 + pk), 0x4e443a);
+    PF.cottage(items, { x: x, y: deckY + 0.12, z: z, yaw: yaw, w: hw * 1.25, d: hw, floors: floors, paint: paint, roof: r() < 0.3 ? 'iron' : 'thatch', r: r });
     // railing
     [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (q) { var L = q[0] ? d + 1.6 : w + 1.6; var g = box(q[0] ? 0.08 : L, 0.08, q[0] ? L : 0.08); add(X(g, q[0] * (w / 2 + 0.75), deckY + 0.9, q[1] * (d / 2 + 0.75)), WOOD2); });
-    // lantern by the door
-    add(X(new THREE.SphereGeometry(0.16, 8, 6), hw * 0.3, deckY + 2.3, hw / 2 + 0.35), 0xffb860, 3);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0], [1, 0], [0.36, 1], [-0.36, 1]].forEach(function (q) { add(X(box(0.1, 0.95, 0.1), q[0] * (w / 2 + 0.75), deckY + 0.5, q[1] * (d / 2 + 0.75)), WOOD2); });
     deck(x, z, (w + 1.6) / 2, (d + 1.6) / 2, yaw, deckY + 0.13);
     solid(x, deckY + 1.8, z, Math.max(w, d) * 0.55);
     return { x: x, z: z, y: deckY + 0.13 };
@@ -226,7 +223,7 @@
     var L = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
     var g = box(wdt || 2, 0.18, L); items.push({ geo: X(g, cx, y - 0.09, cz, 0, yaw, 0), color: WOOD, m: 'wood' });
     for (var t = 0; t <= L; t += 3.2) { var px = ax + (bx - ax) * t / L, pz = az + (bz - az) * t / L, gr = Math.max(PF.height(px, pz), -9); if (gr < y - 0.4) [-1, 1].forEach(function (sd) { var ox = Math.cos(yaw) * sd * (wdt || 2) * 0.45, oz = -Math.sin(yaw) * sd * (wdt || 2) * 0.45; items.push({ geo: X(cyl(0.12, 0.14, y - gr + 0.4, 5), px + ox, (y + gr) / 2 - 0.1, pz + oz), color: WOOD2 }); }); }
-    for (var t2 = 0; t2 < L; t2 += 0.55) items.push({ geo: X(box((wdt || 2) + 0.02, 0.02, 0.05), ax + (bx - ax) * t2 / L, y + 0.005, az + (bz - az) * t2 / L, 0, yaw, 0), color: 0x5e4630 });
+    for (var t2 = 0; t2 < L; t2 += 0.55) items.push({ geo: X(box((wdt || 2) + 0.02, 0.012, 0.028), ax + (bx - ax) * t2 / L, y + 0.005, az + (bz - az) * t2 / L, 0, yaw, 0), color: 0x37302a });
     deck(cx, cz, (wdt || 2) / 2, L / 2 + 0.3, yaw, y);
   }
   function buildHaven() {
@@ -239,15 +236,19 @@
     // dock head: a wide T with a crane and the berth
     items.push({ geo: X(box(10, 0.3, 16), dock.x - 8, y - 0.1, cz - 14), color: WOOD });
     deck(dock.x - 8, cz - 14, 5, 8, 0, y + 0.05);
-    for (var pl = 0; pl < 16; pl += 0.6) items.push({ geo: X(box(10.02, 0.02, 0.05), dock.x - 8, y + 0.055, cz - 22 + pl), color: 0x6a4e34 });
+    for (var pl = 0; pl < 16; pl += 0.6) items.push({ geo: X(box(10.02, 0.012, 0.026), dock.x - 8, y + 0.053, cz - 22 + pl), color: 0x37302a });
     for (var i = 0; i < 6; i++) items.push({ geo: X(cyl(0.22, 0.26, y + 9, 6), dock.x - 12.5 + (i % 2) * 9, (y - 9) / 2, cz - 21 + Math.floor(i / 2) * 7), color: WOOD2 });
     // crane
-    items.push({ geo: X(cyl(0.35, 0.45, 9, 12), dock.x - 10, y + 4.5, cz - 8), color: 0xd9a03a, m: 'metal' });
-    items.push({ geo: X(box(0.5, 0.5, 9), dock.x - 10, y + 8.8, cz - 4.2, 0.12, 0, 0), color: 0xd9a03a, m: 'metal' });
-    items.push({ geo: X(cyl(0.03, 0.03, 4.5, 4), dock.x - 10, y + 6.4, cz + 0.1), color: 0x222222 });
+    var kx = dock.x - 10, kz = cz - 8, KY = 0xc08a34, kr = function (ax, ay, az, bx, by, bz, t, c) { var A = new THREE.Vector3(ax, ay, az), B = new THREE.Vector3(bx, by, bz), d = B.clone().sub(A), L = d.length(), g = box(t, L, t); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))); g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); items.push({ geo: g, color: c || KY, m: c ? 'metal' : 'plate' }); };
+    items.push({ geo: X(cyl(0.75, 0.85, 0.5, 20), kx, y + 0.25, kz), color: 0x6a6c70, m: 'plate' }); items.push({ geo: X(box(1.3, 1.1, 1.5), kx, y + 1.05, kz - 0.5), color: KY, m: 'plate' });
+    for (i = 0; i < 4; i++) { var qx = i % 2 ? 0.32 : -0.32, qz = i < 2 ? 0.32 : -0.32; kr(kx + qx, y + 0.5, kz + qz, kx + qx * 0.7, y + 8.6, kz + qz * 0.7, 0.09); }
+    for (i = 0; i < 11; i++) { var s0 = 0.32 - i * 0.0087, s1 = s0 - 0.0087, y0 = y + 0.6 + i * 0.73, y1 = y0 + 0.73, f = i % 2 ? 1 : -1; kr(kx - s0 * f, y0, kz + s0, kx + s1 * f, y1, kz + s1, 0.045); kr(kx - s0 * f, y0, kz - s0, kx + s1 * f, y1, kz - s1, 0.045); kr(kx + s0, y0, kz - s0 * f, kx + s1, y1, kz + s1 * f, 0.045); kr(kx - s0, y0, kz - s0 * f, kx - s1, y1, kz + s1 * f, 0.045); }
+    for (i = -1; i < 2; i++) kr(kx + i * 0.24, y + 8.5 + (i ? 0 : 0.36), kz - 2, kx + i * 0.14, y + 9.1 + (i ? 0 : 0.22), kz + 8.2, 0.075);
+    for (i = 0; i < 14; i++) { var u0 = i / 14, u1 = (i + 1) / 14, za = kz - 2 + u0 * 10.2, zb = kz - 2 + u1 * 10.2, ya = y + 8.5 + u0 * 0.6, yb = y + 8.5 + u1 * 0.6, f2 = i % 2 ? 1 : -1; kr(kx - 0.2 * f2, ya, za, kx + 0.18 * f2, yb, zb, 0.04); kr(kx + 0.22 * f2, ya, za, kx, yb + 0.33, zb, 0.04); }
+    kr(kx, y + 8.8, kz, kx, y + 10.4, kz, 0.1); kr(kx, y + 10.4, kz, kx, y + 9.2, kz + 7.6, 0.03, 0x2a2a2a); kr(kx, y + 10.4, kz, kx, y + 8.7, kz - 1.9, 0.03, 0x2a2a2a);
+    items.push({ geo: X(box(0.7, 0.8, 0.9), kx, y + 8.2, kz - 1.9), color: 0x55585c, m: 'plate' }); kr(kx, y + 9.1, kz + 7.8, kx, y + 4.6, kz + 7.8, 0.03, 0x222222); items.push({ geo: X(new THREE.TorusGeometry(0.16, 0.04, 8, 16, 4.6), kx, y + 4.35, kz + 7.8), color: 0x3a3a3a, m: 'metal' }); items.push({ geo: X(box(0.24, 0.3, 0.16), kx, y + 4.65, kz + 7.8), color: KY, m: 'plate' });
     // bollards, crates, nets, lantern posts
-    for (i = 0; i < 4; i++) items.push({ geo: X(cyl(0.2, 0.25, 0.6, 8), dock.x - 3.4, y + 0.3, cz - 20 + i * 4), color: 0x333333, m: 'metal' });
-    for (i = 0; i < 7; i++) items.push({ geo: X(box(1, 0.9, 1), dock.x - 11.5 + (i % 3) * 1.05, y + 0.45 + Math.floor(i / 3) * 0.9, cz - 18.5 + (i % 2) * 0.3, 0, r() * 0.3, 0), color: pick(r, [0x8a6a3a, 0x6a7a5a, 0x9a5a3a]) });
+    for (i = 0; i < 4; i++) { items.push({ geo: X(cyl(0.13, 0.19, 0.46, 14), dock.x - 3.4, y + 0.27, cz - 20 + i * 4), color: 0x4a4c50, m: 'rust' }); items.push({ geo: X(new THREE.SphereGeometry(0.2, 14, 8), dock.x - 3.4, y + 0.52, cz - 20 + i * 4, 0, 0, 0, 1, 0.6, 1), color: 0x4a4c50, m: 'rust' }); items.push({ geo: X(new THREE.TorusGeometry(0.2, 0.045, 7, 18), dock.x - 3.4, y + 0.14, cz - 20 + i * 4, Math.PI / 2, 0, 0), color: 0xb8a888, m: 'sail' }); }
     for (i = 0; i < 9; i++) { var lx = cx + A.r - 30 + i * 9.5; items.push({ geo: X(cyl(0.06, 0.08, 2.6, 8), lx, y + 1.3, cz - 23.4), color: 0x2a2a2a, m: 'metal' }); items.push({ geo: X(new THREE.SphereGeometry(0.2, 8, 6), lx, y + 2.7, cz - 23.4), color: 0xffbf6a, emissive: 3 }); }
     // stilt houses on the lagoon edge and on the sand
     var houses = [];
@@ -260,13 +261,15 @@
     walk(items, houses[2].x, houses[2].z, cx + A.r - 34, cz - 22, 2.5, 1.8);
     walk(items, houses[3].x, houses[3].z, cx + A.r - 34, cz - 22, 2.5, 1.8);
     // market: awnings on the sand by the pier root
-    var mx = cx + Math.cos(-0.1) * (A.r + 4), mz = cz + Math.sin(-0.1) * (A.r + 4), gH = Math.max(0.5, PF.height(mx, mz));
+    var mx = cx + A.r, mz = cz, ms = -1; for (var ma = 0.9; ma < 5.4; ma += 0.05) for (var mr = A.r - 16; mr < A.r + 14; mr += 3) { var lo = 9, hi = -9, tx9 = cx + Math.cos(ma) * mr, tz9 = cz + Math.sin(ma) * mr; for (i = -8; i <= 8; i += 4) for (var j9 = 2; j9 <= 10; j9 += 4) { var h9 = PF.height(tx9 + i, tz9 + j9); lo = Math.min(lo, h9); hi = Math.max(hi, h9); } var near = Math.min.apply(null, houses.map(function (h) { return Math.hypot(h.x - tx9, h.z - tz9 - 6); })), sc = near < 11 ? -1 : (lo > 1.15 ? 2 : lo) - (hi - lo) * 0.7 - near * 0.012; if (sc > ms) { ms = sc; mx = tx9; mz = tz9; } }
+    PF.MARKET = { x: mx, z: mz }; (PF.bare = PF.bare || []).push({ x: mx, z: mz + 7, r: 12 }); (PF.shoreClear = PF.shoreClear || []).push({ x: mx, z: mz + 7, r: 13 });
     for (i = 0; i < 4; i++) {
       var ax = mx - 8 + i * 5.2, az = mz + 6, ah = PF.height(ax, az);
+      items.push({ geo: X(box(4.4, 1.2, 2.1), ax, ah - 0.55, az - 1.7), color: WOOD2, m: 'board' });
       items.push({ geo: X(box(3.6, 0.9, 1.6), ax, ah + 0.45, az), color: WOOD });
       [[-1.7, -0.8], [1.7, -0.8], [-1.7, 0.8], [1.7, 0.8]].forEach(function (p) { items.push({ geo: X(cyl(0.06, 0.06, 2.6, 4), ax + p[0], ah + 1.3, az + p[1]), color: WOOD2 }); });
-      var aw = box(4.0, 0.06, 2.2); items.push({ geo: X(aw, ax, ah + 2.65, az, 0.18, 0, 0), color: pick(r, [0xd86a5a, 0x5aa8b8, 0xe8c86a, 0xf0ece0]), m: 'paint' });
-      for (var f = 0; f < 5; f++) items.push({ geo: X(new THREE.SphereGeometry(0.16, 6, 5), ax - 1.2 + f * 0.6, ah + 1.0, az - 0.2), color: pick(r, [0xff9a3a, 0xe8d040, 0x7ac040, 0xd04040]), m: 'plain' });
+      var aw = box(4.0, 0.06, 2.2); { var cl = [0xc4604e, 0x4a92a4, 0xd8b45a, 0x6a9a6a][i], ag = new THREE.PlaneGeometry(4.2, 2.8, 16, 8).rotateX(-Math.PI / 2), ap = ag.attributes.position; for (var ai = 0; ai < ap.count; ai++) { var au = ap.getX(ai) / 2.1, av = ap.getZ(ai) / 1.4; ap.setY(ai, -0.16 * (1 - au * au) * (1 - av * av) - (Math.abs(av) > 0.99 ? 0.22 : 0) + av * -0.22); } ag.computeVertexNormals(); for (var sx = 0; sx < 2; sx++) { var hg2 = ag.clone(); if (sx) { var ii = hg2.index.array; for (ai = 0; ai < ii.length; ai += 3) { var tt = ii[ai]; ii[ai] = ii[ai + 1]; ii[ai + 1] = tt; } hg2.computeVertexNormals(); } items.push({ geo: X(hg2, ax, ah + 2.72 - sx * 0.01, az), color: cl, m: 'sail' }); } }
+for (var f = 0; f < 46; f++) { var px9 = -0.9 + Math.floor(f / 12) * 0.62, k9 = f % 12; items.push({ geo: X(new THREE.SphereGeometry(0.062 + r() * 0.012, 9, 7), ax + px9 + (k9 % 4 - 1.5) * 0.115 + (r() - 0.5) * 0.02, ah + 0.97 + (k9 > 8 ? 0.09 : 0), az - 0.25 + Math.floor(k9 / 4) * 0.115), color: [[0xd9802e, 0xe0963a], [0xb8b83a, 0x9aac3c], [0xc8a838, 0xd8b848], [0xa83c34, 0xb84c3a]][Math.floor(f / 12)][f % 2], m: 'plain' }); }
     }
     // the wind turbine that powers the Haven
     var tx = cx + Math.cos(-0.95) * A.r, tz = cz + Math.sin(-0.95) * A.r, th = PF.height(tx, tz);
@@ -295,47 +298,16 @@
 
   /* ---------------------------------------------------------------- Gannet Rock lighthouse */
   function buildLighthouse() {
-    var g = S.gannet, best = { h: -99 };
-    for (var a = 0; a < 40; a++) { var x = g.x + Math.cos(a) * a * 0.6, z = g.z + Math.sin(a * 1.7) * a * 0.6, h = PF.height(x, z); if (h > best.h) best = { x: x, z: z, h: h }; }
-    var items = [], y0 = best.h - 0.5;
-    for (var i = 0; i < 7; i++) items.push({ geo: X(cyl(1.75 - i * 0.12, 1.85 - i * 0.12, 2.2, 16), best.x, y0 + 1.1 + i * 2.2, best.z), color: i % 2 ? 0xc8433a : 0xf2efe8 });
-    items.push({ geo: X(cyl(1.4, 1.4, 0.3, 16), best.x, y0 + 15.6, best.z), color: 0x2a2a2a });
-    items.push({ geo: X(cyl(0.95, 0.95, 1.8, 12), best.x, y0 + 16.7, best.z), color: 0xfff0c0, emissive: 2.5 });
-    items.push({ geo: X(new THREE.ConeGeometry(1.25, 1.4, 12), best.x, y0 + 18.3, best.z), color: 0x2a2a2a });
-    var keeper = { x: best.x + 5, z: best.z + 2 }; items.push({ geo: X(box(5, 3, 4), keeper.x, PF.height(keeper.x, keeper.z) + 1.3, keeper.z), color: 0xf2efe8 }); items.push({ geo: X(new THREE.ConeGeometry(3.8, 1.8, 4, 1, false, PI / 4).scale(1, 1, 0.8), keeper.x, PF.height(keeper.x, keeper.z) + 3.7, keeper.z), color: 0x5a4a44 });
-    PF.scene.add(merged(items, { glow: 3, m: 'paint' }));
-    solid(best.x, y0 + 8, best.z, 2.2);
+    var g = S.gannet, best = PF.Places.gannet({ merged: merged, solid: solid, inst: inst, pick: pick }), y0 = best.y;
     var beam = new THREE.Mesh(new THREE.ConeGeometry(6, 70, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }));
-    beam.geometry.translate(0, -35, 0); beam.geometry.rotateZ(PI / 2); var piv = new THREE.Group(); piv.position.set(best.x, y0 + 16.7, best.z); piv.add(beam); PF.scene.add(piv);
+    beam.geometry.translate(0, -35, 0); beam.geometry.rotateZ(PI / 2); var piv = new THREE.Group(); piv.position.set(best.x, best.lamp, best.z); piv.add(beam); PF.scene.add(piv);
     PF.lighthouse = { piv: piv, beam: beam };
     PF.pois.push({ id: 'gannet', name: 'Gannet Rock', x: best.x, y: y0, z: best.z, r: 70, oc: 15, note: 'A lighthouse keeper\'s rock. The beam sweeps the shoals at night.' });
   }
 
   /* ---------------------------------------------------------------- Fathom Station */
   function buildStation() {
-    var s = S.station, y = PF.height(s.x, s.z), items = [], glass = [];
-    function dome(x, z, r, h) {
-      items.push({ geo: X(cyl(r, r * 1.04, 1.6, 24), x, y + h, z), color: 0xd8dcd8 });
-      items.push({ geo: X(cyl(r * 1.06, r * 1.06, 0.25, 24), x, y + h + 0.9, z), color: 0xe8a040 });
-      for (var i = 0; i < 4; i++) { var a = i / 4 * PI * 2 + 0.4; items.push({ geo: X(cyl(0.3, 0.4, h + 0.5, 6), x + Math.cos(a) * r * 0.7, y + h / 2 - 0.2, z + Math.sin(a) * r * 0.7), color: 0x6a6e70 }); }
-      for (var w = 0; w < 10; w++) { var aw = w / 10 * PI * 2; items.push({ geo: X(box(0.9, 0.4, 0.08), x + Math.cos(aw) * r * 1.03, y + h + 0.1, z + Math.sin(aw) * r * 1.03, 0, -aw + PI / 2, 0), color: 0x9fe8ff, emissive: 2.2 }); }
-      var gl = new THREE.SphereGeometry(r, 28, 14, 0, PI * 2, 0, PI / 2); glass.push(X(gl, x, y + h + 0.8, z));
-      items.push({ geo: X(new THREE.SphereGeometry(r * 0.25, 10, 8), x, y + h + 1.2, z), color: 0xfff0c0, emissive: 2 });
-      solid(x, y + h + 1, z, r * 1.05);
-    }
-    dome(s.x, s.z, 7, 4); dome(s.x + 22, s.z + 6, 5, 3.4); dome(s.x - 6, s.z + 20, 4.5, 3);
-    // tubes between domes
-    [[s.x, s.z, s.x + 22, s.z + 6], [s.x, s.z, s.x - 6, s.z + 20]].forEach(function (t) { var L = Math.hypot(t[2] - t[0], t[3] - t[1]), g = cyl(1.1, 1.1, L, 12); g.rotateX(PI / 2); items.push({ geo: X(g, (t[0] + t[2]) / 2, y + 4.2, (t[1] + t[3]) / 2, 0, Math.atan2(t[2] - t[0], t[3] - t[1]), 0), color: 0xc8ccc8 }); for (var k = 0.2; k < 0.9; k += 0.2) items.push({ geo: X(cyl(1.25, 1.25, 0.3, 12).rotateX(PI / 2), t[0] + (t[2] - t[0]) * k, y + 4.2, t[1] + (t[3] - t[1]) * k, 0, Math.atan2(t[2] - t[0], t[3] - t[1]), 0), color: 0xe8a040 }); });
-    // docking ring + beacon mast
-    var dx = s.x - 4, dz = s.z - 16;
-    items.push({ geo: X(new THREE.TorusGeometry(4.2, 0.35, 8, 28).rotateX(PI / 2), dx, y + 2.2, dz), color: 0xe8a040 });
-    items.push({ geo: X(new THREE.TorusGeometry(4.2, 0.12, 6, 28).rotateX(PI / 2), dx, y + 2.6, dz), color: 0x9fe8ff, emissive: 2.5 });
-    items.push({ geo: X(cyl(0.2, 0.25, 22, 6), s.x + 10, y + 11, s.z - 8), color: 0x888c90 });
-    PF.scene.add(merged(items, { roughness: 0.4, metalness: 0.3, glow: 2.5, m: 'metal' }));
-    var gm = new THREE.Mesh(K.merge(glass.map(function (g) { return { geo: g, color: 0xbfeaff }; })), PF.mat({ merged: true, glow: 0, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
-    gm.renderOrder = 2; PF.scene.add(gm);
-    var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff6a4a })); beacon.position.set(s.x + 10, y + 22.4, s.z - 8); PF.scene.add(beacon); PF.beacons.push(beacon);
-    var light = PF.siteLight(0x9fe8ff, 2.2, 40, 2, s.x, y + 9, s.z);
+    var s = S.station, st = PF.Places.station({ merged: merged, solid: solid, inst: inst, pick: pick }), y = st.y, dx = st.dx, dz = st.dz;
     PF.docks.push({ id: 'station', name: 'Fathom Station', x: dx, y: y + 3, z: dz, r: 7 });
     PF.pois.push({ id: 'station', name: 'Fathom Station', x: s.x, y: y + 4, z: s.z, r: 60, oc: 25, note: 'A research habitat. Recharge here without surfacing.' });
   }
@@ -356,52 +328,22 @@
 
   /* ---------------------------------------------------------------- the Drowned Gate */
   function buildGate() {
-    var s = S.gate, y = PF.height(s.x, s.z), items = [], r = K.rng(31), STONE = [0x8a9088, 0x7a827a, 0x9aa096, 0x6e766e];
-    // a great arch of fitted blocks
-    for (var sd = -1; sd <= 1; sd += 2) for (var i = 0; i < 9; i++) items.push({ geo: X(box(3.4, 2.3, 3.4), sd * 8, y + 1.15 + i * 2.32, 0, 0, (r() - 0.5) * 0.06, 0), color: pick(r, STONE), emissive: 0 });
-    items.push({ geo: X(box(21, 3, 4), 0, y + 22.2, 0), color: 0x868e86 });
-    items.push({ geo: X(box(4.5, 2, 4.4), 0, y + 24.6, 0), color: 0x7a827a });
-    // glyph band that glows faintly at night
-    for (i = 0; i < 9; i++) items.push({ geo: X(box(1.1, 1.1, 0.1), -8 + i * 2, y + 22.2, 2.06), color: 0x7ff0d8, emissive: 1.6 });
-    // a ring of broken columns + a stair
-    for (i = 0; i < 12; i++) { var a = i / 12 * PI * 2, rr = 26, h = 3 + r() * 10, cx = s.x + Math.cos(a) * rr, cz = s.z + 20 + Math.sin(a) * rr; items.push({ geo: X(cyl(1.1, 1.2, h, 12), Math.cos(a) * rr, PF.height(cx, cz) - y + h / 2, 20 + Math.sin(a) * rr), color: pick(r, STONE) }); solid(cx, PF.height(cx, cz) + h / 2, cz, 1.6); if (r() < 0.5) items.push({ geo: X(cyl(1.1, 1.1, 4, 12), Math.cos(a) * (rr + 4), PF.height(cx, cz) - y + 1, 20 + Math.sin(a) * (rr + 4), PI / 2, a, 0), color: pick(r, STONE) }); }
-    for (i = 0; i < 6; i++) items.push({ geo: X(box(16 - i * 1.6, 0.8, 3), 0, 0.4 + i * 0.8, -6 - i * 3 + 18), color: 0x8a9088 });
-    // the fallen head of a guardian statue
-    var head = new THREE.SphereGeometry(5, 18, 14); head.scale(0.85, 1.1, 0.9); items.push({ geo: X(head, -18, 3.6, 32, 0.4, 0.8, 1.3), color: 0x8a948a });
-    items.push({ geo: X(box(2.4, 0.6, 1.2), -16.2, 7.2, 34.3, 0.4, 0.8, 1.3), color: 0x2a3030 });
-    var g = merged(items, { roughness: 0.92, glow: 2.2, m: 'stone' }); g.position.set(s.x, y, s.z); g.rotation.y = 0.3; PF.scene.add(g);
-    var c3 = Math.cos(0.3), s3 = Math.sin(0.3);
-    for (var sd2 = -1; sd2 <= 1; sd2 += 2) for (var k = 0; k < 4; k++) solid(s.x + sd2 * 8 * c3, y + 2 + k * 5, s.z - sd2 * 8 * s3, 2.6);
-    solid(s.x, y + 22.5, s.z, 4); solid(s.x - 6, y + 22.5, s.z + 2, 3); solid(s.x + 6, y + 22.5, s.z - 2, 3);
+    var s = S.gate, y = PF.Places.gate({ merged: merged, solid: solid, inst: inst, pick: pick }).y;
     PF.pois.push({ id: 'gate', name: 'The Drowned Gate', x: s.x, y: y + 12, z: s.z, r: 55, oc: 30, note: 'Who built a gate this size at the bottom of the sea? The glyphs only glow at night.' });
   }
 
   /* ---------------------------------------------------------------- the Ember Vents */
   function buildVents() {
-    var s = S.vents, items = [], worms = [], r = K.rng(61);
-    PF.ventSpots = [];
-    for (var i = 0; i < 16; i++) {
-      var a = r() * 6.28, d = r() * 80, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d, y = PF.height(x, z), h = 4 + r() * 12;
-      for (var k = 0; k < 5; k++) items.push({ geo: X(new THREE.CylinderGeometry(1.4 - k * 0.22 + r() * 0.2, 1.9 - k * 0.22, h / 5 + 0.3, 7), x + (r() - 0.5) * 0.3, y + h / 10 + k * h / 5, z + (r() - 0.5) * 0.3), color: k % 2 ? 0x2e2a2a : 0x3a302c });
-      items.push({ geo: X(new THREE.TorusGeometry(0.55, 0.16, 6, 12).rotateX(PI / 2), x, y + h + 0.15, z), color: 0xff7a2a, emissive: 3.2 });
-      PF.ventSpots.push({ x: x, y: y + h + 0.3, z: z });
-      solid(x, y + h * 0.5, z, 1.8);
-      for (var w = 0; w < 14; w++) { var wa = r() * 6.28, wd = 2 + r() * 4, wx = x + Math.cos(wa) * wd, wz = z + Math.sin(wa) * wd; worms.push({ x: wx, y: PF.height(wx, wz), z: wz, ry: r() * 6, s: 0.6 + r() * 0.8, color: 0xffffff }); }
-    }
-    PF.scene.add(merged(items, { roughness: 0.95, glow: 3, m: 'rock' }));
-    var wg = K.merge([{ geo: X(cyl(0.06, 0.08, 1.2, 5), 0, 0.6, 0), color: 0xe8e0d0 }, { geo: X(new THREE.SphereGeometry(0.11, 6, 5), 0, 1.25, 0), color: 0xe83a3a, emissive: 1 }]);
-    inst(wg, PF.mat({ merged: true, roughness: 0.6, glow: 1.5, sway: 0.15 }), worms);
-    var gl = PF.siteLight(0xff7a3a, 2.5, 60, 2, s.x, PF.height(s.x, s.z) + 10, s.z);
+    var s = S.vents; PF.Places.vents({ merged: merged, solid: solid, inst: inst, pick: pick });
     PF.pois.push({ id: 'vents', name: 'The Ember Vents', x: s.x, y: PF.height(s.x, s.z) + 6, z: s.z, r: 70, oc: 35, note: 'Hot springs in the deep. Life here eats heat, not sunlight.' });
   }
 
   /* ---------------------------------------------------------------- the trench floor + the blue hole */
   function buildDeep() {
-    var T = PF.TRENCH, items = [], r = K.rng(71), cr = [];
-    for (var i = 0; i < 120; i++) { var t = r(), x = T.ax + (T.bx - T.ax) * t + (r() - 0.5) * 40, z = T.az + (T.bz - T.az) * t + (r() - 0.5) * 40, y = PF.height(x, z); if (y > -250) continue; cr.push({ x: x, y: y, z: z, ry: r() * 6, rx: (r() - 0.5) * 0.6, s: 0.6 + r() * 2.2, color: pick(r, [0x6ad8ff, 0x9a7aff, 0x5affc8]) }); }
-    var crystal = new THREE.OctahedronGeometry(1, 0); crystal.scale(0.5, 2.2, 0.5); crystal.translate(0, 1.6, 0);
-    var cm = PF.mat({ roughness: 0.2, metalness: 0.1 }); var pre = cm.onBeforeCompile; cm.onBeforeCompile = function (sh) { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (1.6 + 0.6 * sin(uPfTime * 1.3 + vPfW.x * 0.2));'); }; var ck = cm.customProgramCacheKey(); cm.customProgramCacheKey = function () { return ck + 'cry'; };
-    inst(crystal, cm, cr);
+    var T = PF.TRENCH;
+    var i;
+    var cm = PF.mat({ roughness: 0.2, metalness: 0.1 }); var pre = cm.onBeforeCompile; cm.onBeforeCompile = function (sh) { pre(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (2.3 + 0.7 * sin(uPfTime * 1.3 + vPfW.x * 0.2));'); }; var ck = cm.customProgramCacheKey(); cm.customProgramCacheKey = function () { return ck + 'cry'; };
+    PF.Places.trench({ merged: merged, solid: solid, inst: inst, pick: pick }, cm);
     // the spiral relic at the trench's end
     var end = { x: T.bx - 40, z: T.bz + 40 }, ey = PF.height(end.x, end.z);
     var shell = []; for (i = 0; i < 40; i++) { var a = i * 0.42, rad = 0.5 + i * 0.22; shell.push({ geo: X(new THREE.TorusGeometry(rad, 0.18 + i * 0.03, 6, 12, 0.5).rotateX(PI / 2), Math.cos(a) * rad * 0.5, i * 0.18, Math.sin(a) * rad * 0.5, 0, -a, 0), color: i % 4 ? 0xd8c8a8 : 0x7ff0d8, emissive: i % 4 ? 0 : 1.5 }); }
@@ -442,7 +384,8 @@
     PF.boats.forEach(function (b) { var h = PF.waveH(b.x, b.z, t), h2 = PF.waveH(b.x + Math.sin(b.yaw) * 3, b.z + Math.cos(b.yaw) * 3, t), h3 = PF.waveH(b.x + Math.cos(b.yaw) * 1.2, b.z - Math.sin(b.yaw) * 1.2, t); b.o.position.y = h * 0.8 + 0.2; b.o.rotation.set((h - h2) * 0.25, b.yaw + Math.sin(t * 0.2 + b.ph) * 0.15, (h3 - h) * 0.5); });
     PF.spinners.forEach(function (s) { s.o.rotation[s.axis] += dt * s.speed; });
     PF.beacons.forEach(function (b, i) { b.visible = Math.sin(t * 3 + i) > 0.2; });
-    if (PF.lighthouse) { var n = PF.env.night; PF.lighthouse.piv.rotation.y += dt * 0.6; PF.lighthouse.beam.material.opacity = 0.12 * n; PF.lighthouse.beam.visible = n > 0.05; }
+    if (PF.ventSmoke) { var vq = PF.camPos; PF.ventSmoke.visible = !vq || Math.hypot(vq.x - S.vents.x, vq.z - S.vents.z) < 260; }
+    if (PF.lighthouse) { var n = PF.env.night; PF.lighthouse.piv.rotation.y += dt * 0.6; PF.lighthouse.beam.material.opacity = 0.2 * n; PF.lighthouse.beam.visible = n > 0.05; }
     PF.crates.forEach(function (c) { if (!c.taken) c.mesh.rotation.y += dt * 0.2; });
   };
 })();
