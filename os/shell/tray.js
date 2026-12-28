@@ -59,11 +59,12 @@
     var WORK = '<svg viewBox="0 0 24 24"><path d="M13.5 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5"/><path d="M18.6 3.6a1.7 1.7 0 0 1 2.4 2.4l-7.5 7.5-3.2.8.8-3.2zM8.5 17h5"/></svg>';
     if (!sh.home) {
       if (!OASIS.work) {        // O-Work opens over the world, as it does over the home screen
-        css('os/work/work.css'); var frame = null, tell = function (m) { try { frame.contentWindow.postMessage(m, '*'); } catch (e) {} };
+        css('os/work/work.css'); var frame = null, tell = function (m) { try { frame.contentWindow.postMessage(m, '*'); } catch (e) {} }, focus = function () { setTimeout(function () { if (sh.current() === 'work') try { frame.focus(); frame.contentWindow.focus(); tell({ owork: 'cursor' }); } catch (e) {} }, 60); }, hide = function () { tell({ owork: 'hidden' }); };
+        load([['os/work/over.js', has('workOver')]], function () { if (OASIS.workOver) OASIS.workOver.hide = hide; });        // the Toolbox opens over O-Work, not instead of it
         sh.app('work', { title: 'O-Work', kind: 'full',
           build: function (el, layer) { layer.classList.add('wk-layer'); frame = doc.createElement('iframe'); frame.title = 'O-Work'; frame.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen'); frame.src = BASE + 'os/work/index.html'; el.appendChild(frame); },
-          open: function () { tell({ owork: 'shown' }); setTimeout(function () { try { frame.focus(); frame.contentWindow.focus(); } catch (e) {} }, 60); },
-          close: function () { tell({ owork: 'hidden' }); try { window.focus(); } catch (e) {} } });
+          open: function () { if (!(OASIS.workOver && OASIS.workOver.back)) tell({ owork: 'shown' }); focus(); },
+          close: function () { if (OASIS.workOver && OASIS.workOver.stays()) return; hide(); try { window.focus(); } catch (e) {} } });
         window.addEventListener('message', function (e) { if (frame && e.source === frame.contentWindow && e.data && e.data.owork === 'close' && sh.current() === 'work') sh.close(); });
         OASIS.work = { open: function () { sh.open('work'); }, close: function () { if (sh.current() === 'work') sh.close(); } };
       }
